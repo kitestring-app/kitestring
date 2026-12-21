@@ -81,7 +81,8 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
           aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", native)}>
           {v.running ? <Icon.pause /> : <Icon.play />}
         </button>
-        {started && <button className="mini-btn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined}
+        {/* Hard mode locks bounded blocks; an open-ended stopwatch can still be finished, as on Focus. */}
+        {started && <button className="mini-btn" disabled={v.hardLocked && v.total !== null} title={v.hardLocked && v.total !== null ? "Hard mode: this block runs to the end" : undefined}
           aria-label={stopwatch ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", native)}>
           {stopwatch ? <Icon.stop /> : <Icon.skip />}
         </button>}

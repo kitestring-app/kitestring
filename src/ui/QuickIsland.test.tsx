@@ -51,3 +51,12 @@ it("names the current task, and on a break shows it as up next", () => {
   expect(onOpenTasks).toHaveBeenCalledOnce();
   view.state.segment = "focus";
 });
+
+it("still lets a Hard-mode stopwatch be finished, as on Focus", () => {
+  view.hardLocked = true; view.mode = "stopwatch"; (view as { total: number | null }).total = null;
+  const finish = elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Finish session · N")!;
+  expect(finish.props.disabled).toBe(false);
+  finish.props.onClick!();
+  expect(actions.skip).toHaveBeenCalledOnce();
+  view.mode = "pomodoro"; (view as { total: number | null }).total = 1500000;
+});

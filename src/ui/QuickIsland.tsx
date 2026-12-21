@@ -42,7 +42,7 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           aria-label={v.running ? "Pause timer · Space" : started ? "Resume timer · Space" : "Start timer · Space"} onClick={() => quickTimer("toggle", false)}>
           {v.running ? <Icon.pause /> : <Icon.play />}
         </button>
-        {started && <button type="button" className="island-btn island-extra" disabled={v.hardLocked} title={v.hardLocked ? HARD : undefined}
+        {started && <button type="button" className="island-btn island-extra" disabled={v.hardLocked && v.total !== null} title={v.hardLocked && v.total !== null ? HARD : undefined}
           aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
           {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
         </button>}

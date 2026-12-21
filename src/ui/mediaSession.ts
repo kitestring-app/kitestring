@@ -41,12 +41,12 @@ export function useMediaSession() {
   useEffect(() => {
     if (!session) return;
     try {
-      session.setActionHandler("nexttrack", v.hardLocked ? null : () => {
+      session.setActionHandler("nexttrack", v.hardLocked && v.total !== null ? null : () => {
         const t = timer.get();
         if (t.segment !== "focus" || t.startedAt !== null || t.elapsedBefore > 0) timerActions.skip();
       });
     } catch { /* unsupported action */ }
-  }, [session, v.hardLocked]);
+  }, [session, v.hardLocked, v.total]);
 
   useEffect(() => {
     if (!session || typeof MediaMetadata === "undefined") return;
