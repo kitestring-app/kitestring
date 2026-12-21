@@ -6,7 +6,7 @@ function fixture() {
   const calls = [], notifications = [];
   const tray = { setTitle: value => calls.push(['title', value]), setToolTip: value => calls.push(['tooltip', value]) };
   const floating = { setOnTop: value => calls.push(['top', value]), open: value => { calls.push(['open', value]); return value; }, trusted: event => event === 'mini', send: (...args) => calls.push(['mini', ...args]) };
-  const controls = createFloatingControls({ floating, tray: () => tray, notify: value => notifications.push(value) });
+  const controls = createFloatingControls({ floating, tray: () => tray, notify: value => notifications.push(value), sendAudio: value => calls.push(['audio', value]) });
   const ipc = new EventEmitter(); const handlers = {};
   ipc.handle = (channel, fn) => { handlers[channel] = fn; };
   registerFloatingControls(ipc, { trustedMain: e => e === 'main', floating, controls, sendMain: (...args) => calls.push(['main', ...args]) });
@@ -95,4 +95,21 @@ test('relaunch restores hidden state before the renderer connects and app menu r
     writeFileSync(stateFile, JSON.stringify({ showMenuBar: 'false' }));
     assert.equal(createFloatingControls(options).snapshot().showMenuBar, true);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('tray offers music play/pause named after the track, only once the dashboard has something loaded', () => {
+  const h = fixture();
+  assert.deepEqual(h.controls.audioMenu(), []);
+  h.ipc.emit('desktop:audio-state', 'main', { volume: 0.5, muted: false, playing: true, available: true, label: 'Rain + Caf\u00e9' });
+  assert.deepEqual(h.calls.at(-1), ['mini', 'desktop:audio-state', { volume: 0.5, muted: false, playing: true, available: true, label: 'Rain + Caf\u00e9' }]);
+  const [item] = h.controls.audioMenu();
+  assert.equal(item.label, 'Pause Music \u2014 Rain + Caf\u00e9');
+  item.click();
+  assert.deepEqual(h.calls.at(-1), ['audio', { action: 'toggle' }]);
+  h.ipc.emit('desktop:audio-state', 'main', { volume: 0.5, muted: false, playing: false, available: true });
+  assert.equal(h.controls.audioMenu()[0].label, 'Play Music');
+  for (const label of [7, 'x'.repeat(81)]) h.ipc.emit('desktop:audio-state', 'main', { volume: 0.5, muted: false, playing: true, available: true, label });
+  assert.equal(h.controls.audioMenu()[0].label, 'Play Music');
+  h.ipc.emit('desktop:audio-state', 'main', { volume: 0.5, muted: false, playing: false, available: false });
+  assert.deepEqual(h.controls.audioMenu(), []);
 });

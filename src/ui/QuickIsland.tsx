@@ -6,6 +6,7 @@ import { SEGMENT_LABEL } from "../state/timerEngine";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import { quickTimer } from "./quickControls";
+import { currentTask, tasks } from "../state/tasks";
 import "./QuickIsland.css";
 
 const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "target", short: "coffee", long: "moon" };
@@ -16,11 +17,12 @@ const HARD = "Hard mode: this block runs to the end";
  * from pause, without opening Focus or the Sounds panel. It grows from a small pill (time + play/pause) to show skip
  * and the track name on hover or keyboard focus. On Focus the big controls are already on screen, so only audio shows.
  */
-export function QuickIsland({ onOpenSounds }: { onOpenSounds: () => void }) {
+export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSounds: () => void; onOpenTasks?: () => void }) {
   const v = useTimerView();
   const dash = useStore(settings, s => s.dash);
   const mode = useStore(settings, s => s.timer.mode);
   const audio = useStore(audioRemote);
+  const task = useStore(tasks, all => currentTask(all)?.title ?? "");
   const segment = v.state.segment as "focus" | "short" | "long";
   const started = v.running || v.state.elapsedBefore > 0 || !!v.state.boundary;
   const showTimer = dash !== "focus";
@@ -44,6 +46,11 @@ export function QuickIsland({ onOpenSounds }: { onOpenSounds: () => void }) {
           aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
           {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
         </button>}
+        {/* The task is one tap away too. On a break it stays visible as what comes next. */}
+        <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
+          aria-label={task ? `${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">
+          {task ? `${segment === "focus" ? "" : "Next: "}${task}` : "Choose a task"}
+        </button>
       </div>}
       {showTimer && showAudio && <span className="island-sep" aria-hidden="true" />}
       {showAudio && <div className="island-part island-audio">

@@ -24,6 +24,7 @@ import { TransitionScreen } from "./ui/timer/TransitionScreen";
 import { alertTypingGuard } from "./lib/alertTypingGuard";
 import { QuickIsland } from "./ui/QuickIsland";
 import { openPip } from "./ui/pip";
+import { MediaSessionSync } from "./ui/mediaSession";
 
 import { interruptionPrompt, parked } from "./state/parked";
 import { tasks } from "./state/tasks";
@@ -142,6 +143,7 @@ export default function App() {
       <InkFilters />
       <Background />
       <TitleSync />
+      <MediaSessionSync />
       <EndSessionHost />
       <div className={`app ${idle ? "idle" : ""}`} inert={settingsOpen || undefined}>
         <header className="topbar chrome">
@@ -152,7 +154,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <QuickIsland onOpenSounds={() => setPanel("sounds")} />
+          <QuickIsland onOpenSounds={() => setPanel("sounds")} onOpenTasks={() => setPanel("tasks")} />
           <div className="row">
             {sync.state !== "off" && !sync.email && <button className="btn small" onClick={() => { setOpenSync(true); setSettingsOpen(true); }}>Sign in to sync</button>}
             {canFloat() && <button className="iconbtn" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}

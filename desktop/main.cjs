@@ -274,6 +274,7 @@ function rebuildTrayMenu() {
   const enabled = login.status === undefined ? login.openAtLogin : login.status === 'enabled';
   return Menu.buildFromTemplate([
     ...timerMenuItems(timerMenuState, menuCommand),
+    ...floatingControls.audioMenu(),
     { label: 'Show Kitestring', click: showWindow },
     ...floatingControls.menu(),
     { type: 'separator' },
@@ -366,7 +367,7 @@ if (!app.requestSingleInstanceLock()) {
       } });
     const sendMain = (channel, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); };
     floatingControls = createFloatingControls({ floating, tray: () => tray, notify: value => sendMain('desktop:floating-preferences', value),
-      stateFile: path.join(app.getPath('userData'), 'menu-bar.json'), setMenuBarVisible });
+      stateFile: path.join(app.getPath('userData'), 'menu-bar.json'), setMenuBarVisible, sendAudio: value => sendMain('desktop:audio-action', value) });
     registerMenuCommands(ipcMain, trustedSender, menuCommand);
     registerFloatingControls(ipcMain, { trustedMain: trustedSender, floating, controls: floatingControls, sendMain });
     registerWindowEvents(ipcMain, { trustedMain: trustedSender, events: createWindowEvents({

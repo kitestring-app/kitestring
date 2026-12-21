@@ -30,10 +30,10 @@
 .island-btn.primary { background: var(--state); color: var(--state-ink, #fff); }
 .island-btn[aria-pressed="true"] { color: var(--state); }
 @media (hover: hover) {
-  .island-time:hover, .island-btn:not(.primary):hover:not(:disabled), .island-track:hover { background: var(--surface-hover, color-mix(in srgb, var(--fg) 10%, transparent)); }
+  .island-time:hover, .island-btn:not(.primary):hover:not(:disabled), .island-track:hover, .island-task:hover { background: var(--surface-hover, color-mix(in srgb, var(--fg) 10%, transparent)); }
 }
 
-.island-track { height: 32px; padding: 0 12px 0 2px; border-radius: 999px; font-size: 13px; color: var(--fg-dim) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: inline-block !important; line-height: 32px; }
+.island-task, .island-track { height: 32px; padding: 0 12px 0 2px; border-radius: 999px; font-size: 13px; color: var(--fg-dim) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: inline-block !important; line-height: 32px; }
 
 /* Collapsed: the extras fold away. They open on hover, keyboard focus, or while you have just touched it. */
 .island-extra { max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; overflow: hidden; pointer-events: none;
@@ -41,12 +41,12 @@
 .island-btn.island-extra { width: 0; }
 .island:is(:hover, :focus-within) .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
 .island:is(:hover, :focus-within) .island-btn.island-extra { width: 32px; }
-.island:is(:hover, :focus-within) .island-track.island-extra { padding: 0 12px 0 2px; }
+.island:is(:hover, :focus-within) :is(.island-track, .island-task).island-extra { padding: 0 12px 0 2px; }
 /* Touch screens have no hover: show everything. */
 @media (hover: none) {
   .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
   .island-btn.island-extra { width: 32px; }
-  .island-track.island-extra { padding: 0 12px 0 2px; }
+  :is(.island-track, .island-task).island-extra { padding: 0 12px 0 2px; }
 }
 
 /* Playing bars on the music button. */
@@ -69,3 +69,6 @@
 }
 /* Audio alone (on Focus): nothing to fold, so the track name stays visible. */
 .island-solo .island-track.island-extra { max-width: 180px; opacity: 1; pointer-events: auto; padding: 0 12px 0 2px; }
+
+.island-task { max-width: 200px; padding: 0 12px 0 6px; }
+.island-task.island-extra { padding: 0; }

@@ -54,6 +54,7 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
   const alpha = useFloatingScheme(native, glass.opacity);
   const local = useStore(audioRemote);
   const music = native ? audio : local;
+  const track = music.available ? music.label ?? "" : "";
   const started = v.running || v.elapsed > 0 || !!v.state.boundary;
   const stopwatch = v.mode === "stopwatch";
   const segment = v.state.segment as "focus" | "short" | "long";
@@ -73,6 +74,7 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
         ? <button className="mini-digits" aria-label={`${v.display}. Open Kitestring`} onClick={() => window.desktop?.showMain?.()}>{v.display}</button>
         : <div className="mini-digits">{v.display}</div>)}
       {!v.hiddenTime && <div className="mini-progress" aria-hidden="true"><i style={{ width: `${v.progress * 100}%` }} /></div>}
+      {track && <div className={`mini-track${music.playing ? " is-playing" : ""}`} aria-hidden="true">{track}</div>}
       <div className="mini-bar">
       <div className="mini-controls" role="group" aria-label="Timer controls">
         <button className="mini-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? "Hard mode: this block runs to the end" : undefined}
@@ -83,7 +85,7 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
           aria-label={stopwatch ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", native)}>
           {stopwatch ? <Icon.stop /> : <Icon.skip />}
         </button>}
-        {music.available && <button className="mini-btn" aria-pressed={music.playing} aria-label={music.playing ? "Pause music and sounds" : "Play music and sounds"}
+        {music.available && <button className="mini-btn" aria-pressed={music.playing} title={track || undefined} aria-label={`${music.playing ? "Pause" : "Play"} ${track || "music and sounds"}`}
           onClick={() => native ? window.desktop?.audioControl?.({ action: "toggle" }) : audioCommand({ action: "toggle" })}>
           <Icon.music />
         </button>}

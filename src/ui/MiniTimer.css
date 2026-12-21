@@ -72,3 +72,7 @@ html:not(.theme-light).native-mini .mini-timer :is(.mini-digits, .mini-state, .m
 .mini-btn:disabled { opacity: .45; cursor: not-allowed; }
 @media (hover: hover) { .mini-btn:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 18%, transparent); } }
 @media (max-height: 200px) { .mini-bar { margin-top: 2px; } }
+/* What is playing, one quiet line; it hides when the window is too short for it. */
+.mini-track { max-width: 90%; font-size: 11px; line-height: 14px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-track.is-playing::before { content: "\266A  "; color: var(--state); }
+@media (max-height: 179px) { .mini-track { display: none; } }

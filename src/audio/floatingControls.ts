@@ -6,7 +6,7 @@ import { radioPlayer } from "./radio";
 
 interface MixControls { playing: boolean; available: boolean; toggle: () => void; /** What the mix or embed is, for the quick controls. */ label?: string }
 
-/** What the quick controls (island, floating timer) show for audio. In-process only; the native bridge keeps its four keys. */
+/** What the quick controls (island, floating timer, tray) show for audio. The bridge carries the label only when one exists. */
 export interface AudioRemoteState { playing: boolean; available: boolean; label: string }
 const IDLE: AudioRemoteState = { playing: false, available: false, label: "" };
 function liveStore<T>(key: string, initial: T): Store<T> {
@@ -45,7 +45,7 @@ export function useFloatingAudio(mix: MixControls) {
       const { playing, available, label } = snapshot();
       const prev = audioRemote.get();
       if (prev.playing !== playing || prev.available !== available || prev.label !== label) audioRemote.set({ playing, available, label });
-      bridge?.publishAudioState?.({ volume: settings.get().sounds.master, muted: localPreferences.get().muted, playing, available });
+      bridge?.publishAudioState?.({ volume: settings.get().sounds.master, muted: localPreferences.get().muted, playing, available, ...label ? { label: label.slice(0, 80) } : {} });
     };
     const command = (value: FloatingAudioCommand) => {
       if (value.action === "volume") { settingsUpdate("sounds", { master: value.value }); localPreferencesUpdate({ muted: false }); }
@@ -77,6 +77,6 @@ export function useFloatingAudio(mix: MixControls) {
     const station = radio.stationId ? RADIO_STATIONS.find(s => s.id === radio.stationId)?.name ?? "Radio" : "";
     const label = radio.status === "playing" || radio.status === "loading" ? station : mix.label || station;
     audioRemote.set({ playing, available, label });
-    window.desktop?.publishAudioState?.({ volume: settings.get().sounds.master, muted: localPreferences.get().muted, playing, available });
+    window.desktop?.publishAudioState?.({ volume: settings.get().sounds.master, muted: localPreferences.get().muted, playing, available, ...label ? { label: label.slice(0, 80) } : {} });
   }, [mix.playing, mix.available, mix.label]);
 }

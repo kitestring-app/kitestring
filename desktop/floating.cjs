@@ -4,7 +4,7 @@ const { readJSON, writeJSON } = require('./native-services.cjs');
 const MINI_URL = `${APP_ORIGIN}/?mini=1`;
 function fitBounds(saved, area) {
   const width = Math.min(area.width, Math.max(240, Number.isFinite(saved?.width) ? saved.width : 280));
-  const height = Math.min(area.height, Math.max(150, Number.isFinite(saved?.height) ? saved.height : 170));
+  const height = Math.min(area.height, Math.max(150, Number.isFinite(saved?.height) ? saved.height : 186));
   return { width, height,
     x: Math.round(Math.max(area.x, Math.min(area.x + area.width - width, Number.isFinite(saved?.x) ? saved.x : area.x + area.width - width - 24))),
     y: Math.round(Math.max(area.y, Math.min(area.y + area.height - height, Number.isFinite(saved?.y) ? saved.y : area.y + 24))) };
