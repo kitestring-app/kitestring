@@ -25,12 +25,16 @@ export function useMediaSession() {
   useEffect(() => {
     if (!session) return;
     const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => { try { session.setActionHandler(action, handler); } catch { /* unsupported action */ } };
-    const playPause = () => {
-      if (latest.current.audio.available) audioCommand({ action: "toggle" });
-      else timerActions.toggle();
+    // Play and pause ask for a state, not a toggle: a second Pause from headphones must never resume.
+    const request = (play: boolean) => () => {
+      const audio = latest.current.audio;
+      if (audio.available) { if (audio.playing !== play) audioCommand({ action: "toggle" }); return; }
+      const running = timer.get().startedAt !== null;
+      if (play && !running) timerActions.start();
+      else if (!play && running) timerActions.pause();
     };
-    set("play", playPause);
-    set("pause", playPause);
+    set("play", request(true));
+    set("pause", request(false));
     return () => { set("play", null); set("pause", null); set("nexttrack", null); };
   }, [session]);
 
