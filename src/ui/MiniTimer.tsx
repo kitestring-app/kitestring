@@ -6,6 +6,8 @@ import { SEGMENT_LABEL } from "../state/timerEngine";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import "./MiniTimer.css";
+import { quickTimer } from "./quickControls";
+import { audioCommand, audioRemote } from "../audio/floatingControls";
 import { PAPER_LOOKS, useLook } from "./Look";
 import { useSystemDark } from "./Background";
 import { floatingIsDark, floatingSurfaceAlpha } from "./floatingScheme";
@@ -14,8 +16,9 @@ import { floatingIsDark, floatingSurfaceAlpha } from "./floatingScheme";
 const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "target", short: "coffee", long: "moon" };
 
 /**
- * The floating timer is a glance, not a remote: time, which segment you are in, and volume.
- * Timer decisions happen in the main window, so nothing here can pause, skip or end a block.
+ * The floating timer is a glance and a small remote: time, which segment you are in, pause or start, skip, and the
+ * music. Hard mode is honoured exactly as on Focus (no pause or skip while a locked block runs). Ending a session
+ * still happens in the main window.
  */
 export function MiniTimer({ native = false }: { native?: boolean }) {
   const v = useTimerView();
@@ -49,6 +52,10 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
     return () => document.documentElement.classList.remove("reduce-motion");
   }, [native, reduceMotion]);
   const alpha = useFloatingScheme(native, glass.opacity);
+  const local = useStore(audioRemote);
+  const music = native ? audio : local;
+  const started = v.running || v.elapsed > 0 || !!v.state.boundary;
+  const stopwatch = v.mode === "stopwatch";
   const segment = v.state.segment as "focus" | "short" | "long";
   const label = v.hiddenTime ? SEGMENT_LABEL[segment] : v.mode === "animedoro" && segment === "long" ? "Watch time" : SEGMENT_LABEL[segment];
   return (
@@ -66,6 +73,21 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
         ? <button className="mini-digits" aria-label={`${v.display}. Open Kitestring`} onClick={() => window.desktop?.showMain?.()}>{v.display}</button>
         : <div className="mini-digits">{v.display}</div>)}
       {!v.hiddenTime && <div className="mini-progress" aria-hidden="true"><i style={{ width: `${v.progress * 100}%` }} /></div>}
+      <div className="mini-bar">
+      <div className="mini-controls" role="group" aria-label="Timer controls">
+        <button className="mini-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? "Hard mode: this block runs to the end" : undefined}
+          aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", native)}>
+          {v.running ? <Icon.pause /> : <Icon.play />}
+        </button>
+        {started && <button className="mini-btn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined}
+          aria-label={stopwatch ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", native)}>
+          {stopwatch ? <Icon.stop /> : <Icon.skip />}
+        </button>}
+        {music.available && <button className="mini-btn" aria-pressed={music.playing} aria-label={music.playing ? "Pause music and sounds" : "Play music and sounds"}
+          onClick={() => native ? window.desktop?.audioControl?.({ action: "toggle" }) : audioCommand({ action: "toggle" })}>
+          <Icon.music />
+        </button>}
+      </div>
       {native && <div className="mini-volume" role="group" aria-label="Volume">
         <button className="mini-mute" aria-label={audio.muted ? "Unmute audio" : "Mute audio"} aria-pressed={audio.muted} onClick={() => window.desktop?.audioControl?.({ action: "mute" })}>
           {audio.muted ? <Icon.muted /> : <Icon.volume />}
@@ -76,6 +98,7 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
           window.desktop?.audioControl?.({ action: "volume", value });
         }} />
       </div>}
+      </div>
     </main>
   );
 }

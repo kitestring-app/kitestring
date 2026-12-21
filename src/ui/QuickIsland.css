@@ -1,0 +1,71 @@
+/* Quick-controls island: a small pill that grows to show more on hover or focus, like a phone's live island. */
+.topbar { position: relative; }
+.island {
+  --state: var(--state-focus);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px; max-width: min(520px, calc(100% - 340px));
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--fg);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  transition: padding 220ms cubic-bezier(.2, .8, .2, 1), gap 220ms cubic-bezier(.2, .8, .2, 1);
+}
+.island.is-short { --state: var(--state-break); }
+.island.is-long { --state: var(--state-long); }
+.island-part { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.island-sep { width: 1px; height: 20px; background: var(--line, var(--border)); margin: 0 2px; flex: none; }
+
+.island button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+.island button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.island button:disabled { opacity: .45; cursor: not-allowed; }
+
+.island-time { gap: 8px; height: 32px; padding: 0 10px 0 4px; border-radius: 999px; position: relative; }
+.island-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--state); color: var(--state-ink, #fff); flex: none; }
+.island-digits { font-family: var(--user-timer-font, var(--timer-font)); font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.island:not(.is-running) .island-digits { color: var(--fg-dim); }
+/* A hairline under the time fills as the block runs. */
+.island-ring { position: absolute; left: 34px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: hidden; }
+.island-ring::after { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--state); transition: transform .3s linear; }
+
+.island-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.island-btn svg { width: 16px; height: 16px; }
+.island-btn.primary { background: var(--state); color: var(--state-ink, #fff); }
+.island-btn[aria-pressed="true"] { color: var(--state); }
+@media (hover: hover) {
+  .island-time:hover, .island-btn:not(.primary):hover:not(:disabled), .island-track:hover { background: var(--surface-hover, color-mix(in srgb, var(--fg) 10%, transparent)); }
+}
+
+.island-track { height: 32px; padding: 0 12px 0 2px; border-radius: 999px; font-size: 13px; color: var(--fg-dim) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: inline-block !important; line-height: 32px; }
+
+/* Collapsed: the extras fold away. They open on hover, keyboard focus, or while you have just touched it. */
+.island-extra { max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; overflow: hidden; pointer-events: none;
+  transition: max-width 240ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease, padding 240ms cubic-bezier(.2, .8, .2, 1); }
+.island-btn.island-extra { width: 0; }
+.island:is(:hover, :focus-within) .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
+.island:is(:hover, :focus-within) .island-btn.island-extra { width: 32px; }
+.island:is(:hover, :focus-within) .island-track.island-extra { padding: 0 12px 0 2px; }
+/* Touch screens have no hover: show everything. */
+@media (hover: none) {
+  .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
+  .island-btn.island-extra { width: 32px; }
+  .island-track.island-extra { padding: 0 12px 0 2px; }
+}
+
+/* Playing bars on the music button. */
+.island-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.island-bars i { width: 3px; border-radius: 1px; background: currentColor; animation: island-bar 1s ease-in-out infinite; }
+.island-bars i:nth-child(1) { height: 60%; animation-delay: -.2s; }
+.island-bars i:nth-child(2) { height: 100%; animation-delay: -.5s; }
+.island-bars i:nth-child(3) { height: 40%; animation-delay: -.8s; }
+@keyframes island-bar { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
+.island-bars i { transform-origin: bottom; }
+
+@media (prefers-reduced-motion: reduce) { .island, .island-extra, .island-ring::after { transition: none; } .island-bars i { animation: none; } }
+.reduce-motion :is(.island, .island-extra, .island-ring::after) { transition: none; }
+.reduce-motion .island-bars i { animation: none; }
+
+/* Narrow windows: the island takes its own row under the dashboard switch. */
+@media (max-width: 760px) {
+  .island { position: static; transform: none; order: 3; margin: 0 auto; max-width: 100%; }
+  .topbar:has(.island) { justify-content: space-between; }
+}
+/* Audio alone (on Focus): nothing to fold, so the track name stays visible. */
+.island-solo .island-track.island-extra { max-width: 180px; opacity: 1; pointer-events: auto; padding: 0 12px 0 2px; }

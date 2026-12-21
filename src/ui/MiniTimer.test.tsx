@@ -36,7 +36,7 @@ it("labels native audio controls and routes them through the bridge", () => {
   expect(unmute.props).toMatchObject({ "aria-pressed": true });
   unmute.props.onClick!();
   expect(audioControl.mock.calls).toEqual([[{ action: "mute" }], [{ action: "volume", value: 0.25 }], [{ action: "mute" }]]);
-  expect(mutedTree.filter(el => el.type === "button").map(el => el.props["aria-label"])).toEqual(["Close floating timer", "25:00. Open Kitestring", "Unmute audio"]);
+  expect(mutedTree.filter(el => el.type === "button").map(el => el.props["aria-label"])).toEqual(["Close floating timer", "25:00. Open Kitestring", "Start timer", "Pause music and sounds", "Unmute audio"]);
   expect(mutedTree.find(el => el.props["aria-label"] === "Master volume")!.props).toMatchObject({ type: "range", min: "0", max: "1", step: "0.01", value: 0.25, "aria-valuetext": "25 percent" });
 });
 it("keeps the optional web PiP volume row out of the web renderer", () => {
@@ -72,7 +72,7 @@ it("keeps the drag value through stale echoes and accepts external volume after 
   expect((slider.props as unknown as Slider).value).toBe(0.61);
 });
 
-it("only opens the main window, closes the float, or mutes audio while displaying a running segment", () => {
+it("pauses, skips and mutes from the floating window through the bridge while displaying a running segment", () => {
   const timerControl = vi.fn(), showMain = vi.fn(), floatTimer = vi.fn(), audioControl = vi.fn();
   vi.stubGlobal("window", { desktop: { timerControl, showMain, floatTimer, audioControl } });
   for (const [segment, label] of [["focus", "Focus"], ["short", "Short break"], ["long", "Long break"]]) {
@@ -80,7 +80,7 @@ it("only opens the main window, closes the float, or mutes audio while displayin
     hooks.stateIndex = hooks.refIndex = 0;
     const tree = elements(MiniTimer({ native: true }));
     const buttons = tree.filter(el => el.type === "button");
-    expect(buttons.map(el => el.props["aria-label"])).toEqual(["Close floating timer", "04:59. Open Kitestring", "Mute audio"]);
+    expect(buttons.map(el => el.props["aria-label"])).toEqual(["Close floating timer", "04:59. Open Kitestring", "Pause timer", "Skip to next", "Mute audio"]);
     for (const button of buttons) button.props.onClick!();
     const html = renderToStaticMarkup(<MiniTimer native />);
     expect(html).toContain(`aria-label="Floating timer, ${label}"`);
@@ -90,10 +90,10 @@ it("only opens the main window, closes the float, or mutes audio while displayin
   expect(showMain).toHaveBeenCalledTimes(3);
   expect(floatTimer.mock.calls).toEqual([[false], [false], [false]]);
   expect(audioControl.mock.calls).toEqual([[{ action: "mute" }], [{ action: "mute" }], [{ action: "mute" }]]);
-  expect(timerControl).not.toHaveBeenCalled();
+  expect(timerControl.mock.calls).toEqual([["toggle"], ["skip"], ["toggle"], ["skip"], ["toggle"], ["skip"]]);
 });
 
-it.each(["short", "long"])("displays a new %s break as Ready and an elapsed break as Paused without timer controls", segment => {
+it.each(["short", "long"])("displays a new %s break as Ready and an elapsed break as Paused with start or resume", segment => {
   view.state.segment = segment; view.running = false;
   for (const native of [false, true]) for (const elapsed of [0, 1000]) {
     vi.stubGlobal("window", { desktop: {} });
@@ -101,7 +101,7 @@ it.each(["short", "long"])("displays a new %s break as Ready and an elapsed brea
     hooks.stateIndex = hooks.refIndex = 0;
     const tree = elements(MiniTimer({ native }));
     expect(tree.find(el => el.props.className === "mini-paused")!.props.children).toBe(elapsed ? "Paused" : "Ready");
-    expect(tree.filter(el => el.type === "button").map(el => el.props["aria-label"])).toEqual(native ? ["Close floating timer", "25:00. Open Kitestring", "Mute audio"] : []);
+    expect(tree.filter(el => el.type === "button").map(el => el.props["aria-label"])).toEqual([...native ? ["Close floating timer", "25:00. Open Kitestring"] : [], ...elapsed ? ["Resume timer", "Skip to next"] : ["Start timer"], ...native ? ["Mute audio"] : []]);
     expect(renderToStaticMarkup(<MiniTimer native={native} />)).toContain(`aria-label="Floating timer, ${segment === "short" ? "Short break" : "Long break"}"`);
   }
 });

@@ -1,0 +1,38 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const view = vi.hoisted(() => ({ hiddenTime: false, timeDescription: "24 minutes left", mode: "pomodoro", state: { segment: "focus", elapsedBefore: 0, boundary: null }, display: "24:55", running: true, progress: 0.1, total: 1500000, hardLocked: false }));
+const store = vi.hoisted(() => ({ dash: "home", audio: { playing: false, available: false, label: "" } }));
+const actions = vi.hoisted(() => ({ toggle: vi.fn(), skip: vi.fn() }));
+const command = vi.hoisted(() => vi.fn());
+vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: actions }));
+vi.mock("../audio/floatingControls", () => ({ audioRemote: { get: () => store.audio }, audioCommand: command }));
+vi.mock("../lib/store", () => ({ useStore: (s: { get?: () => unknown }, select?: (v: unknown) => unknown) => s && "get" in s && !select ? s.get!() : select!({ dash: store.dash, timer: { mode: view.mode } }) }));
+vi.mock("../state/settings", () => ({ settings: {}, settingsUpdate: vi.fn() }));
+import { QuickIsland } from "./QuickIsland";
+type Props = { children?: ReactNode; className?: string; "aria-label"?: string; disabled?: boolean; onClick?: () => void };
+const elements = (node: ReactNode): ReactElement<Props>[] => Children.toArray(node).flatMap(c => isValidElement<Props>(c) ? [c, ...elements(c.props.children)] : []);
+const labels = () => elements(QuickIsland({ onOpenSounds: vi.fn() })).filter(el => el.type === "button").map(el => el.props["aria-label"]);
+beforeEach(() => { store.dash = "home"; store.audio = { playing: false, available: false, label: "" }; view.running = true; view.hardLocked = false; vi.clearAllMocks(); });
+afterEach(() => vi.unstubAllGlobals());
+
+it("pauses and skips the running timer from Home in one tap", () => {
+  const buttons = elements(QuickIsland({ onOpenSounds: vi.fn() })).filter(el => el.type === "button");
+  expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N"]);
+  buttons[1].props.onClick!(); buttons[2].props.onClick!();
+  expect(actions.toggle).toHaveBeenCalledOnce(); expect(actions.skip).toHaveBeenCalledOnce();
+});
+it("adds music play/pause with the track name, and shows only audio on Focus", () => {
+  store.audio = { playing: true, available: true, label: "Rain + Café" };
+  expect(labels()).toContain("Pause Rain + Café");
+  store.dash = "focus";
+  expect(labels()).toEqual(["Pause Rain + Café", "Rain + Café. Open Sounds & music"]);
+  elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Pause Rain + Café")!.props.onClick!();
+  expect(command).toHaveBeenCalledWith({ action: "toggle" });
+});
+it("disappears on Focus with nothing playing, and honours hard mode", () => {
+  store.dash = "focus";
+  expect(QuickIsland({ onOpenSounds: vi.fn() })).toBeNull();
+  store.dash = "home"; view.hardLocked = true;
+  const buttons = elements(QuickIsland({ onOpenSounds: vi.fn() })).filter(el => el.type === "button");
+  expect(buttons.slice(1).every(el => el.props.disabled)).toBe(true);
+});

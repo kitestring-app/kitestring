@@ -22,6 +22,8 @@ import { AlarmToast } from "./ui/AlarmToast";
 import { boundaryAlert } from "./audio/boundaryAlert";
 import { TransitionScreen } from "./ui/timer/TransitionScreen";
 import { alertTypingGuard } from "./lib/alertTypingGuard";
+import { QuickIsland } from "./ui/QuickIsland";
+import { openPip } from "./ui/pip";
 
 import { interruptionPrompt, parked } from "./state/parked";
 import { tasks } from "./state/tasks";
@@ -150,8 +152,10 @@ export default function App() {
               </button>
             ))}
           </div>
+          <QuickIsland onOpenSounds={() => setPanel("sounds")} />
           <div className="row">
             {sync.state !== "off" && !sync.email && <button className="btn small" onClick={() => { setOpenSync(true); setSettingsOpen(true); }}>Sign in to sync</button>}
+            {canFloat() && <button className="iconbtn" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}
             <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>
             <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings (S)" title="Settings"><Icon.gear /></button>
           </div>
@@ -197,4 +201,9 @@ function toggleFullscreen() {
   if (window.desktop?.toggleFullScreen) { void window.desktop.toggleFullScreen(); return; }
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen?.();
+}
+
+/** The floating timer needs the Mac app or Document Picture-in-Picture (Chrome, Edge). Elsewhere the button stays hidden. */
+function canFloat() {
+  return typeof window !== "undefined" && (!!window.desktop?.floatTimer || !!window.documentPictureInPicture);
 }
