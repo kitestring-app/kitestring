@@ -157,7 +157,7 @@ export default function App() {
           <QuickIsland onOpenSounds={() => setPanel("sounds")} onOpenTasks={() => setPanel("tasks")} />
           <div className="row">
             {sync.state !== "off" && !sync.email && <button className="btn small" onClick={() => { setOpenSync(true); setSettingsOpen(true); }}>Sign in to sync</button>}
-            {canFloat() && <button className="iconbtn" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}
+            {canFloat() && <button className="iconbtn topbar-float" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}
             <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>
             <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings (S)" title="Settings"><Icon.gear /></button>
           </div>

@@ -72,3 +72,5 @@
 
 .island-task { max-width: 200px; padding: 0 12px 0 6px; }
 .island-task.island-extra { padding: 0; }
+/* Phones have no floating window and no room: the top bar keeps its three controls. */
+@media (max-width: 600px) { .topbar-float { display: none; } }
