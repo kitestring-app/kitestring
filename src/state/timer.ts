@@ -11,8 +11,8 @@ import { useEffect, useState } from "react";
 import { canWriteClockStore, clearStoredProfile, registerClockAction, requestClockAction, CLOCK_OWNED_KEYS, executeClockAction, registerClockOwner, registerClockForwarder, refreshClockStores, createStore, flushReadyStores, registerPersistenceGroup, registerPersistenceOwner, uid, storeReady, storeSource, useStore } from "../lib/store";
 import { playTimerTick, cancelAllChimes, cancelChime, cancelEnd, releaseChime, scheduleChime, scheduleEnd, watchAudioClock } from "../audio/core";
 import { endWarningAt, endWarningLine } from "./endWarning";
-import { ALERT_TEXT, type AlertKind } from "../audio/alertSynth";
-import { SPOKEN_REMINDER, customAlertText } from "../audio/alertText";
+import type { AlertKind } from "../audio/alertSynth";
+import { alertNotice, customAlertText, genericSpokenLine } from "../audio/alertText";
 import { armCompanionWithSpeech, companionAvailable, companionKnownUp, disarmCompanion } from "../audio/companion";
 import { calmFoundationReady, localPreferences, quietTimer, QUICK_PICK_MAX_MINUTES, settings } from "./settings";
 import { boundaryAlert, repeatBoundarySound } from "../audio/boundaryAlert";
@@ -314,9 +314,7 @@ function announce(kind: AlertKind, announcement?: DesktopAnnouncement) {
     const line = timerAnnouncement(T().display, announcement).line;
     // This queued boundary belongs to the page, even if its timed line becomes generic.
     if (!T().speak) return;
-    const task = currentTask(tasks.get())?.title.trim();
-    const reminder = customAlertText(T(), kind) || SPOKEN_REMINDER[kind];
-    const utterance = new SpeechSynthesisUtterance(line ?? reminder + (task ? ` Next up: ${task}` : ""));
+    const utterance = new SpeechSynthesisUtterance(line ?? genericSpokenLine(T(), kind, currentTask(tasks.get())?.title));
     if (line) {
       pageAnnouncement = utterance;
       utterance.onend = utterance.onerror = () => { if (pageAnnouncement === utterance) pageAnnouncement = null; };
@@ -439,13 +437,14 @@ function syncAudio() {
   // The page owns timed auto-run speech; Hidden uses the companion's generic reminder.
   const companionSpeak = speak && (!autoRunEnabled() || T().display === "hidden");
   reminderStatus.set("");
-  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
+  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText, window.desktop?.armAlarm ? currentTask(tasks.get())?.title ?? "" : ""])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
   if (key === armedKey) return;
   armedKey = key;
   const leftMs = E.remaining(s, total, Date.now());
   const kind: AlertKind = s.segment === "focus" ? "focus-done" : "break-over";
   const text = customAlertText(T(), kind);
   const seg = s.segId;
+  const taskTitle = currentTask(tasks.get())?.title;
   if (window.desktop?.armAlarm) {
     cancelChime();
     cancelEnd(); // Main owns the deadline; a silent Web Audio clock would waste an audio process.
@@ -455,7 +454,9 @@ function syncAudio() {
       next.startedAt !== null ? { phase: next.segment === "focus" ? "focus" : "break", minutes: liveTotal(next)! / 60_000 } : undefined);
     void window.desktop.armAlarm({ at: s.startedAt + total - s.elapsedBefore, kind, alertSound,
       volume: alertSound === "none" ? 0 : alertVolume, speak, notify: T().notify, attention: T().bringToFront,
-      genericSpeech: speech.genericSpeech, ...(speech.native ? { announcement: speech.native } : {}), ...(text ? { text } : {}) }).then(ok => {
+      genericSpeech: speech.genericSpeech, ...(speech.native ? { announcement: speech.native } : {}), ...(text ? { text } : {}),
+      // Same title, default body and spoken line (with the current task) as the web page.
+      ...alertNotice(T(), kind), spoken: genericSpokenLine(T(), kind, taskTitle) }).then(ok => {
         if (armedKey !== key) return;
         if (!ok) throw new Error("Native reminder unavailable");
       }).catch(() => {
@@ -741,10 +742,9 @@ function notify(ended: E.Segment) {
   if (window.desktop?.armAlarm) return;
   if (companionKnownUp()) return; // the companion already posted a native notification
   if (!T().notify || !("Notification" in window) || Notification.permission !== "granted") return;
-  const anime = T().mode === "animedoro";
   const kind: AlertKind = ended === "focus" ? "focus-done" : "break-over";
-  const text = ALERT_TEXT[kind];
-  const body = customAlertText(T(), kind) || (ended === "focus" && anime ? "Focus done. Enjoy an episode." : text.body);
+  const text = alertNotice(T(), kind);
+  const body = customAlertText(T(), kind) || text.body;
   try {
     new Notification(text.title, { body, silent: true, tag: "custom-pomodoro", requireInteraction: true });
   } catch {
@@ -908,8 +908,9 @@ export function startTicker({ follower = false }: { follower?: boolean } = {}) {
   settings.subscribe(syncAudio);
   localPreferences.subscribe(syncTicks);
   boundaryAlert.subscribe(syncTicks);
-  tasks.subscribe(() => onTaskChange());
-  focusPick.subscribe(() => onTaskChange(true));
+  // The Mac alarm carries the task name for its spoken reminder, so a task change re-arms it.
+  tasks.subscribe(() => { onTaskChange(); if (window.desktop?.armAlarm) syncAudio(); });
+  focusPick.subscribe(() => { onTaskChange(true); if (window.desktop?.armAlarm) syncAudio(); });
   ticker = setInterval(() => {
     const now = Date.now();
     if (suspensionRecovery() || departing) return;

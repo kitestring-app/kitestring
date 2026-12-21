@@ -215,7 +215,7 @@ test('speech waits for the chime to finish and uses fixed reminder text', () => 
     ['break-over', 'Break is over. Time to focus.'],
   ]) {
     const h = harness();
-    fire(h, { kind, spoken: 'Untrusted arbitrary text' });
+    fire(h, { kind, line: 'Untrusted arbitrary text' });
     assert.equal(speech(h).length, 0);
     sounds(h)[0].done(null);
     assert.deepEqual(speech(h).map((p) => p.args), [[line]]);
@@ -484,7 +484,7 @@ test('testReminder delivers a silent notification without actions, attention, so
   assert.equal(h.writes.length, writes);
   assert.equal(h.timers.size, 1);
   h.services.testReminder('break-over');
-  assert.equal(h.notifications[1].options.title, 'Break over');
+  assert.equal(h.notifications[1].options.title, "Break's over");
   assert.notEqual(h.notifications[0].closed, true);
   h.services.disarm();
   assert.ok(h.notifications.every(notification => notification.closed !== true));
@@ -647,7 +647,7 @@ test('testReminder shows valid custom text and ignores anything else', () => {
   h.services.testReminder('focus-done', '-o /tmp/x');
   h.services.testReminder('focus-done', 42);
   h.services.testReminder('focus-done', '🎉'.repeat(140));
-  assert.deepEqual(h.notifications.map((n) => n.options.body), ['Stretch now.', 'Time for a break.', 'Time for a break.', '🎉'.repeat(140)]);
+  assert.deepEqual(h.notifications.map((n) => n.options.body), ['Stretch now.', 'Nice work. Take your break: stand up, look far away, drink water.', 'Nice work. Take your break: stand up, look far away, drink water.', '🎉'.repeat(140)]);
 });
 
 
@@ -663,4 +663,46 @@ test('failed alarm persistence cannot block ringing, disarm, or suspend', () => 
   h.services.suspend();
   assert.equal(h.services.snapshot().pending, null);
   assert.equal(h.timers.size, 0);
+});
+
+test('the renderer notice and spoken line match the web page: mode wording and the next task', () => {
+  const h = harness();
+  fire(h, { title: 'Countdown done', body: "Nice work. Start another when you're ready.", spoken: 'Countdown done. Next up: Write the outline' });
+  assert.equal(h.notifications[0].options.title, 'Countdown done');
+  assert.equal(h.notifications[0].options.body, "Nice work. Start another when you're ready.");
+  sounds(h)[0].done(null);
+  assert.deepEqual(speech(h).map((p) => p.args), [['Countdown done. Next up: Write the outline']]);
+  assert.equal(h.services.snapshot().pending, null);
+});
+
+test('custom text still replaces the notification body while the spoken line carries the task', () => {
+  const h = harness();
+  fire(h, { text: 'Stand up.', body: 'Default body', spoken: 'Stand up. Next up: Email Sam' });
+  assert.equal(h.notifications[0].options.body, 'Stand up.');
+  sounds(h)[0].done(null);
+  assert.deepEqual(speech(h)[0].args, ['Stand up. Next up: Email Sam']);
+});
+
+test('timed announcements win over the spoken line, and Hidden falls back to it', () => {
+  const h = harness();
+  fire(h, { announcement: { phase: 'break', minutes: 5 }, spoken: 'Focus session done. Time for a break. Next up: Plan' });
+  sounds(h)[0].done(null);
+  assert.deepEqual(speech(h)[0].args, ['Break started. 5 minutes.']);
+  const hidden = harness();
+  fire(hidden, { announcement: { phase: 'break', minutes: 5 }, spoken: 'Focus session done. Time for a break. Next up: Plan' });
+  hidden.services.arm(alarm(hidden, { kind: 'break-over', genericSpeech: true }));
+  sounds(hidden)[0].done(null);
+  assert.deepEqual(speech(hidden)[0].args, ['Focus session done. Time for a break. Next up: Plan']);
+});
+
+test('rejects unsafe notice and spoken values without replacing a valid alarm', () => {
+  const h = harness();
+  const valid = alarm(h, { title: 'Countdown done', body: 'Done.', spoken: 'Done. Next up: Plan' });
+  assert.equal(h.services.arm(valid), true);
+  for (const value of ['', ' padded', 'line\nbreak', '-o /tmp/x', 1, null, {}, 'sep\u2028x']) {
+    for (const key of ['title', 'body', 'spoken']) assert.equal(h.services.arm({ ...valid, [key]: value }), false, `reject ${key} ${JSON.stringify(value)}`);
+  }
+  assert.equal(h.services.arm({ ...valid, title: 'x'.repeat(141) }), false);
+  assert.equal(h.services.arm({ ...valid, spoken: 'x'.repeat(300) }), true);
+  assert.equal(h.services.arm({ ...valid, spoken: 'x'.repeat(301) }), false);
 });

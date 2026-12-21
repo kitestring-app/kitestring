@@ -157,3 +157,23 @@ it("features the 45 · 12 chess rhythm preset and applies the same lengths as th
   const pressed = (elements(TimerTab()).find(el => el.type === "button" && el.props.children === "Use 45 · 12")!.props as Record<string, unknown>)["aria-pressed"];
   expect(pressed).toBe(true);
 });
+
+it("the web app offers a test notification with the same wording a segment end uses; the Mac app keeps its own test", async () => {
+  await settings.ready;
+  settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, mode: "animedoro" } });
+  const made: [string, NotificationOptions][] = [];
+  const FakeNotification = Object.assign(function (this: unknown, title: string, options: NotificationOptions) { made.push([title, options]); },
+    { permission: "granted" as NotificationPermission, requestPermission: vi.fn() });
+  vi.stubGlobal("Notification", FakeNotification);
+  vi.stubGlobal("window", {});
+  const card = elements(TimerTab()).find(el => typeof el.type === "function" && el.type.name === "WebNotificationTest")!;
+  const button = elements((card.type as (props: unknown) => ReactNode)(card.props)).find(el => el.type === "button")!;
+  expect(button.props.children).toBe("Send a test notification");
+  await button.props.onClick!();
+  expect(made).toEqual([["Focus session done", expect.objectContaining({ body: "Focus done. Enjoy an episode.", silent: true })]]);
+  FakeNotification.permission = "denied";
+  await button.props.onClick!();
+  expect(made).toHaveLength(1);
+  vi.stubGlobal("window", { desktop: { testReminder: vi.fn(), armAlarm: vi.fn() } });
+  expect(elements(TimerTab()).some(el => typeof el.type === "function" && el.type.name === "WebNotificationTest")).toBe(false);
+});

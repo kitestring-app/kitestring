@@ -27,6 +27,11 @@ declare global {
     genericSpeech?: boolean;
     /** Custom notification body and spoken reminder for this boundary (one line, max 140 characters). */
     text?: string;
+    /** Notification title and default body, matching the web page notification for this mode. */
+    title?: string;
+    body?: string;
+    /** Generic spoken reminder (custom text or default, then "Next up: task"), used when no timed announcement applies. */
+    spoken?: string;
   }
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {

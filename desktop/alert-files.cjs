@@ -25,4 +25,10 @@ function validAlertText(text) {
     text === text.trim() && !text.startsWith('-') && !CONTROL.test(text));
 }
 
-module.exports = { alertFile, validAlertSound, validAlertText };
+// The generic spoken line can name the current task after the reminder, so it may run to 300 code points.
+function validSpokenLine(text) {
+  return text === undefined || (typeof text === 'string' && text.length > 0 && Array.from(text).length <= 300 &&
+    text === text.trim() && !text.startsWith('-') && !CONTROL.test(text));
+}
+
+module.exports = { alertFile, validAlertSound, validAlertText, validSpokenLine };
