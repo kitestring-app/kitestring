@@ -202,6 +202,19 @@ test('repeated Dock activation retains exactly the existing main window', () => 
   app.emit('activate'); app.emit('activate');
   assert.equal(window, original);
 });
+test('the Pixel Companion sync obeys only the main page and is off until asked', () => {
+  const stranger = { sender: window.webContents, senderFrame: { url: window.url } };
+  assert.equal(ipc.invoke('desktop:pixel-sync', stranger, true), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), 'true'), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), true), 'waiting');
+  const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, hardLocked: false, mode: 'pomodoro', task: null };
+  ipc.emit('desktop:control-session', stranger, session);
+  ipc.emit('desktop:control-session', event(), { ...session, extra: 1 });
+  ipc.emit('desktop:control-session', event(), session);
+  ipc.emit('desktop:control-result', stranger, 1, { ok: true, session });
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
+});
 test('standard menu restores a hidden main window and sends validated commands', () => {
   window.hide();
   applicationMenu[0].submenu.find(item => item.label === 'Settings…').click();

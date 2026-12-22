@@ -322,3 +322,55 @@ This opt-in network test selects all three actual station buttons, reads the
 YouTube frame through CDP, and requires playing state 1, decoded media, and more
 than one second of clock advancement. A loaded iframe alone never passes.
 It stops music at the end. Never use a personal Chrome debugging endpoint.
+
+## Timer control socket
+
+While the app runs it listens on `control.sock` in its profile folder (normally
+`~/Library/Application Support/Kitestring`). The socket has mode 0600 and nothing
+listens on the network. Send one JSON object per line, at most 4096 bytes, and read
+one per line back:
+
+```
+{"id":1,"command":"start","kind":"focus","minutes":25}
+{"id":1,"ok":true,"session":{"state":"running","kind":"focus","totalMs":1500000,"endsAt":...,"remainingMs":...,"task":...}}
+```
+
+| Command | Fields |
+| --- | --- |
+| `status`, `watch` | `watch` also sends `{"event":"session","session":...}` after every change |
+| `start` | none (the Start button), or `kind` (`focus`, `break`) with `minutes` (1 to 600), and `replace` to reset a block in progress first |
+| `pause`, `resume`, `stop`, `skip`, `reset` | none |
+| `add-task` | `title` |
+| `complete-task` | `task`, a title or ID; without it, the current task |
+
+Commands run in the dashboard page through the same functions as its buttons. A
+refusal is `{"ok":false,"reason":...,"message":...}`. A Hard mode block cannot be
+ended here; that needs the hold and the reason in the app. `session` is null while
+the page is loading. `totalMs`, `endsAt` and `remainingMs` are null for a stopwatch.
+
+`node scripts/kitestring-timer.mjs --help` lists the same commands for a terminal.
+
+## Sync with Pixel Companion
+
+Off by default, in Settings > Extras. `pixel-sync.cjs` connects to the desk app's
+socket at `~/Library/Application Support/Pixel Companion Pilot/control.sock`. It uses
+only the desk's timer fields and sends only timer edits and clock samples.
+
+- The desk can show focus blocks of 25 and 50 minutes and breaks of 5. It joins when
+  the time left equals one of those: a 52-minute block joins at 50 minutes left, a
+  15-minute break at 5. A 15-minute focus block and a stopwatch never show there.
+- A block started on the desk runs here at its length. If this app finds it more
+  than a minute late, it plans and counts only the time left.
+- Each app counts its own finished minutes, once. Ending a block early keeps the
+  partial time here; the desk counts only finished blocks.
+- If both sides change at once, this app wins. If each already runs a different
+  block, both are left alone.
+- Hard mode holds. A pause on the desk is undone there. After a reset on the desk,
+  the block goes on here and the desk rejoins at the next length it can show.
+- Quitting this app leaves the desk running.
+- Tasks are not synced. The desk has four numbered lines that start fresh each day;
+  tasks here have IDs, subtasks and recorded completions, so a renamed line could not
+  be told from a new task and a new day would reopen finished ones.
+
+`--pixel-companion-socket=<path>` points a throwaway profile at a stand-in desk. Add
+`--use-mock-keychain` to such a run so it does not touch the real Keychain item.

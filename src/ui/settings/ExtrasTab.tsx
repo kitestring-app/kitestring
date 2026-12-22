@@ -3,6 +3,7 @@ import { useStore } from "../../lib/store";
 import { effectiveDefaultTab, floatingGlass, localPreferences, localPreferencesUpdate, settings, settingsUpdate, windowEvents, type Settings, type SettingsTab, type WindowEndAction, type WindowStartAction } from "../../state/settings";
 import { Choices, Toggle } from "./SettingsDrawer";
 import { GlobalHotkeysCard } from "./GlobalHotkeysCard";
+import { PixelSyncCard } from "./PixelSyncCard";
 import { MENU_BAR_LENGTHS, menuBarText } from "../../state/menuBar";
 
 export function ExtrasTab() {
@@ -57,6 +58,7 @@ export function ExtrasTab() {
         </div>
         <p className="help">Restore brings the dashboard back without taking the keyboard. Switch to full window also closes a floating timer that focus opened; one you turned on yourself stays, and your Floating timer setting never changes.</p>
       </div>}
+      {window.desktop?.setPixelSync && !window.desktop.mini && <PixelSyncCard />}
       {window.desktop?.getSecureDns && window.desktop?.setSecureDns && <SecureDnsSettings />}
       <div className="card">
         <h3>Performance & display</h3>

@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+vi.mock("../audio/core", () => ({ cancelAllChimes: vi.fn(), playTimerTick: vi.fn(), previewChime: vi.fn(), cancelChime: vi.fn(), cancelEnd: vi.fn(), releaseChime: vi.fn(), scheduleChime: vi.fn(), scheduleEnd: vi.fn(), watchAudioClock: vi.fn() }));
+vi.mock("../audio/startChime", () => ({ playStartChime: vi.fn(), shouldStartChime: () => false }));
+vi.mock("../audio/companion", () => ({ armCompanionWithSpeech: vi.fn(), cancelCompanionSpeech: vi.fn(), companionAvailable: vi.fn().mockResolvedValue(false), companionKnownUp: vi.fn(() => false), disarmCompanion: vi.fn() }));
+const MIN = 60_000, T0 = 1_800_000_000_000;
+const published: DesktopControlSession[] = [];
+const setPixelSync = vi.fn<(on: boolean) => Promise<PixelSyncStatus | null>>();
+let request: ((command: DesktopControlCommand) => Promise<DesktopControlResult>) | undefined;
+
+beforeEach(() => {
+  vi.stubGlobal("BroadcastChannel", undefined);
+  vi.resetModules();
+  vi.useFakeTimers(); vi.setSystemTime(T0); vi.clearAllMocks();
+  vi.spyOn(performance, "now").mockImplementation(() => Date.now() - T0);
+  published.length = 0; request = undefined;
+  setPixelSync.mockImplementation(async on => on ? "waiting" : "off");
+  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("document", { addEventListener: vi.fn() });
+  vi.stubGlobal("window", { addEventListener: vi.fn(), desktop: { armAlarm: vi.fn().mockResolvedValue(true), disarmAlarm: vi.fn(), setPixelSync,
+    publishControlSession: (s: DesktopControlSession) => published.push(s),
+    onControlRequest: (fn: typeof request) => { request = fn; return () => { request = undefined; }; } } });
+});
+afterEach(() => { vi.restoreAllMocks(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+async function setup(patch: Partial<import("./settings").Settings["timer"]> = {}) {
+  const t = await import("./timer");
+  const { settings, DEFAULT_SETTINGS } = await import("./settings");
+  const { tasks } = await import("./tasks");
+  const { stats } = await import("./stats");
+  const control = await import("./control");
+  await Promise.all([t.timerHydrationReady, stats.ready]);
+  settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, interruptionPrompt: false, ...patch } });
+  t.startTicker();
+  await control.connectControl();
+  const focusMs = () => stats.get().chunks.filter(c => c.kind === "focus").reduce((sum, c) => sum + c.ms, 0);
+  return { ...t, settings, tasks, stats, focusMs, control, run: (command: DesktopControlCommand) => request!(command) };
+}
+
+it("publishes the block once per change, not once per write or tick", async () => {
+  const { timerActions } = await setup();
+  expect(published.map(s => s.state)).toEqual(["idle"]);
+  timerActions.start();
+  await Promise.resolve();
+  expect(published).toHaveLength(2);
+  expect(published[1]).toMatchObject({ state: "running", kind: "focus", totalMs: 25 * MIN, startedAt: T0, endsAt: T0 + 25 * MIN, bankedMs: 0, hardLocked: false, task: null });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(published).toHaveLength(2);
+  timerActions.pause();
+  await Promise.resolve();
+  expect(published.at(-1)).toMatchObject({ state: "paused", endsAt: null, bankedMs: 10_000 });
+});
+
+it("starts, pauses, resumes, resets and stops through the timer's own actions", async () => {
+  const { run, focusMs } = await setup();
+  expect(await run({ command: "pause" })).toMatchObject({ ok: false, reason: "not-running" });
+  expect(await run({ command: "resume" })).toMatchObject({ ok: false, reason: "not-paused" });
+  expect(await run({ command: "stop" })).toMatchObject({ ok: false, reason: "not-running" });
+  expect(await run({ command: "start" })).toMatchObject({ ok: true, session: { state: "running", totalMs: 25 * MIN } });
+  expect(await run({ command: "start" })).toMatchObject({ ok: false, reason: "already-running" });
+  await vi.advanceTimersByTimeAsync(MIN);
+  expect(await run({ command: "pause" })).toMatchObject({ ok: true, session: { state: "paused", bankedMs: MIN } });
+  expect(await run({ command: "resume" })).toMatchObject({ ok: true, session: { state: "running", bankedMs: MIN } });
+  await vi.advanceTimersByTimeAsync(MIN);
+  expect(await run({ command: "reset" })).toMatchObject({ ok: true, session: { state: "idle", bankedMs: 0 } });
+  expect(focusMs()).toBe(2 * MIN); // Partial credit holds.
+  await run({ command: "start" });
+  expect(await run({ command: "skip" })).toMatchObject({ ok: true, session: { state: "idle", kind: "break" } });
+});
+
+it("Hard mode refuses everything that would end or replace the block", async () => {
+  const { run, timer } = await setup({ hardMode: true });
+  expect(await run({ command: "start", kind: "focus", minutes: 25 })).toMatchObject({ ok: true, session: { hardLocked: true } });
+  await vi.advanceTimersByTimeAsync(MIN);
+  const before = timer.get();
+  for (const command of [{ command: "pause" }, { command: "reset" }, { command: "stop" }, { command: "skip" }, { command: "start", kind: "focus", minutes: 50, replace: true }] as DesktopControlCommand[]) {
+    expect(await run(command)).toMatchObject({ ok: false, reason: "hard-mode", session: { state: "running" } });
+  }
+  expect(timer.get()).toEqual(before);
+});
+
+it("runs one block of an asked length without changing the saved lengths", async () => {
+  const { run, settings } = await setup();
+  const lengths = settings.get().timer.lengths;
+  expect(await run({ command: "start", kind: "break", minutes: 7 })).toMatchObject({ ok: true, session: { kind: "break", segment: "short", totalMs: 7 * MIN } });
+  expect(await run({ command: "start", kind: "focus", minutes: 50 })).toMatchObject({ ok: false, reason: "busy" });
+  expect(await run({ command: "start", kind: "focus", minutes: 50, replace: true })).toMatchObject({ ok: true, session: { kind: "focus", totalMs: 50 * MIN } });
+  expect(settings.get().timer.lengths).toEqual(lengths);
+});
+
+it("a mode without breaks refuses one and keeps the block in progress", async () => {
+  const { run } = await setup({ mode: "countdown" });
+  await run({ command: "start" });
+  expect(await run({ command: "start", kind: "break", minutes: 5, replace: true })).toMatchObject({ ok: false, reason: "no-breaks", session: { state: "running", kind: "focus" } });
+});
+
+it("joins a block from the desk with the same end, and a late one with only the time left", async () => {
+  const { run, focusMs } = await setup();
+  expect(await run({ command: "start", kind: "focus", minutes: 25, endsAt: T0 - 400 + 25 * MIN })).toMatchObject({ ok: true, session: { totalMs: 25 * MIN, endsAt: T0 - 400 + 25 * MIN } });
+  await run({ command: "reset" });
+  const counted = focusMs();
+  expect(await run({ command: "start", kind: "focus", minutes: 25, endsAt: T0 + 10 * MIN })).toMatchObject({ ok: true, session: { totalMs: 10 * MIN, endsAt: T0 + 10 * MIN } });
+  await vi.advanceTimersByTimeAsync(10 * MIN + 500);
+  expect(focusMs() - counted).toBe(10 * MIN); // Never credits minutes this app did not see.
+  expect(await run({ command: "start", kind: "focus", minutes: 25, endsAt: Date.now() - 1 })).toMatchObject({ ok: false, reason: "stale-segment" });
+});
+
+it.each([true, false])("a desk block can follow a finished one while its notice shows (takeover %s)", async takeover => {
+  const { run } = await setup({ takeover });
+  await run({ command: "start" });
+  await vi.advanceTimersByTimeAsync(25 * MIN + 500);
+  expect(published.at(-1)).toMatchObject({ state: "idle" });
+  expect(await run({ command: "start", kind: "break", minutes: 5 })).toMatchObject({ ok: true, session: { state: "running", kind: "break", totalMs: 5 * MIN } });
+});
+
+it("adds and completes tasks", async () => {
+  const { run, tasks, stats } = await setup();
+  expect(await run({ command: "complete-task" })).toMatchObject({ ok: false, reason: "no-task" });
+  const added = await run({ command: "add-task", title: " Read\nchapter 2 " });
+  expect(added).toMatchObject({ ok: true, session: { task: { title: "Read chapter 2" } } });
+  await run({ command: "add-task", title: "Twice" }); await run({ command: "add-task", title: "Twice" });
+  expect(await run({ command: "complete-task", task: "Twice" })).toMatchObject({ ok: false, reason: "no-task" });
+  expect(await run({ command: "complete-task" })).toMatchObject({ ok: true, session: { task: { title: "Twice" } } });
+  expect(await run({ command: "complete-task", task: (added as { taskId: string }).taskId })).toMatchObject({ ok: true }); // Already done: stays done.
+  expect(tasks.get().map(t => t.done)).toEqual([true, false, false]);
+  expect(stats.get().tasksDone).toHaveLength(1);
+});
+
+it("the Pixel Companion sync is off until chosen, and stays out of account sync and backups", async () => {
+  const { control } = await setup();
+  await control.connectPixelSync();
+  expect(setPixelSync.mock.calls).toEqual([[false]]);
+  control.pixelSync.set({ enabled: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(setPixelSync).toHaveBeenLastCalledWith(true);
+  expect(control.pixelSyncStatus.get()).toBe("waiting");
+  expect((await import("../lib/sync")).SYNC_KEYS).not.toContain("pixelSync");
+  expect((await import("../lib/backup")).BACKUP_KEYS).not.toContain("pixelSync");
+});

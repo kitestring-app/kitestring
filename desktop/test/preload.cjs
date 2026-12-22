@@ -35,6 +35,7 @@ test('main bridge is frozen and routes the supported native methods', async () =
     'armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm', 'floatTimer',
     'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioState', 'publishTimerState', 'release',
     'platform', 'getFullScreen', 'onFullScreenChange', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'speak', 'testReminder', 'toggleFullScreen', 'windowEvent',
+    'publishControlSession', 'onControlRequest', 'setPixelSync', 'onPixelSyncStatus',
   ].sort());
   assert.equal(Object.isFrozen(bridge), true);
   bridge.setStatus(42);
@@ -320,4 +321,26 @@ test('main bridge sends only the four window actions', () => {
   const { bridge, sent } = loadBridge();
   for (const action of ['minimise', 'floating', 'restore', 'full', 'close', 42, undefined]) bridge.windowEvent(action);
   assert.deepEqual(sent, [['desktop:window-event', 'minimise'], ['desktop:window-event', 'floating'], ['desktop:window-event', 'restore'], ['desktop:window-event', 'full']]);
+});
+
+test('outside commands reach the page only in their known shape, and its answer goes back by id', async () => {
+  const { bridge, events, sent, invoked } = loadBridge();
+  const seen = [];
+  const off = bridge.onControlRequest(command => { seen.push(command.command); if (command.command === 'stop') throw new Error('no'); return { ok: true }; });
+  for (const command of [{ command: 'toString' }, { command: 'pause', extra: 1 }, { command: 'start', minutes: 1.5 }, 'pause', null]) events.emit('desktop:control-request', {}, { id: 1, command });
+  events.emit('desktop:control-request', {}, { id: 2, command: { command: 'start', kind: 'focus', minutes: 25, endsAt: 5, replace: true } });
+  events.emit('desktop:control-request', {}, { id: 3, command: { command: 'stop' } });
+  await new Promise(setImmediate);
+  assert.deepEqual(seen, ['start', 'stop']);
+  assert.deepEqual(sent, [['desktop:control-result', 2, { ok: true }]]);
+  off();
+  assert.equal(events.listenerCount('desktop:control-request'), 0);
+  assert.equal(await bridge.setPixelSync('yes'), null);
+  await bridge.setPixelSync(true);
+  assert.deepEqual(invoked, [['desktop:pixel-sync', true]]);
+  const statuses = [];
+  bridge.onPixelSyncStatus(value => statuses.push(value));
+  events.emit('desktop:pixel-sync-status', {}, 'connected');
+  events.emit('desktop:pixel-sync-status', {}, { private: true });
+  assert.deepEqual(statuses, ['connected']);
 });

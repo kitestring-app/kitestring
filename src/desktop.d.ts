@@ -28,6 +28,30 @@ declare global {
     /** Custom notification body and spoken reminder for this boundary (one line, max 140 characters). */
     text?: string;
   }
+  /** The timer as the control socket reports it. Times worked out per answer are added in desktop/control.cjs. */
+  interface DesktopControlSession {
+    segId: string;
+    kind: "focus" | "break";
+    segment: "focus" | "short" | "long";
+    state: "running" | "paused" | "idle";
+    /** Planned length; null for an open-ended stopwatch. */
+    totalMs: number | null;
+    endsAt: number | null;
+    startedAt: number | null;
+    /** Time from earlier runs of this block. */
+    bankedMs: number;
+    hardLocked: boolean;
+    mode: string;
+    task: { id: string; title: string } | null;
+  }
+  type DesktopControlCommand =
+    | { command: "start"; kind?: "focus" | "break"; minutes?: number; replace?: boolean; endsAt?: number }
+    | { command: "resume"; endsAt?: number }
+    | { command: "pause" | "stop" | "skip" | "reset" }
+    | { command: "add-task"; title: string }
+    | { command: "complete-task"; task?: string };
+  type DesktopControlResult = { ok: true; session: DesktopControlSession; taskId?: string } | { ok: false; reason: string; message: string; session: DesktopControlSession };
+  type PixelSyncStatus = "off" | "waiting" | "connected";
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {
@@ -74,6 +98,11 @@ declare global {
       showMain?: () => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
       onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
+      publishControlSession?: (session: DesktopControlSession) => void;
+      onControlRequest?: (callback: (command: DesktopControlCommand) => Promise<DesktopControlResult>) => () => void;
+      /** Turns the Pixel Companion sync on or off in the main process. */
+      setPixelSync?: (on: boolean) => Promise<PixelSyncStatus | null>;
+      onPixelSyncStatus?: (callback: (status: PixelSyncStatus) => void) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */

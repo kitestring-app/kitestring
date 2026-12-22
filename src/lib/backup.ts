@@ -44,6 +44,7 @@ export const STORE_CLASS = {
   idleNudge: { class: "device", section: "device" },
   windowEvents: { class: "device", section: "device" },
   menuBarText: { class: "device", section: "device" },
+  pixelSync: { class: "internal", section: null }, // An imported file must not connect this Mac to another app.
   customBgs: { class: "content", section: "images" },
   deviceCalmPreset: { class: "internal", section: null },
   clockPresence: { class: "internal", section: null },

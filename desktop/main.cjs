@@ -21,6 +21,8 @@ const fs = require('node:fs');
 const { createAttentionLog } = require('./attention-log.cjs');
 const { attachFullscreen } = require('./fullscreen.cjs');
 const { createShowWorkspaces } = require('./show-workspaces.cjs');
+const { createControl, validCommand: validControlCommand, validSession, validControlResult } = require('./control.cjs');
+const { createPixelSync } = require('./pixel-sync.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -73,6 +75,9 @@ let floatingControls;
 let parking;
 let hotkeys;
 let native;
+let control;
+let pixelSync;
+let controlSession = null; // The last session the page published; null until the page owns the timer.
 const quitGuard = createQuitGuard({
   requestFlush: (id) => {
     if (window && !window.isDestroyed()) window.webContents.send('desktop:flush', id);
@@ -182,13 +187,14 @@ function createWindow() {
     if (window !== createdWindow) return;
     native?.releasePower();
     hotkeys?.dispose();
+    setControlSession(null);
     floating?.close(); parking?.close();
     changeAttention('release');
     createdWindow.destroy();
     if (!quitting) createWindow();
   });
   window.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => {
-    if (isMainFrame) { native?.releasePower(); if (!inPlace) hotkeys?.dispose(); }
+    if (isMainFrame) { native?.releasePower(); if (!inPlace) { hotkeys?.dispose(); setControlSession(null); } }
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (!isAppURL(event.url ?? url)) event.preventDefault();
@@ -228,6 +234,22 @@ const timerCommands = createTimerCommands({ send: payload => {
   window.webContents.send('desktop:timer-request', payload);
   return true;
 } });
+/** Outside commands (control socket, Pixel Companion sync) run in the page, behind the buttons' own rules. */
+const controlCommands = createTimerCommands({ valid: validControlCommand, validResult: validControlResult, send: payload => {
+  if (quitting || !controlSession || !window || window.isDestroyed() || window.webContents.isLoadingMainFrame()) return false;
+  window.webContents.send('desktop:control-request', payload);
+  return true;
+} });
+function setControlSession(value) {
+  controlSession = value;
+  control?.changed();
+  pixelSync?.session(value);
+}
+async function controlRequest(command) {
+  const result = await controlCommands.request(command);
+  // A refusal made here, not by the page, has no session of its own.
+  return result.session || !controlSession ? result : { ok: false, reason: 'unavailable', message: 'Kitestring is not ready yet. Try again.', session: controlSession };
+}
 function menuCommand(command, origin) {
   if ((!validMenuCommand(command) && !validTimerCommand(command)) || quitting) return Promise.resolve({ ok: false, reason: 'invalid-command' });
   // Settings is recording a shortcut: the keys pressed are being captured, not commands. Cmd+. still silences sound.
@@ -297,9 +319,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release');
     floating?.close(); parking?.dispose(); native?.releasePower();
+    pixelSync?.stop(); // First, so banking the time at Quit does not pause the desk.
     quitGuard.beforeQuit(event);
   });
-  app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); });
+  app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
   app.on('activate', () => { if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
   app.on('window-all-closed', () => { /* The tray or Dock keeps the app reachable. */ });
   app.whenReady().then(async () => {
@@ -385,6 +408,20 @@ if (!app.requestSingleInstanceLock()) {
       else void menuCommand(action, 'accelerator');
     } });
     registerGlobalHotkeys(ipcMain, { trustedMain: trustedSender, hotkeys });
+    control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, session: () => controlSession });
+    pixelSync = createPixelSync({
+      // A throwaway profile can point this at a stand-in desk.
+      file: app.commandLine.hasSwitch('pixel-companion-socket') ? app.commandLine.getSwitchValue('pixel-companion-socket')
+        : path.join(app.getPath('appData'), 'Pixel Companion Pilot', 'control.sock'),
+      request: controlRequest, onStatus: status => sendMain('desktop:pixel-sync-status', status) });
+    ipcMain.on('desktop:control-session', (event, value) => { if (!quitting && trustedSender(event) && validSession(value)) setControlSession(value); });
+    ipcMain.on('desktop:control-result', (event, id, result) => { if (trustedSender(event)) controlCommands.reply(id, result); });
+    ipcMain.handle('desktop:pixel-sync', (event, on) => {
+      if (!trustedSender(event) || typeof on !== 'boolean' || quitting) return null;
+      pixelSync.enable(on);
+      return pixelSync.status();
+    });
+    void control.start();
     // The page's own Fullscreen API is refused by the permission handler; use the native macOS full-screen Space instead.
     ipcMain.handle('desktop:get-fullscreen', event => trustedSender(event) ? window.isFullScreen() : null);
     ipcMain.handle('desktop:toggle-fullscreen', event => {

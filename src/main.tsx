@@ -1,5 +1,6 @@
 import { connectFloatingSettings } from "./ui/floatingDesktop";
 import { connectGlobalHotkeys } from "./state/globalHotkeys";
+import { connectControl, connectPixelSync } from "./state/control";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -21,6 +22,8 @@ if (mini) startTicker({ follower: true });
 else {
   void connectFloatingSettings();
   void connectGlobalHotkeys();
+  void connectControl();
+  void connectPixelSync();
   window.desktop?.onTimerRequest?.(runTimerCommand);
   window.desktop?.onTimerAction?.((action) => timerActions[action]());
   window.desktop?.onFlush?.(async () => { await prepareTimerDeparture(); await flushReadyStores(); });
