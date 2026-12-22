@@ -1,8 +1,8 @@
 import { canWriteClockStore, createStore } from "../lib/store";
-import { settings } from "./settings";
-import { stats } from "./stats";
+import { sanitizeSettings, settings, settingsUpdate } from "./settings";
+import { dayKey, focusRecordDays, startOfDay, stats } from "./stats";
 import { addTask, currentTask, focusPick, tasks, toggleTaskGroup } from "./tasks";
-import { hardModeLocked, resumeOutsideBlock, runCliTimer, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs, type OutsideResult } from "./timer";
+import { HARD_MODE_MESSAGE, hardModeLocked, resumeOutsideBlock, runCliTimer, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs } from "./timer";
 
 // The page's half of the Mac app's outside interface (desktop/control.cjs) and of the Pixel Companion sync
 // (desktop/pixel-sync.cjs). Commands use the buttons' own functions, so every timer rule still applies.
@@ -36,12 +36,74 @@ export function controlSession(): DesktopControlSession {
   };
 }
 
-type Outcome = OutsideResult | { ok: true; taskId?: string; kindle?: { on: boolean; status: PixelSyncStatus } } | { ok: false; reason: string; message: string };
-const refuse = (reason: string, message: string): Outcome => ({ ok: false, reason, message });
+const refuse = (reason: string, message: string): DesktopControlOutcome => ({ ok: false, reason, message });
+const invalid = () => refuse("invalid-command", "Invalid command or value.");
+const only = (command: DesktopControlCommand, ...fields: string[]) => Object.keys(command).every(k => k === "command" || fields.includes(k));
 
-async function execute(command: DesktopControlCommand): Promise<Outcome> {
+function savedLengths(): DesktopLengths {
+  const { lengths, longEvery } = settings.get().timer;
+  return { focus: lengths.pomodoro, break: lengths.short, longBreak: lengths.long, rounds: longEvery };
+}
+
+// Project the allowed fields explicitly, even for reads. Never spread a caller's object into settings.
+function timerSettings(): DesktopTimerSettings {
+  const { autoRun, countdownRepeat, hardMode, display, ticking, tickStyle, tickVolume, alertVolume } = settings.get().timer;
+  return { autoRun, countdownRepeat, hardMode, display, ticking, tickStyle, tickVolume, alertVolume };
+}
+
+async function execute(command: DesktopControlCommand): Promise<DesktopControlOutcome> {
   const s = timer.get();
   switch (command.command) {
+    case "open":
+    case "quit": // The main process calls app.quit() after the socket reply. Its flush guard banks the time.
+      return only(command) ? { ok: true } : invalid();
+    case "lengths":
+      return only(command) ? { ok: true, lengths: savedLengths() } : invalid();
+    case "set-lengths": {
+      const { command: _action, ...patch } = command;
+      if (!only(command, "focus", "break", "longBreak", "rounds") || !Object.keys(patch).length || !Object.values(patch).every(Number.isInteger)) return invalid();
+      const { focus, break: short, longBreak: long, rounds: longEvery } = { ...savedLengths(), ...patch };
+      const lengths = { ...settings.get().timer.lengths, pomodoro: focus, short, long };
+      const checked = sanitizeSettings({ timer: { lengths, longEvery } }).timer;
+      if (checked.longEvery !== longEvery || checked.lengths.pomodoro !== focus || checked.lengths.short !== short || checked.lengths.long !== long) return invalid();
+      settingsUpdate("timer", { lengths, longEvery });
+      return { ok: true, lengths: savedLengths() };
+    }
+    case "settings": {
+      const allowed = timerSettings();
+      if (only(command)) return { ok: true, settings: allowed };
+      const { name, value } = command;
+      if (!only(command, "name", "value") || typeof name !== "string" || !Object.hasOwn(allowed, name)) return invalid();
+      const key = name as keyof DesktopTimerSettings;
+      if ("value" in command) {
+        if (sanitizeSettings({ timer: { [key]: value } }).timer[key] !== value) return invalid();
+        if (key === "hardMode" && value === false && hardModeLocked(s)) return refuse("hard-mode", HARD_MODE_MESSAGE);
+        settingsUpdate("timer", { [key]: value });
+      }
+      return { ok: true, settings: { [key]: settings.get().timer[key] } };
+    }
+    case "list-tasks": {
+      if (!only(command)) return invalid();
+      const all = tasks.get(), current = currentTask(all);
+      return { ok: true, tasks: all.filter(t => !t.done).map(t => ({ id: t.id, title: t.title.slice(0, 500), current: t === current })) };
+    }
+    case "pick-task": {
+      if (!only(command, "task") || typeof command.task !== "string" || command.task.length > 500 || !command.task.trim()) return invalid();
+      const wanted = command.task.trim(), open = tasks.get().filter(t => !t.done);
+      const matches = /^\d+$/.test(wanted) ? [open[Number(wanted) - 1]] : open.filter(t => t.title.trim() === wanted);
+      if (!matches[0]) return refuse("no-task", "No open task has that number or name.");
+      if (matches.length > 1) return refuse("no-task", "More than one open task has that name. Pick by number.");
+      focusPick.set(matches[0].id);
+      return { ok: true, taskId: matches[0].id };
+    }
+    case "stats-today": {
+      if (!only(command)) return invalid();
+      const data = stats.get(), now = Date.now(), from = startOfDay(now);
+      const ms = focusRecordDays(data, now).get(dayKey(now))?.focusMs ?? 0;
+      const blocks = new Set(data.chunks.filter(c => c.kind === "focus" && c.completed && c.start + c.ms >= from && c.start + c.ms <= now)
+        .map(c => c.segId ?? c.id)).size;
+      return { ok: true, stats: { minutes: Math.floor(ms / 60_000), blocks } };
+    }
     case "start":
       if (command.kind !== undefined && command.minutes !== undefined) return startOutsideBlock(command.kind, command.minutes, command);
       if (s.startedAt !== null) return refuse("already-running", "The timer is already running.");
@@ -80,6 +142,7 @@ async function execute(command: DesktopControlCommand): Promise<Outcome> {
       for (let i = 0; command.on && i < 20 && status === "waiting"; i++) await new Promise(resolve => setTimeout(resolve, 50));
       return { ok: true, kindle: { on: status !== "off", status } };
     }
+    default: return invalid();
   }
 }
 
@@ -88,7 +151,7 @@ export async function runControlCommand(command: DesktopControlCommand | Desktop
   if ("cli" in command) return runCliTimer(command.cli, command.expires);
   await timerHydrationReady;
   const outcome = canWriteClockStore("timer") ? await execute(command) : refuse("unavailable", "Kitestring is not ready yet. Try again.");
-  return { ...outcome, session: controlSession() } as DesktopControlResult;
+  return { ...outcome, session: controlSession() };
 }
 
 /** Publishes the session and answers commands once this page owns the timer. No-op on the web and in the floating timer. */

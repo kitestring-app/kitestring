@@ -2,7 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const Module = require('node:module');
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 let window;
@@ -90,11 +90,12 @@ class FakeTray extends EventEmitter {
   popUpContextMenu(menu) { this.menu = menu; this.popups = (this.popups || 0) + 1; }
 }
 before(async () => {
-  profileRoot = mkdtempSync(path.join(tmpdir(), 'pomodoro-lifecycle-'));
+  profileRoot = mkdtempSync(path.join(tmpdir(), 'ks-'));
   userData = path.join(profileRoot, 'Kitestring');
+  mkdirSync(userData);
   app = new EventEmitter();
   Object.assign(app, {
-    commandLine: { hasSwitch: () => false }, setAppUserModelId: () => {},
+    commandLine: { hasSwitch: name => name === 'background' }, setAppUserModelId: () => {},
     setName: name => { app.name = name; }, setPath: (name, value) => { assert.equal(name, 'userData'); userData = value; },
     requestSingleInstanceLock: () => true, whenReady: () => {
       app.emit('activate');
@@ -196,6 +197,14 @@ test('registers privileges, strict DNS and the hardened renderer before loading 
   assert.equal(window.options.webPreferences.nodeIntegration, false);
   assert.equal(window.options.webPreferences.backgroundThrottling, false);
   assert.equal(Object.hasOwn(window.options, 'acceptFirstMouse'), false);
+});
+test('background startup leaves the main window hidden until explicit activation', () => {
+  app.emit('activate');
+  window.emit('ready-to-show');
+  assert.equal(window.visible, false);
+  assert.equal(app.focusCalls, undefined);
+  app.emit('activate');
+  assert.equal(window.visible, true);
 });
 test('repeated Dock activation retains exactly the existing main window', () => {
   const original = window;
@@ -1059,11 +1068,27 @@ test('main-frame navigation and renderer crashes release hotkeys and recording m
   }
 });
 
-test('Quit waits for a matching trusted renderer flush before allowing termination', () => {
+test('socket Quit and tray Quit wait for the same trusted renderer flush', async () => {
   ipc.emit('desktop:prevent-sleep', event(), true);
   ipc.invoke('desktop:float-timer', event(), true);
   const mini = miniWindows.at(-1);
+  const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'running', totalMs: 60000, endsAt: 60001, startedAt: 1, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null };
+  ipc.emit('desktop:control-session', event(), session);
+  const send = window.webContents.send;
+  window.webContents.send = (channel, payload) => {
+    if (channel !== 'desktop:control-request') return send(channel, payload);
+    assert.deepEqual(payload.command, { command: 'quit' });
+    ipc.emit('desktop:control-result', event(), payload.id, { ok: true, session });
+  };
+  const { main } = await import('../../scripts/kitestring.mjs');
+  let out = '';
+  const code = await main(['quit', '--json'], { env: { KITESTRING_CONTROL_SOCKET: path.join(userData, 'control.sock') }, stdout: line => { out += line; } });
+  window.webContents.send = send;
+  assert.equal(code, 0, out);
+  assert.equal(window.sent, 'desktop:flush');
+  const first = window.sentArgs[0];
   tray.menu.find((entry) => entry.label === 'Quit').click();
+  assert.equal(window.sentArgs[0], first);
   assert.equal(app.lastQuitPrevented, true);
   assert.equal(app.quitCalled, undefined);
   assert.equal(window.sent, 'desktop:flush');
@@ -1078,7 +1103,7 @@ test('Quit waits for a matching trusted renderer flush before allowing terminati
   ipc.emit('desktop:flushed', event(), request);
   assert.equal(app.quitCalled, true);
   assert.equal(app.lastQuitPrevented, false);
-  assert.equal(app.quitAttempts, 2);
+  assert.equal(app.quitAttempts, 3);
   window.emit('close', { preventDefault: () => assert.fail('Quit must not be prevented') });
 });
 

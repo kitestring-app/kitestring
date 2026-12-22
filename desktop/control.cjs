@@ -16,8 +16,23 @@ const text = (value, max) => typeof value === 'string' && value.length <= max;
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const orNull = (value, check) => value === null || check(value);
 
+const minutes = v => Number.isInteger(v) && v >= 1 && v <= 600;
+const LENGTHS = { focus: minutes, break: minutes, longBreak: minutes, rounds: v => Number.isInteger(v) && v >= 1 && v <= 12 };
+const volume = v => finite(v) && v <= 1 && Math.round(v * 1000) / 1000 === v;
+const SETTINGS = {
+  autoRun: v => ['off', 'cycle', 'always'].includes(v),
+  countdownRepeat: v => typeof v === 'boolean', hardMode: v => typeof v === 'boolean',
+  display: v => ['remaining', 'elapsed', 'hidden'].includes(v),
+  ticking: v => ['off', 'breaks', 'focus', 'both'].includes(v),
+  tickStyle: v => ['soft', 'wood', 'digital'].includes(v),
+  tickVolume: volume, alertVolume: volume,
+};
+const settingName = v => typeof v === 'string' && Object.hasOwn(SETTINGS, v);
 const FIELDS = {
-  start: { kind: v => v === 'focus' || v === 'break', minutes: v => Number.isInteger(v) && v >= 1 && v <= 600, replace: v => typeof v === 'boolean' },
+  open: {}, quit: {}, lengths: {}, 'set-lengths': LENGTHS, 'stats-today': {},
+  settings: { name: settingName, value: (v, cmd) => settingName(cmd.name) && SETTINGS[cmd.name](v) },
+  'list-tasks': {}, 'pick-task': { task: v => text(v, 500) && v.trim().length > 0 },
+  start: { kind: v => v === 'focus' || v === 'break', minutes, replace: v => typeof v === 'boolean' },
   pause: {}, resume: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => text(v, 200) && v.trim().length > 0 },
   'complete-task': { task: v => text(v, 500) && v.length > 0 },
@@ -27,9 +42,11 @@ const FIELDS = {
 const INTERNAL = { start: { endsAt: finite }, resume: { endsAt: finite } };
 
 function validCommand(value, internal = true) {
-  if (!isObj(value) || !Object.hasOwn(FIELDS, value.command)) return false;
+  if (!isObj(value) || typeof value.command !== 'string' || !Object.hasOwn(FIELDS, value.command)) return false;
   const fields = { ...FIELDS[value.command], ...(internal ? INTERNAL[value.command] : {}) };
-  if (!Object.keys(value).every(key => key === 'command' || (Object.hasOwn(fields, key) && fields[key](value[key])))) return false;
+  if (!Object.keys(value).every(key => key === 'command' || (Object.hasOwn(fields, key) && fields[key](value[key], value)))) return false;
+  if (value.command === 'set-lengths') return Object.keys(value).length > 1;
+  if (value.command === 'pick-task') return Object.hasOwn(value, 'task');
   if (value.command === 'add-task') return 'title' in value;
   // A block needs both its kind and its length; neither means the Start button.
   return value.command !== 'start' || (('kind' in value) === ('minutes' in value) && ('kind' in value || Object.keys(value).length === 1));
@@ -52,9 +69,16 @@ const SESSION = {
 const validSession = value => isObj(value) && Object.keys(value).length === Object.keys(SESSION).length &&
   Object.keys(SESSION).every(key => Object.hasOwn(value, key) && SESSION[key](value[key]));
 const validKindle = v => isObj(v) && Object.keys(v).length === 2 && typeof v.on === 'boolean' && ['off', 'waiting', 'connected'].includes(v.status);
+const RESULTS = {
+  taskId: v => text(v, 64), kindle: validKindle,
+  lengths: v => isObj(v) && Object.keys(v).length === 4 && Object.keys(LENGTHS).every(k => LENGTHS[k](v[k])),
+  settings: v => isObj(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => settingName(k) && SETTINGS[k](v[k])),
+  tasks: v => Array.isArray(v) && v.every(t => isObj(t) && Object.keys(t).length === 3 && text(t.id, 64) && text(t.title, 500) && typeof t.current === 'boolean'),
+  stats: v => isObj(v) && Object.keys(v).length === 2 && [v.minutes, v.blocks].every(n => Number.isSafeInteger(n) && n >= 0),
+};
 const validControlResult = value => isObj(value) && validSession(value.session) &&
-  (value.ok === true ? (value.taskId === undefined || text(value.taskId, 64)) && (value.kindle === undefined || validKindle(value.kindle))
-    : value.ok === false && text(value.reason, 40) && text(value.message, 200));
+  (value.ok === true ? Object.keys(value).every(k => k === 'ok' || k === 'session' || (Object.hasOwn(RESULTS, k) && RESULTS[k](value[k])))
+    : value.ok === false && Object.keys(value).length === 4 && text(value.reason, 40) && text(value.message, 200));
 
 /** The answer to a loopback timer request (timer-http.cjs), which runs through the same page channel. */
 const validCliResult = value => isObj(value) && (value.ok === true ? isObj(value.timer) : value.ok === false && text(value.reason, 40));
@@ -67,14 +91,16 @@ function describe(session, now = Date.now()) {
   return { ...rest, elapsedMs, remainingMs: session.totalMs === null ? null : Math.max(0, Math.round(session.totalMs - elapsedMs)) };
 }
 
-function createControl({ file, request, session, uid = process.getuid?.(), fs = nodeFs, now = Date.now, log = console.error, idleMs = IDLE }) {
+function createControl({ file, request, session, quit, uid = process.getuid?.(), fs = nodeFs, now = Date.now, log = console.error, idleMs = IDLE }) {
   const clients = new Map(); // socket -> { watching, waiting, ended }
   let server = null;
 
   function send(socket, value) {
     if (socket.destroyed) return;
-    socket.write(`${JSON.stringify(value)}\n`);
-    if (socket.writableLength > MAX_BACKLOG) socket.destroy();
+    const line = `${JSON.stringify(value)}\n`;
+    socket.write(line);
+    // One task list can exceed the watcher budget. Never allow multiple large replies to pile up.
+    if (socket.writableLength > MAX_BACKLOG + (value.tasks ? Buffer.byteLength(line) : 0)) socket.destroy();
   }
   /** Closes a client that has finished asking, once it has every answer. */
   function finish(socket) {
@@ -93,7 +119,7 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
       if (command.command === 'watch') { client.watching = true; socket.setTimeout(0); }
       return send(socket, { id, ok: true, session: describe(session(), now()) });
     }
-    if (!validCommand(command, false)) return refuse('invalid-command', 'Kitestring does not know that command.');
+    if (!validCommand(command, false) || (command.command === 'quit' && !quit)) return refuse('invalid-command', 'Kitestring does not know that command.');
     if (client.waiting >= MAX_WAITING) return refuse('busy', 'Too many requests at once.');
     client.waiting++;
     let result;
@@ -101,6 +127,7 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
     if (!validControlResult(result)) return refuse('unavailable', 'Kitestring is not ready yet. Try again.');
     const { session: after, ...reply } = result;
     send(socket, { id, ...reply, session: describe(after, now()) });
+    if (command.command === 'quit' && reply.ok) quit(); // Normal before-quit guard, after queuing the answer.
   }
   function accept(socket) {
     if (clients.size >= MAX_CLIENTS) { socket.destroy(); return; }
@@ -167,4 +194,4 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
   };
 }
 
-module.exports = { MAX_LINE, MAX_CLIENTS, validCommand, validSession, validControlResult, validCliResult, describe, createControl };
+module.exports = { RESULTS, MAX_LINE, MAX_CLIENTS, validCommand, validSession, validControlResult, validCliResult, describe, createControl };

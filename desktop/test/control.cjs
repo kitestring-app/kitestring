@@ -2,7 +2,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
 const { createControl, validCommand, validSession, validControlResult, describe, MAX_LINE, MAX_CLIENTS } = require('../control.cjs');
 
@@ -141,4 +140,23 @@ test('command, session and result checks', () => {
   assert.equal(validControlResult({ ok: false, session: SESSION }), false);
   assert.equal(describe({ ...SESSION, totalMs: null, endsAt: null }, 1_060_000).remainingMs, null);
   assert.equal(describe(null), null);
+});
+
+test('only well-formed desktop requests and allowlisted settings can cross the socket', async t => {
+  const { file, state, control } = await setup(t, { quit: () => assert.fail('unexpected quit') });
+  await control.start();
+  const c = await client(t, file);
+  for (const command of [{ command: 'lengths', rounds: 2 }, { command: 'set-lengths' }, { command: 'set-lengths', focus: 25, break: 0 },
+    { command: 'set-lengths', rounds: 13 }, { command: 'set-lengths', longBreak: 1.2 }, { command: 'settings', value: 1 },
+    { command: 'settings', name: 'hardMode', value: 'false' }, { command: 'settings', name: '__proto__' }, { command: 'settings', name: 'mode' },
+    { command: 'settings', name: 'alertVolume', value: 2 }, { command: 'settings', name: 'display', value: 'none' },
+    { command: 'pick-task' }, { command: 'pick-task', task: ' ' }, { command: 'list-tasks', done: true }, { command: 'stats-today', clear: true },
+    { command: 'open', path: 'file' }, { command: 'quit', force: true }, { command: ['quit'] }]) {
+    assert.equal((await c.ask(command)).reason, 'invalid-command', JSON.stringify(command));
+  }
+  assert.deepEqual(state.commands, []);
+  for (const bad of [{ settings: { mode: 'countdown' } }, { stats: { minutes: -1, blocks: 0 } }, { tasks: [{ id: 'x', title: 'X' }] },
+    { lengths: { focus: 0, break: 1, longBreak: 1, rounds: 1 } }, { extra: true }]) {
+    assert.equal(validControlResult({ ok: true, session: SESSION, ...bad }), false);
+  }
 });
