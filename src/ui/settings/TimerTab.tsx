@@ -142,7 +142,7 @@ export function TimerTab() {
         {support.snapshot && <div className="row"><button className="btn small" disabled={presetBusy} title="Puts back the reminder choices saved on this device before the last preset change" onClick={() => void chooseSupport("Restore")}>Restore</button></div>}
         {presetMessage && <p className="help" role="status">{presetMessage}</p>}
       </div>
-      {window.desktop?.setPixelSync && !window.desktop.mini && <PixelSyncCard />}
+      {typeof window !== "undefined" && window.desktop?.setPixelSync && <PixelSyncCard />}
       <div className="card">
         <h3>Timer mode</h3>
         <select className="input" style={{ maxWidth: 320 }} value={t.mode} onChange={(e) => set({ mode: e.target.value as TimerMode })}>
