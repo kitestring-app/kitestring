@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createControl, validCommand, validSession, validControlResult, describe, MAX_LINE, MAX_CLIENTS } = require('../control.cjs');
 
 const SESSION = { segId: 'seg-1', kind: 'focus', segment: 'focus', state: 'running', totalMs: 1_500_000, endsAt: 2_500_000, startedAt: 1_000_000,
-  bankedMs: 0, hardLocked: false, mode: 'pomodoro', task: { id: 't1', title: 'Write' } };
+  bankedMs: 0, finished: 'seg-0', hardLocked: false, mode: 'pomodoro', task: { id: 't1', title: 'Write' } };
 
 /** Short folder: a macOS socket path may use at most 103 bytes. */
 async function setup(t, options = {}) {
@@ -64,7 +64,7 @@ test('status reports the block with times for this moment, and commands carry th
   const status = await c.ask({ id: 'a', command: 'status' });
   assert.equal(status.id, 'a');
   assert.deepEqual([status.session.state, status.session.elapsedMs, status.session.remainingMs, status.session.endsAt, status.session.task.title], ['running', 60_000, 1_440_000, 2_500_000, 'Write']);
-  assert.equal('bankedMs' in status.session, false);
+  assert.equal('bankedMs' in status.session || 'finished' in status.session, false);
   state.reply = () => ({ ok: false, reason: 'hard-mode', message: 'Hard mode: this block runs to the end', session: SESSION });
   const refused = await c.ask({ id: 2, command: 'pause' });
   assert.deepEqual([refused.id, refused.ok, refused.reason, refused.session.state], [2, false, 'hard-mode', 'running']);
@@ -107,6 +107,26 @@ test('the number of clients is bounded', async t => {
   for (let i = 0; i < MAX_CLIENTS; i++) { all.push(await client(t, file)); await all[i].ask({ command: 'status' }); }
   await (await client(t, file)).closed;
   assert.equal((await all[0].ask({ command: 'status' })).ok, true);
+});
+test('a client that closes its side after asking still gets every answer', { timeout: 5000 }, async t => {
+  const { file, control, state } = await setup(t);
+  await control.start();
+  state.reply = async () => { await new Promise(resolve => setTimeout(resolve, 60)); return { ok: true, session: SESSION }; };
+  const c = await client(t, file);
+  c.socket.end('{"id":1,"command":"pause"}\n{"id":2,"command":"status"}\n');
+  assert.deepEqual([(await c.next()).id, (await c.next()).id], [2, 1]);
+  await c.closed;
+});
+test('idle clients make room for others; a watcher may stay quiet', { timeout: 5000 }, async t => {
+  const { file, control } = await setup(t, { idleMs: 80 });
+  await control.start();
+  const watcher = await client(t, file);
+  await watcher.ask({ command: 'watch' });
+  const idle = [];
+  for (let i = 1; i < MAX_CLIENTS; i++) idle.push(await client(t, file));
+  await Promise.all(idle.map(c => c.closed));
+  assert.equal((await (await client(t, file)).ask({ command: 'status' })).ok, true);
+  assert.equal((await watcher.ask({ id: 5, command: 'status' })).id, 5);
 });
 test('command, session and result checks', () => {
   for (const good of [{ command: 'start' }, { command: 'start', kind: 'break', minutes: 5 }, { command: 'start', kind: 'focus', minutes: 600, replace: true, endsAt: 1 },

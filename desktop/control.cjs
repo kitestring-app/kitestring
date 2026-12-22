@@ -8,6 +8,7 @@ const MAX_LINE = 4096; // Largest request, in bytes.
 const MAX_CLIENTS = 16;
 const MAX_WAITING = 32; // Requests one client may have open.
 const MAX_BACKLOG = 65_536; // A watcher that stops reading is dropped past this many bytes.
+const IDLE = 30_000; // A client that is not watching is dropped after this long without a word.
 const MAX_PATH = 103; // macOS sockaddr_un limit.
 
 const isObj = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -42,6 +43,7 @@ const SESSION = {
   endsAt: v => orNull(v, finite),
   startedAt: v => orNull(v, finite),
   bankedMs: finite,
+  finished: v => orNull(v, x => text(x, 128)), // The last block that ran out; for the desk sync.
   hardLocked: v => typeof v === 'boolean',
   mode: v => text(v, 32),
   task: v => orNull(v, x => isObj(x) && Object.keys(x).length === 2 && text(x.id, 64) && text(x.title, 500)),
@@ -56,18 +58,23 @@ const validControlResult = value => isObj(value) && validSession(value.session) 
 function describe(session, now = Date.now()) {
   if (!session) return null;
   const elapsedMs = Math.round(session.bankedMs + (session.startedAt === null ? 0 : Math.max(0, now - session.startedAt)));
-  const { bankedMs: _banked, ...rest } = session;
+  const { bankedMs: _banked, finished: _finished, ...rest } = session;
   return { ...rest, elapsedMs, remainingMs: session.totalMs === null ? null : Math.max(0, Math.round(session.totalMs - elapsedMs)) };
 }
 
-function createControl({ file, request, session, uid = process.getuid?.(), fs = nodeFs, now = Date.now, log = console.error }) {
-  const clients = new Map(); // socket -> { watching, waiting }
+function createControl({ file, request, session, uid = process.getuid?.(), fs = nodeFs, now = Date.now, log = console.error, idleMs = IDLE }) {
+  const clients = new Map(); // socket -> { watching, waiting, ended }
   let server = null;
 
   function send(socket, value) {
     if (socket.destroyed) return;
     socket.write(`${JSON.stringify(value)}\n`);
     if (socket.writableLength > MAX_BACKLOG) socket.destroy();
+  }
+  /** Closes a client that has finished asking, once it has every answer. */
+  function finish(socket) {
+    const client = clients.get(socket);
+    if (client?.ended && client.waiting === 0) socket.end();
   }
   async function handle(socket, line) {
     const client = clients.get(socket);
@@ -78,7 +85,7 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
     if (!isObj(value) || ('id' in value && id === null)) return refuse('invalid-command', 'Send one JSON object per line.');
     const { id: _id, ...command } = value;
     if ((command.command === 'status' || command.command === 'watch') && Object.keys(command).length === 1) {
-      if (command.command === 'watch') client.watching = true;
+      if (command.command === 'watch') { client.watching = true; socket.setTimeout(0); }
       return send(socket, { id, ok: true, session: describe(session(), now()) });
     }
     if (!validCommand(command, false)) return refuse('invalid-command', 'Kitestring does not know that command.');
@@ -92,17 +99,20 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
   }
   function accept(socket) {
     if (clients.size >= MAX_CLIENTS) { socket.destroy(); return; }
-    clients.set(socket, { watching: false, waiting: 0 });
+    const client = { watching: false, waiting: 0, ended: false };
+    clients.set(socket, client);
+    socket.setTimeout(idleMs, () => socket.destroy());
     let buffered = Buffer.alloc(0);
     socket.on('error', () => socket.destroy());
     socket.on('close', () => clients.delete(socket));
+    socket.on('end', () => { client.ended = true; finish(socket); });
     socket.on('data', chunk => {
       buffered = Buffer.concat([buffered, chunk]);
       for (let end = buffered.indexOf(10); end !== -1 && !socket.destroyed; end = buffered.indexOf(10)) {
         if (end > MAX_LINE) break;
         const line = buffered.subarray(0, end).toString('utf8').trim();
         buffered = buffered.subarray(end + 1);
-        if (line) void handle(socket, line);
+        if (line) void handle(socket, line).then(() => finish(socket));
       }
       if (buffered.length > MAX_LINE) {
         send(socket, { id: null, ok: false, reason: 'too-large', message: `A request may use at most ${MAX_LINE} bytes.`, session: null });
@@ -126,7 +136,7 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
         const fail = why => { server = null; log(`Timer control socket unavailable: ${why}`); resolve(false); };
         if (Buffer.byteLength(file) > MAX_PATH) return fail('the profile path is too long');
         try { if (!clearStale()) return fail('another file is in its place'); } catch (error) { return fail(error.code ?? 'error'); }
-        const created = net.createServer(accept);
+        const created = net.createServer({ allowHalfOpen: true }, accept);
         server = created;
         created.on('error', error => fail(error.code ?? 'error'));
         // bind() runs inside listen(), so the socket never exists with wider permissions.

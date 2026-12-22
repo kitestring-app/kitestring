@@ -40,6 +40,8 @@ declare global {
     startedAt: number | null;
     /** Time from earlier runs of this block. */
     bankedMs: number;
+    /** segId of the last block that ran out, not one that was reset, stopped or skipped. */
+    finished: string | null;
     hardLocked: boolean;
     mode: string;
     task: { id: string; title: string } | null;

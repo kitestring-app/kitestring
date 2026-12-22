@@ -1,5 +1,6 @@
 import { canWriteClockStore, createStore } from "../lib/store";
 import { settings } from "./settings";
+import { stats } from "./stats";
 import { addTask, currentTask, focusPick, tasks, toggleTaskGroup } from "./tasks";
 import { hardModeLocked, resumeOutsideBlock, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs, type OutsideResult } from "./timer";
 
@@ -18,6 +19,7 @@ export function controlSession(): DesktopControlSession {
     endsAt: s.startedAt === null || total === null ? null : s.startedAt + total - s.elapsedBefore,
     startedAt: s.startedAt,
     bankedMs: s.elapsedBefore,
+    finished: stats.get().chunks.findLast(c => c.completed)?.segId ?? null,
     hardLocked: hardModeLocked(s),
     mode: settings.get().timer.mode,
     task: task ? { id: task.id, title: task.title.slice(0, 500) } : null,

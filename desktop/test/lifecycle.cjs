@@ -208,7 +208,7 @@ test('the Pixel Companion sync obeys only the main page and is off until asked',
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), 'true'), null);
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), true), 'waiting');
-  const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, hardLocked: false, mode: 'pomodoro', task: null };
+  const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: null, hardLocked: false, mode: 'pomodoro', task: null };
   ipc.emit('desktop:control-session', stranger, session);
   ipc.emit('desktop:control-session', event(), { ...session, extra: 1 });
   ipc.emit('desktop:control-session', event(), session);

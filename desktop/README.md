@@ -325,10 +325,11 @@ It stops music at the end. Never use a personal Chrome debugging endpoint.
 
 ## Timer control socket
 
-While the app runs it listens on `control.sock` in its profile folder (normally
-`~/Library/Application Support/Kitestring`). The socket has mode 0600 and nothing
-listens on the network. Send one JSON object per line, at most 4096 bytes, and read
-one per line back:
+The socket is always on: while the app runs it listens on `control.sock` in its
+profile folder (normally `~/Library/Application Support/Kitestring`). The socket has
+mode 0600 and nothing listens on the network. It has no switch; only the Pixel
+Companion sync below is off by default. Any program running as this user can use it.
+Send one JSON object per line, at most 4096 bytes, and read one per line back:
 
 ```
 {"id":1,"command":"start","kind":"focus","minutes":25}
@@ -345,8 +346,10 @@ one per line back:
 
 Commands run in the dashboard page through the same functions as its buttons. A
 refusal is `{"ok":false,"reason":...,"message":...}`. A Hard mode block cannot be
-ended here; that needs the hold and the reason in the app. `session` is null while
-the page is loading. `totalMs`, `endsAt` and `remainingMs` are null for a stopwatch.
+ended here; that needs the hold and the reason in the app. `session` is null while the
+page is loading. A client that is not watching is dropped after 30 seconds without a
+request, and at most 16 can be connected. `totalMs`, `endsAt` and `remainingMs` are
+null for a stopwatch.
 
 `node scripts/kitestring-timer.mjs --help` lists the same commands for a terminal.
 
@@ -362,7 +365,11 @@ only the desk's timer fields and sends only timer edits and clock samples.
 - A block started on the desk runs here at its length. If this app finds it more
   than a minute late, it plans and counts only the time left.
 - Each app counts its own finished minutes, once. Ending a block early keeps the
-  partial time here; the desk counts only finished blocks.
+  partial time here; the desk counts only finished blocks. If a block is ended early
+  here while the desk app is closed, it is reset there on the next connection, unless
+  the desk page has already finished it by itself.
+- A paused desk block that did not come from this app is left alone.
+- An edit the desk refuses three times is not sent again until either side changes.
 - If both sides change at once, this app wins. If each already runs a different
   block, both are left alone.
 - Hard mode holds. A pause on the desk is undone there. After a reset on the desk,

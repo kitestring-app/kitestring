@@ -68,6 +68,22 @@ it("starts, pauses, resumes, resets and stops through the timer's own actions", 
   expect(await run({ command: "skip" })).toMatchObject({ ok: true, session: { state: "idle", kind: "break" } });
 });
 
+it("names the block that last ran out, and never one that was reset, stopped or skipped", async () => {
+  const { run } = await setup();
+  await run({ command: "start" });
+  const first = published.at(-1)!.segId;
+  await vi.advanceTimersByTimeAsync(3 * MIN);
+  for (const command of ["reset", "start", "stop", "start", "skip"] as const) {
+    if (command !== "start") await vi.advanceTimersByTimeAsync(MIN);
+    expect(await run({ command })).toMatchObject({ ok: true, session: { finished: null } });
+  }
+  await run({ command: "start", kind: "focus", minutes: 25 });
+  const second = published.at(-1)!.segId;
+  expect(second).not.toBe(first);
+  await vi.advanceTimersByTimeAsync(25 * MIN + 500);
+  expect(published.at(-1)).toMatchObject({ state: "idle", finished: second });
+});
+
 it("Hard mode refuses everything that would end or replace the block", async () => {
   const { run, timer } = await setup({ hardMode: true });
   expect(await run({ command: "start", kind: "focus", minutes: 25 })).toMatchObject({ ok: true, session: { hardLocked: true } });

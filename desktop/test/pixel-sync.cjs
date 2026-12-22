@@ -7,7 +7,7 @@ const { readDesk, readSession, deskKey, decide, createPixelSync } = require('../
 
 const MIN = 60_000, T0 = 1_800_000_000_000;
 const desk = (patch = {}) => ({ duration: 25, left: 1500, end: 0, rest: false, lastTrustedMs: T0 - 1000, ...patch });
-const kite = (patch = {}) => ({ segId: 'a', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 25 * MIN, endsAt: null, startedAt: null, bankedMs: 0, ...patch });
+const kite = (patch = {}) => ({ segId: 'a', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 25 * MIN, endsAt: null, startedAt: null, bankedMs: 0, finished: null, ...patch });
 const running = (minutes, startedAt = T0, patch = {}) => kite({ state: 'running', totalMs: minutes * MIN, startedAt, endsAt: startedAt + minutes * MIN, ...patch });
 const plan = (session, deskState, { link = null, seen = null, now = T0 } = {}) => decide({ link, seen }, readSession(session), readDesk(deskState), now);
 const kinds = p => p.requests.map(edits => edits.map(edit => edit.kind));
@@ -75,8 +75,40 @@ test('if both sides changed at once, Kitestring wins', () => {
   assert.deepEqual([p.to, kinds(p), p.link], ['desk', [['Reset']], null]);
   assert.equal(plan(kite({ state: 'paused', bankedMs: 10 * MIN }), desk({ left: 900 }), { link, seen, now }).link.phase, 'paused');
 });
+test('a block that stopped before its end is reset on the desk, however late that is noticed', () => {
+  // Stopped 3 s early, or reset long ago while the desk was closed: neither ran out.
+  for (const now of [link.end - 3000, link.end + 100, link.end + 60 * MIN]) {
+    for (const finished of [null, 'older']) assert.deepEqual(kinds(plan(kite({ segId: 'b', finished }), linkedDesk, { link, seen, now })), [['Reset']]);
+  }
+  // It did run out, and a later block has run out since.
+  const later = plan(kite({ segId: 'c', finished: 'b' }), linkedDesk, { link: { ...link, finished: true }, seen, now: link.end + 60 * MIN });
+  assert.deepEqual(kinds(later), [['SampleClock', 'Finish']]);
+});
+test('a resume on the desk is the same block only if both would end together', () => {
+  const paused = { ...link, phase: 'paused' }, now = T0 + 12 * MIN;
+  const resume = gap => plan(kite({ state: 'paused', bankedMs: 10 * MIN }), desk({ end: now + 15 * MIN + gap }), { link: paused, seen: 'before', now }).command;
+  for (const gap of [-5000, 0, 5000]) assert.deepEqual(resume(gap), { command: 'resume', endsAt: now + 15 * MIN + gap });
+  for (const gap of [-40_000, -5001, 5001, 40_000]) assert.deepEqual(resume(gap), { command: 'start', kind: 'focus', minutes: 25, endsAt: now + 15 * MIN + gap, replace: true });
+});
+test('a paused desk block that was never linked is left alone', () => {
+  for (const left of [900, 1499, 1470]) for (const now of [T0 + 5, T0 + 35_000]) assert.equal(plan(running(25), desk({ left }), { now }).to, null);
+  assert.equal(plan(running(52), desk({ left: 900 }), { now: T0 + 2 * MIN + 30 }).to, null);
+  // Paused at the same point on both sides, such as after a relaunch: the same block, so a resume here carries it on.
+  const both = plan(kite({ state: 'paused', bankedMs: 10 * MIN }), desk({ left: 900 }));
+  assert.deepEqual([both.to, both.link.seg, both.link.phase], [null, 'a', 'paused']);
+  assert.equal(plan(kite({ state: 'paused', bankedMs: 10 * MIN }), desk({ left: 800 })).link, null);
+  const p = plan(running(25, T0, { startedAt: T0, bankedMs: 10 * MIN, endsAt: T0 + 15 * MIN }), desk({ left: 900 }), { link: both.link, seen: deskKey(readDesk(desk({ left: 900 }))) });
+  assert.deepEqual([kinds(p), p.desk.end], [[['SampleClock', 'Start']], T0 + 15 * MIN]);
+});
+test('a start never goes behind the desk clock sample, and moves the end by 4 s at most', () => {
+  const now = T0 + 6000, start = trusted => plan(running(25), desk({ lastTrustedMs: trusted }), { now });
+  assert.equal(start(T0 - 1).desk.end, T0 + 25 * MIN);
+  const moved = start(T0 + 4000);
+  assert.deepEqual([moved.requests[0][0].value, moved.desk.end], [T0 + 4000, T0 + 4000 + 25 * MIN]);
+  assert.equal(start(T0 + 4001).to, null);
+});
 test('at the end the desk page gets time to finish by itself, then is finished once', () => {
-  const next = running(5, T0 + 25 * MIN, { segId: 'b', kind: 'break' });
+  const next = running(5, T0 + 25 * MIN, { segId: 'b', kind: 'break', finished: 'a' });
   const early = plan(next, linkedDesk, { link, seen, now: link.end + 100 });
   assert.deepEqual([early.to, early.hold, early.wait], [null, true, 2400]);
   const late = plan(next, linkedDesk, { link, seen, now: link.end + 2500 });
@@ -92,7 +124,7 @@ test('at the end the desk page gets time to finish by itself, then is finished o
 async function fakeDesk(t, patch = {}) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync('/tmp'), 'ks-'));
   const file = path.join(dir, 'control.sock');
-  const it = { file, revision: 7, posts: [], waiters: new Set(), online: true,
+  const it = { file, revision: 7, posts: [], reads: 0, waiters: new Set(), online: true,
     state: { duration: 25, left: 1500, end: 0, rest: false, localSelected: false, lastTrustedMs: 0, history: {}, count: 0, journal: { '2026-01-01': 'private' }, ...patch } };
   it.apply = edits => {
     const s = structuredClone(it.state), now = Date.now();
@@ -121,13 +153,21 @@ async function fakeDesk(t, patch = {}) {
   const server = http.createServer(async (req, res) => {
     const send = (code, value) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
     const revision = () => ({ revision: String(it.revision) });
-    if (req.url === '/state') return send(200, { ...revision(), state: it.state });
+    if (it.silent) return;
+    if (req.url === '/state') {
+      it.reads++;
+      const answer = { ...revision(), state: it.state }; // As it was when asked, even if it is sent late.
+      if (it.slowState) await new Promise(resolve => { it.slowState = resolve; it.reading?.(); });
+      return send(200, answer);
+    }
     if (req.url === '/ops') {
       let body = '';
       for await (const chunk of req) body += chunk;
       const edits = JSON.parse(body);
       it.posts.push(edits);
-      return it.apply(edits) ? send(200, revision()) : send(422, {});
+      const answer = !edits.some(op => op.kind === it.refuse) && it.apply(edits) ? [200, revision()] : [422, {}];
+      if (it.slowOps) await new Promise(resolve => setTimeout(resolve, it.slowOps));
+      return send(...answer);
     }
     const after = new URL(req.url, 'http://x').searchParams.get('after');
     if (String(it.revision) !== after) return send(200, revision());
@@ -161,11 +201,12 @@ function fakeKite(sync, { hard = false } = {}) {
   };
   it.pause = () => set({ state: 'paused', bankedMs: it.session.bankedMs + Date.now() - it.session.startedAt, startedAt: null, endsAt: null });
   it.reset = () => fresh();
-  it.finish = () => fresh({ kind: 'break', segment: 'short', totalMs: 5 * MIN });
+  it.finish = () => fresh({ finished: it.session.segId, kind: 'break', segment: 'short', totalMs: 5 * MIN });
   it.request = async command => {
     it.commands.push(command);
     const refuse = reason => ({ ok: false, reason, message: reason, session: it.session });
     const locked = it.hard && it.session.state === 'running';
+    if (it.reply?.reason) return refuse(it.reply.reason);
     if (command.command === 'start') {
       if (locked) return refuse('hard-mode');
       if (it.session.state !== 'idle') it.reset();
@@ -177,9 +218,9 @@ function fakeKite(sync, { hard = false } = {}) {
   };
   return it;
 }
-async function pair(t, { patch, hard } = {}) {
+async function pair(t, { patch, hard, ...options } = {}) {
   const desk = await fakeDesk(t, patch), k = fakeKite(null, { hard }), statuses = [];
-  const sync = createPixelSync({ file: desk.file, request: command => k.request(command), onStatus: s => statuses.push(s), retryMs: 30, log: () => {} });
+  const sync = createPixelSync({ file: desk.file, request: command => k.request(command), onStatus: s => statuses.push(s), retryMs: 30, log: () => {}, ...options });
   k.sync = sync;
   t.after(() => sync.stop());
   return { desk, k, sync, statuses };
@@ -244,6 +285,8 @@ test('Hard mode here undoes a pause made on the desk', async t => {
   await until(() => desk.state.end > 0, 'running again');
   assert.equal(k.session.state, 'running');
   assert.ok(Math.abs(desk.state.end - k.session.endsAt) <= 1100);
+  await settle();
+  assert.deepEqual(k.commands, [{ command: 'pause' }]); // Asked once, refused once.
 });
 test('a finished block counts once on the desk, whoever finishes it', async t => {
   for (const pageAwake of [true, false]) await t.test(pageAwake ? 'desk page awake' : 'desk page asleep', async t => {
@@ -312,4 +355,132 @@ test('a desk that keeps refusing is retried slowly, not in a tight loop', async 
   k.start('focus', 25);
   await settle(); await settle();
   assert.ok(desk.posts.length >= 1 && desk.posts.length <= 3, String(desk.posts.length));
+});
+
+/** Both sides run the same 25-minute block, which ends in `leftMs`. */
+async function nearEnd(t, leftMs, options) {
+  const startedAt = Date.now() - 25 * MIN + leftMs;
+  const all = await pair(t, { patch: { end: startedAt + 25 * MIN, lastTrustedMs: startedAt, localSelected: true }, ...options });
+  all.k.start('focus', 25, startedAt);
+  all.sync.enable(true);
+  await until(() => all.sync.status() === 'connected', 'connected');
+  await settle();
+  return all;
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+test('with the desk closed, a reset block earns nothing there and a finished one counts once', async t => {
+  for (const ranOut of [false, true]) await t.test(ranOut ? 'finished, and so did the break after it' : 'reset early', async t => {
+    const { desk, k, sync } = await nearEnd(t, 500);
+    await desk.close();
+    await until(() => sync.status() === 'waiting', 'gone');
+    if (ranOut) { await wait(500); k.finish(); k.finish(); } else k.reset();
+    await wait(Math.max(0, desk.state.end + 2600 - Date.now()));
+    await desk.listen();
+    await until(() => !desk.state.end, 'the desk block is over', 2000);
+    await settle();
+    assert.deepEqual([desk.state.count, Object.values(desk.state.history)], ranOut ? [1, [25]] : [0, []]);
+  });
+});
+test('a resume on a desk that paused 40 s earlier gives both sides one end', async t => {
+  const { desk, k, sync } = await pair(t);
+  sync.session(k.session); sync.enable(true);
+  k.start('focus', 25, Date.now() - 1000);
+  await until(() => desk.state.end > 0, 'started');
+  k.pause();
+  await until(() => !desk.state.end, 'paused');
+  await settle();
+  await desk.close();
+  await until(() => sync.status() === 'waiting', 'gone');
+  k.session = { ...k.session, bankedMs: k.session.bankedMs + 40_000 }; // Ran on here for 40 s before its own pause.
+  sync.session(k.session);
+  await desk.listen();
+  await until(() => sync.status() === 'connected', 'back');
+  desk.tapStart();
+  await until(() => k.session.state === 'running', 'resumed');
+  await settle();
+  assert.ok(Math.abs(k.session.endsAt - desk.state.end) <= 5000, `${k.session.endsAt - desk.state.end} ms apart`);
+});
+test('a Finish the desk refuses stops after three tries, until something changes', async t => {
+  const { desk, k } = await nearEnd(t, 0);
+  desk.refuse = 'Finish';
+  k.finish();
+  await until(() => desk.posts.length === 3, 'three tries', 4000);
+  await settle();
+  const { reads } = desk;
+  await wait(5300);
+  assert.deepEqual([desk.posts.length, desk.reads], [3, reads]);
+  desk.refuse = null;
+  assert.ok(desk.apply([{ kind: 'SampleClock', value: Date.now() }])); // Any new desk revision.
+  await until(() => desk.state.count === 1, 'finished after the change');
+});
+test('a late answer from before our own edit does not undo that edit', async t => {
+  const { desk, k, sync } = await pair(t);
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'connected', 'connected');
+  await settle();
+  const asked = new Promise(resolve => { desk.reading = resolve; });
+  desk.slowState = true;
+  desk.apply([{ kind: 'SampleClock', value: Date.now() - 100 }]);
+  await asked;
+  const release = desk.slowState;
+  desk.slowState = null; desk.reading = null;
+  k.start('focus', 25);
+  await until(() => desk.state.end > 0, 'started');
+  await settle();
+  release();
+  await settle();
+  assert.deepEqual([k.commands, k.session.state], [[], 'running']);
+});
+test('a tap that lands before the answer to our own edit is not lost', async t => {
+  const { desk, k, sync } = await pair(t);
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'connected', 'connected');
+  await settle();
+  desk.slowOps = 150;
+  k.start('focus', 25);
+  await until(() => desk.state.end > 0, 'started');
+  desk.tapReset();
+  await until(() => k.session.state === 'idle', 'the tap is heard');
+});
+test('a restored desk that counts from a lower revision is followed again', async t => {
+  const { desk, k, sync } = await pair(t);
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'connected', 'connected');
+  await settle();
+  desk.revision = 2;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'the restored desk is heard');
+});
+test('a desk that accepts a request and never answers is given up and tried again', async t => {
+  const { desk, k, sync } = await pair(t, { timeoutMs: 60 });
+  desk.silent = true;
+  sync.session(k.session); sync.enable(true);
+  await settle();
+  assert.equal(sync.status(), 'waiting');
+  desk.silent = false;
+  await until(() => sync.status() === 'connected', 'connected');
+});
+test('a desk start is asked again while the page loads, but only once if it is refused', async t => {
+  const { desk, k, sync } = await pair(t);
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'connected', 'connected');
+  k.reply = { reason: 'unavailable' };
+  desk.tapStart(5);
+  await until(() => k.commands.length === 1, 'asked');
+  k.reply = null;
+  await until(() => k.session.state === 'running', 'asked again', 2000);
+  k.reset();
+  await until(() => !desk.state.end, 'reset');
+  await settle();
+  const before = k.commands.length;
+  k.reply = { reason: 'no-breaks' };
+  desk.tapStart(5);
+  await settle(); await settle();
+  assert.equal(k.commands.length, before + 1);
+});
+test("another user's socket is never used", async t => {
+  const { desk, k, sync } = await pair(t, { uid: process.getuid() + 1 });
+  k.start('focus', 25); sync.enable(true);
+  await settle();
+  assert.deepEqual([sync.status(), desk.reads, desk.posts.length], ['waiting', 0, 0]);
 });
