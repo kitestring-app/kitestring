@@ -21,6 +21,7 @@ const FIELDS = {
   pause: {}, resume: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => text(v, 200) && v.trim().length > 0 },
   'complete-task': { task: v => text(v, 500) && v.length > 0 },
+  kindle: { on: v => typeof v === 'boolean' }, // Pixel Companion sync: switch it, or without `on` just report.
 };
 // Only the desk sync may line a block up with one that already runs elsewhere.
 const INTERNAL = { start: { endsAt: finite }, resume: { endsAt: finite } };
@@ -50,9 +51,13 @@ const SESSION = {
 };
 const validSession = value => isObj(value) && Object.keys(value).length === Object.keys(SESSION).length &&
   Object.keys(SESSION).every(key => Object.hasOwn(value, key) && SESSION[key](value[key]));
+const validKindle = v => isObj(v) && Object.keys(v).length === 2 && typeof v.on === 'boolean' && ['off', 'waiting', 'connected'].includes(v.status);
 const validControlResult = value => isObj(value) && validSession(value.session) &&
-  (value.ok === true ? value.taskId === undefined || text(value.taskId, 64)
+  (value.ok === true ? (value.taskId === undefined || text(value.taskId, 64)) && (value.kindle === undefined || validKindle(value.kindle))
     : value.ok === false && text(value.reason, 40) && text(value.message, 200));
+
+/** The answer to a loopback timer request (timer-http.cjs), which runs through the same page channel. */
+const validCliResult = value => isObj(value) && (value.ok === true ? isObj(value.timer) : value.ok === false && text(value.reason, 40));
 
 /** What a client sees: the session plus the times worked out for this moment. */
 function describe(session, now = Date.now()) {
@@ -162,4 +167,4 @@ function createControl({ file, request, session, uid = process.getuid?.(), fs = 
   };
 }
 
-module.exports = { MAX_LINE, MAX_CLIENTS, validCommand, validSession, validControlResult, describe, createControl };
+module.exports = { MAX_LINE, MAX_CLIENTS, validCommand, validSession, validControlResult, validCliResult, describe, createControl };

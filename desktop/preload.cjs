@@ -9,6 +9,7 @@ const controlFields = {
   resume: { endsAt: v => Number.isFinite(v) && v >= 0 }, pause: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => typeof v === 'string' && v.length <= 200 },
   'complete-task': { task: v => typeof v === 'string' && v.length <= 500 },
+  kindle: { on: v => typeof v === 'boolean' },
 };
 const validControlCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(controlFields, value.command) &&
   Object.keys(value).every(key => key === 'command' || (Object.hasOwn(controlFields[value.command], key) && controlFields[value.command][key](value[key])));
@@ -94,11 +95,12 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   }),
   publishControlSession: (value) => ipcRenderer.send('desktop:control-session', value),
   onControlRequest: (callback) => subscribe('desktop:control-request', ({ id, command }) => {
-    if (!validControlCommand(command)) return;
+    const cli = !!command && typeof command.cli === 'string' && Number.isFinite(command.expires);
+    if (!cli && !validControlCommand(command)) return;
     // No answer on failure: the main process gives up on its own and says the app is not ready.
     Promise.resolve().then(() => callback(command)).then(result => ipcRenderer.send('desktop:control-result', id, result)).catch(() => {});
   }),
-  setPixelSync: (on) => typeof on === 'boolean' ? ipcRenderer.invoke('desktop:pixel-sync', on) : Promise.resolve(null),
+  setPixelSync: (on) => typeof on === 'boolean' || on === null ? ipcRenderer.invoke('desktop:pixel-sync', on) : Promise.resolve(null),
   onPixelSyncStatus: (callback) => subscribe('desktop:pixel-sync-status', value => { if (['off', 'waiting', 'connected'].includes(value)) callback(value); }),
   onTimerAction: (callback) => subscribe('desktop:timer-action', callback),
   onFlush: (callback) => subscribe('desktop:flush', (id) => {

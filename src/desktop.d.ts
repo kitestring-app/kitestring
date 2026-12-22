@@ -51,8 +51,12 @@ declare global {
     | { command: "resume"; endsAt?: number }
     | { command: "pause" | "stop" | "skip" | "reset" }
     | { command: "add-task"; title: string }
-    | { command: "complete-task"; task?: string };
-  type DesktopControlResult = { ok: true; session: DesktopControlSession; taskId?: string } | { ok: false; reason: string; message: string; session: DesktopControlSession };
+    | { command: "complete-task"; task?: string }
+    | { command: "kindle"; on?: boolean };
+  /** A request from the loopback timer API (desktop/timer-http.cjs). */
+  interface DesktopCliRequest { cli: string; expires: number }
+  type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
+  type DesktopControlResult = { ok: true; session: DesktopControlSession; taskId?: string; kindle?: { on: boolean; status: PixelSyncStatus } } | { ok: false; reason: string; message: string; session: DesktopControlSession };
   type PixelSyncStatus = "off" | "waiting" | "connected";
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
@@ -101,9 +105,9 @@ declare global {
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
       onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
       publishControlSession?: (session: DesktopControlSession) => void;
-      onControlRequest?: (callback: (command: DesktopControlCommand) => Promise<DesktopControlResult>) => () => void;
-      /** Turns the Pixel Companion sync on or off in the main process. */
-      setPixelSync?: (on: boolean) => Promise<PixelSyncStatus | null>;
+      onControlRequest?: (callback: (command: DesktopControlCommand | DesktopCliRequest) => Promise<DesktopControlResult | DesktopCliResult>) => () => void;
+      /** Turns the Pixel Companion sync on or off in the main process. null: on if Pixel Companion is on this Mac. */
+      setPixelSync?: (on: boolean | null) => Promise<PixelSyncStatus | null>;
       onPixelSyncStatus?: (callback: (status: PixelSyncStatus) => void) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;

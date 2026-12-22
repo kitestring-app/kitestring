@@ -336,8 +336,8 @@ test('outside commands reach the page only in their known shape, and its answer 
   off();
   assert.equal(events.listenerCount('desktop:control-request'), 0);
   assert.equal(await bridge.setPixelSync('yes'), null);
-  await bridge.setPixelSync(true);
-  assert.deepEqual(invoked, [['desktop:pixel-sync', true]]);
+  await bridge.setPixelSync(true); await bridge.setPixelSync(null);
+  assert.deepEqual(invoked, [['desktop:pixel-sync', true], ['desktop:pixel-sync', null]]);
   const statuses = [];
   bridge.onPixelSyncStatus(value => statuses.push(value));
   events.emit('desktop:pixel-sync-status', {}, 'connected');

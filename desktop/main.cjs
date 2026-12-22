@@ -21,8 +21,8 @@ const fs = require('node:fs');
 const { createAttentionLog } = require('./attention-log.cjs');
 const { attachFullscreen } = require('./fullscreen.cjs');
 const { createShowWorkspaces } = require('./show-workspaces.cjs');
-const { createControl, validCommand: validControlCommand, validSession, validControlResult } = require('./control.cjs');
-const { createPixelSync } = require('./pixel-sync.cjs');
+const { createControl, validCommand: validControlCommand, validSession, validControlResult, validCliResult } = require('./control.cjs');
+const { createPixelSync, onByDefault } = require('./pixel-sync.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -234,8 +234,8 @@ const timerCommands = createTimerCommands({ send: payload => {
   window.webContents.send('desktop:timer-request', payload);
   return true;
 } });
-/** Outside commands (control socket, Pixel Companion sync) run in the page, behind the buttons' own rules. */
-const controlCommands = createTimerCommands({ valid: validControlCommand, validResult: validControlResult, send: payload => {
+/** Outside commands (control socket, loopback timer API, Pixel Companion sync) run in the page, behind the buttons' own rules. */
+const controlCommands = createTimerCommands({ valid: validControlCommand, validResult: value => validControlResult(value) || validCliResult(value), send: payload => {
   if (quitting || !controlSession || !window || window.isDestroyed() || window.webContents.isLoadingMainFrame()) return false;
   window.webContents.send('desktop:control-request', payload);
   return true;
@@ -409,16 +409,17 @@ if (!app.requestSingleInstanceLock()) {
     } });
     registerGlobalHotkeys(ipcMain, { trustedMain: trustedSender, hotkeys });
     control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, session: () => controlSession });
+    const chosenDesk = app.commandLine.hasSwitch('pixel-companion-socket');
+    const deskSocket = chosenDesk ? app.commandLine.getSwitchValue('pixel-companion-socket') : path.join(app.getPath('appData'), 'Pixel Companion Pilot', 'control.sock');
     pixelSync = createPixelSync({
       // A throwaway profile can point this at a stand-in desk.
-      file: app.commandLine.hasSwitch('pixel-companion-socket') ? app.commandLine.getSwitchValue('pixel-companion-socket')
-        : path.join(app.getPath('appData'), 'Pixel Companion Pilot', 'control.sock'),
+      file: deskSocket,
       request: controlRequest, onStatus: status => sendMain('desktop:pixel-sync-status', status) });
     ipcMain.on('desktop:control-session', (event, value) => { if (!quitting && trustedSender(event) && validSession(value)) setControlSession(value); });
     ipcMain.on('desktop:control-result', (event, id, result) => { if (trustedSender(event)) controlCommands.reply(id, result); });
     ipcMain.handle('desktop:pixel-sync', (event, on) => {
-      if (!trustedSender(event) || typeof on !== 'boolean' || quitting) return null;
-      pixelSync.enable(on);
+      if (!trustedSender(event) || !(typeof on === 'boolean' || on === null) || quitting) return null;
+      pixelSync.enable(on ?? onByDefault({ file: deskSocket, chosen: chosenDesk, throwaway: smokeTest || app.commandLine.hasSwitch('user-data-dir') }));
       return pixelSync.status();
     });
     void control.start();
@@ -465,6 +466,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!floating.trusted(event) || !(validTimerCommand(action) || action === 'endSession')) return { ok: false, reason: 'invalid-command' };
       return menuCommand(action);
     });
+    if (process.versions.electron) {
+      const timerServer = require('./timer-http.cjs').desktopServer(controlCommands, app.commandLine.hasSwitch('timer-port') ? Number(app.commandLine.getSwitchValue('timer-port')) : undefined);
+      app.once('will-quit', () => timerServer.close());
+    }
     ipcMain.on('desktop:timer-result', (event, id, result) => { if (trustedSender(event)) timerCommands.reply(id, result); });
     ipcMain.on('desktop:timer-state', (event, value) => {
       if (trustedSender(event) && validTimerState(value)) updateTimerState(value);

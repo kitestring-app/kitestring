@@ -721,3 +721,8 @@ test('counting an old block does not hide a start made on the desk meanwhile', a
   await until(() => k.session.state === 'running', 'the start is heard');
   assert.deepEqual([k.session.totalMs, desk.state.history], [40 * MIN, { mirrored: 1 }]);
 });
+test('sync starts on only where Pixel Companion is, and never from a throwaway profile', () => {
+  const asked = [], on = (chosen, throwaway, there) => require('../pixel-sync.cjs').onByDefault({ file: '/s/Pixel/control.sock', chosen, throwaway, exists: p => { asked.push(p); return there; } });
+  assert.deepEqual([on(false, false, true), on(false, false, false), on(false, true, true), on(true, true, true)], [true, false, false, true]);
+  assert.deepEqual([...new Set(asked)], ['/s/Pixel']);
+});

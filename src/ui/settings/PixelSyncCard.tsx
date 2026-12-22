@@ -4,21 +4,19 @@ import { pixelSync, pixelSyncStatus } from "../../state/control";
 import { Toggle } from "./SettingsDrawer";
 
 const STATUS_TEXT: Record<PixelSyncStatus, string> = {
-  off: "",
-  waiting: "Waiting for the Pixel Companion app to open on this Mac.",
-  connected: "Connected.",
+  off: "Off",
+  waiting: "Pixel Companion is not open",
+  connected: "Connected",
 };
 
-/** Mac only, off by default. */
+/** Mac app only. On by itself when Pixel Companion is on this Mac, until the user chooses. */
 export function PixelSyncCard() {
   const { enabled } = useStore(pixelSync);
   const status = useSyncExternalStore(pixelSyncStatus.subscribe, pixelSyncStatus.get);
   return (
     <div className="card">
-      <h3>Pixel Companion</h3>
-      <Toggle title="Sync with Pixel Companion" help="Start, pause or reset the timer here or on your desk, and the other follows." checked={enabled} onChange={v => pixelSync.set({ enabled: v })} />
-      <p className="help">The desk shows every countdown with its real length. An older Pixel Companion shows only focus blocks of 25 and 50 minutes and breaks of 5. Tasks and notes are not shared.</p>
-      <p className="help" role="status">{enabled ? STATUS_TEXT[status] : ""}</p>
+      <Toggle title="Sync with Kindle (Pixel Companion)" help="Start, pause or reset the timer here or on your desk, and the other follows." checked={enabled ?? status !== "off"} onChange={v => pixelSync.set({ enabled: v })} />
+      <p className="help" role="status">{STATUS_TEXT[status]}</p>
     </div>
   );
 }

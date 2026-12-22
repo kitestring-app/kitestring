@@ -202,10 +202,11 @@ test('repeated Dock activation retains exactly the existing main window', () => 
   app.emit('activate'); app.emit('activate');
   assert.equal(window, original);
 });
-test('the Pixel Companion sync obeys only the main page and is off until asked', () => {
+test('the Pixel Companion sync obeys only the main page and takes a clear choice', () => {
   const stranger = { sender: window.webContents, senderFrame: { url: window.url } };
   assert.equal(ipc.invoke('desktop:pixel-sync', stranger, true), null);
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), 'true'), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), undefined), null);
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), true), 'waiting');
   const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null };

@@ -2,7 +2,7 @@ import { canWriteClockStore, createStore } from "../lib/store";
 import { settings } from "./settings";
 import { stats } from "./stats";
 import { addTask, currentTask, focusPick, tasks, toggleTaskGroup } from "./tasks";
-import { hardModeLocked, resumeOutsideBlock, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs, type OutsideResult } from "./timer";
+import { hardModeLocked, resumeOutsideBlock, runCliTimer, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs, type OutsideResult } from "./timer";
 
 // The page's half of the Mac app's outside interface (desktop/control.cjs) and of the Pixel Companion sync
 // (desktop/pixel-sync.cjs). Commands use the buttons' own functions, so every timer rule still applies.
@@ -36,7 +36,7 @@ export function controlSession(): DesktopControlSession {
   };
 }
 
-type Outcome = OutsideResult | { ok: true; taskId?: string } | { ok: false; reason: string; message: string };
+type Outcome = OutsideResult | { ok: true; taskId?: string; kindle?: { on: boolean; status: PixelSyncStatus } } | { ok: false; reason: string; message: string };
 const refuse = (reason: string, message: string): Outcome => ({ ok: false, reason, message });
 
 async function execute(command: DesktopControlCommand): Promise<Outcome> {
@@ -73,10 +73,19 @@ async function execute(command: DesktopControlCommand): Promise<Outcome> {
       if (!task.done) toggleTaskGroup(task.id); // The same as ticking its box.
       return { ok: true, taskId: task.id };
     }
+    case "kindle": {
+      if (command.on !== undefined) pixelSync.set({ enabled: command.on });
+      await applied;
+      // Give a desk that is open a moment to answer, so the reply is the settled state.
+      for (let i = 0; command.on && i < 20 && status === "waiting"; i++) await new Promise(resolve => setTimeout(resolve, 50));
+      return { ok: true, kindle: { on: status !== "off", status } };
+    }
   }
 }
 
-export async function runControlCommand(command: DesktopControlCommand): Promise<DesktopControlResult> {
+/** Everything from outside the app comes in here: the socket, the desk sync and the loopback timer API. */
+export async function runControlCommand(command: DesktopControlCommand | DesktopCliRequest): Promise<DesktopControlResult | DesktopCliResult> {
+  if ("cli" in command) return runCliTimer(command.cli, command.expires);
   await timerHydrationReady;
   const outcome = canWriteClockStore("timer") ? await execute(command) : refuse("unavailable", "Kitestring is not ready yet. Try again.");
   return { ...outcome, session: controlSession() } as DesktopControlResult;
@@ -104,10 +113,15 @@ export async function connectControl() {
   return () => off.forEach(fn => fn());
 }
 
-/** Mac app only, off by default, and only for this Mac: never synced, exported or imported. */
-export const pixelSync = createStore<{ enabled: boolean }>("pixelSync", { enabled: false }, stored => ({ enabled: (stored as { enabled?: unknown } | null)?.enabled === true }));
+/** Mac app only, and only for this Mac: never synced, exported or imported. null until the user chooses; the main process
+ *  then turns it on if Pixel Companion is on this Mac. */
+export const pixelSync = createStore<{ enabled: boolean | null }>("pixelSync", { enabled: null }, stored => {
+  const enabled = (stored as { enabled?: unknown } | null)?.enabled;
+  return { enabled: typeof enabled === "boolean" ? enabled : null };
+});
 
 let status: PixelSyncStatus = "off";
+let applied: Promise<void> = Promise.resolve(); // Settles once the main process has the latest choice.
 const listeners = new Set<() => void>();
 export const pixelSyncStatus = {
   get: () => status,
@@ -124,12 +138,12 @@ export async function connectPixelSync() {
   if (!bridge?.setPixelSync || bridge.mini) return () => {};
   await pixelSync.ready;
   const offStatus = bridge.onPixelSyncStatus?.(setStatus);
-  let sent: boolean | undefined;
+  let sent: boolean | null | undefined;
   const sync = () => {
     const { enabled } = pixelSync.get();
     if (enabled === sent) return;
     sent = enabled;
-    void bridge.setPixelSync!(enabled).then(setStatus, () => { sent = undefined; });
+    applied = bridge.setPixelSync!(enabled).then(setStatus, () => { sent = undefined; });
   };
   const off = pixelSync.subscribe(sync);
   sync();

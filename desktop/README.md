@@ -327,8 +327,8 @@ It stops music at the end. Never use a personal Chrome debugging endpoint.
 
 The socket is always on: while the app runs it listens on `control.sock` in its
 profile folder (normally `~/Library/Application Support/Kitestring`). The socket has
-mode 0600 and nothing listens on the network. It has no switch; only the Pixel
-Companion sync below is off by default. Any program running as this user can use it.
+mode 0600 and nothing listens on the network. It has no switch. Any program running as
+this user can use it.
 Send one JSON object per line, at most 4096 bytes, and read one per line back:
 
 ```
@@ -343,6 +343,7 @@ Send one JSON object per line, at most 4096 bytes, and read one per line back:
 | `pause`, `resume`, `stop`, `skip`, `reset` | none |
 | `add-task` | `title` |
 | `complete-task` | `task`, a title or ID; without it, the current task |
+| `kindle` | `on` (true or false) switches the sync below; without it, the answer only reports `kindle: {on, status}` |
 
 Commands run in the dashboard page through the same functions as its buttons. A
 refusal is `{"ok":false,"reason":...,"message":...}`. A Hard mode block cannot be
@@ -351,11 +352,17 @@ page is loading. A client that is not watching is dropped after 30 seconds witho
 request, and at most 16 can be connected. `totalMs`, `endsAt` and `remainingMs` are
 null for a stopwatch.
 
-`node scripts/kitestring-timer.mjs --help` lists the same commands for a terminal.
+`scripts/kitestring.mjs` uses it for `timer start --for`, `timer reset`, `timer watch`,
+`task` and `kindle`. Its other timer commands use the loopback timer API
+(`timer-http.cjs`, port 4748). Both reach the page through one channel,
+`desktop:control-request`. `--timer-port=<port>` moves the API, so a throwaway profile
+does not take the port from the real app.
 
 ## Sync with Pixel Companion
 
-Off by default, in Settings > Extras. `pixel-sync.cjs` connects to the desk app's
+"Sync with Kindle (Pixel Companion)" is in Settings > Focus Timer, and `kitestring
+kindle on` and `off` switch it too. Until one of them is used, it is on if the Pixel
+Companion folder exists on this Mac and off elsewhere. `pixel-sync.cjs` connects to the desk app's
 socket at `~/Library/Application Support/Pixel Companion Pilot/control.sock`. It uses
 only the desk's timer fields and day, and sends only timer edits, clock samples and,
 when a block ends after midnight, the desk's change of day.
@@ -399,5 +406,5 @@ Both:
   tasks here have IDs, subtasks and recorded completions, so a renamed line could not
   be told from a new task and a new day would reopen finished ones.
 
-`--pixel-companion-socket=<path>` points a throwaway profile at a stand-in desk. Add
+`--pixel-companion-socket=<path>` points a throwaway profile at a stand-in desk; without it such a profile leaves the sync off. Add
 `--use-mock-keychain` to such a run so it does not touch the real Keychain item.

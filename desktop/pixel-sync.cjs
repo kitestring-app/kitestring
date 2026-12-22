@@ -1,4 +1,4 @@
-// Keeps this timer and the Pixel Companion desk in step (Settings > Extras, off by default).
+// Keeps this timer and the Pixel Companion desk in step (Settings > Focus Timer).
 // It talks to the desk app's own Unix socket on this Mac: GET /status, /state and /changes, POST /ops.
 //
 // A desk whose status lists the feature "follow" mirrors any countdown. A block that began here is
@@ -17,7 +17,9 @@
 // causes an edit, so our own edits cannot echo. If both changed, Kitestring wins, because it holds
 // Hard mode and the history. Every write names the desk revision it was worked out from, so a tap
 // that lands first makes the write fail and is then dealt with.
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const nodeFs = require('node:fs');
 
 const MIN = 60_000;
@@ -441,4 +443,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
 }
 
 const validPixelStatus = value => ['off', 'waiting', 'connected'].includes(value);
-module.exports = { readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };
+/** Until the user chooses: on when Pixel Companion is on this Mac. A throwaway profile never finds the real desk by itself. */
+const onByDefault = ({ file, chosen, throwaway, exists = fs.existsSync }) => (chosen || !throwaway) && exists(path.dirname(file));
+
+module.exports = { onByDefault, readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };
