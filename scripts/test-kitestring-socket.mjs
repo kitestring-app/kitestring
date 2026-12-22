@@ -16,7 +16,7 @@ const SESSION = { segId: 's', kind: 'focus', segment: 'focus', state: 'paused', 
 const folder = t => { const dir = mkdtempSync(join(realpathSync('/tmp'), 'ks-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 async function app(t, reply = () => ({ ok: true, session: SESSION })) {
   const socket = join(folder(t), 'control.sock'), commands = [], state = { session: SESSION };
-  const server = control.createControl({ file: socket, session: () => state.session, request: async command => { commands.push(command); return reply(command); }, log() {} });
+  const server = control.createControl({ file: socket, quit: () => { state.quitting = true; }, session: () => state.session, request: async command => { commands.push(command); return reply(command); }, log() {} });
   assert.equal(await server.start(), true);
   t.after(() => server.close());
   return { socket, commands, state, server };
@@ -98,4 +98,113 @@ test('finds the profile folder the app uses', t => {
   mkdirSync(join(support, 'Custom Pomodoro'), { recursive: true });
   writeFileSync(join(support, 'Custom Pomodoro/control.sock'), '');
   assert.equal(socketPath({}, home), join(support, 'Custom Pomodoro/control.sock'));
+});
+
+test('saved lengths use a single request, including a valued --break for lengths only', async t => {
+  const lengths = { focus: 90, break: 7, longBreak: 20, rounds: 5 };
+  const { socket, commands } = await app(t, () => ({ ok: true, session: SESSION, lengths }));
+  assert.equal((await run(socket, 'lengths')).out, 'focus 90m, break 7m, long break 20m, rounds 5\n');
+  const saved = await run(socket, '--json', 'lengths', 'set', '--focus', '1h30m', '--break', '7m', '--long-break=20', '--rounds', '5');
+  assert.deepEqual(JSON.parse(saved.out), { ok: true, ...lengths });
+  assert.equal((await run(socket, 'lengths', 'set', '--break', '7')).code, 0);
+  assert.deepEqual(commands, [{ command: 'lengths' }, { command: 'set-lengths', ...lengths }, { command: 'set-lengths', break: 7 }]);
+});
+
+test('settings list, get and set keep typed values, and a locked refusal is final', async t => {
+  const settings = { autoRun: 'cycle', hardMode: true, display: 'remaining', ticking: 'off', alertVolume: 0.85 };
+  const { socket, commands } = await app(t, ({ name, value }) => {
+    if (name === 'hardMode' && value === false) return { ok: false, reason: 'hard-mode', message: 'Locked', session: SESSION };
+    if (value !== undefined) settings[name] = value;
+    return { ok: true, session: SESSION, settings: name ? { [name]: settings[name] } : settings };
+  });
+  assert.deepEqual(JSON.parse((await run(socket, 'settings', 'list', '--json')).out), { ok: true, settings });
+  assert.equal((await run(socket, 'settings', 'get', 'auto-run')).out, 'autoRun: cycle\n');
+  for (const [name, arg, value] of [['display', 'elapsed', 'elapsed'], ['alertVolume', '0', 0], ['hardMode', 'on', true], ['ticking', 'both', 'both']]) {
+    assert.deepEqual(JSON.parse((await run(socket, 'settings', 'set', name, arg, '--json')).out), { ok: true, name, value });
+    assert.deepEqual(commands.at(-1), { command: 'settings', name, value });
+  }
+  const refused = await run(socket, 'settings', 'set', 'hard-mode', 'off', '--json');
+  assert.equal(refused.code, 1);
+  assert.equal(JSON.parse(refused.out).error.reason, 'hard-mode');
+  assert.equal(commands.length, 7);
+});
+
+test('task list marks the current row, pick accepts number or name and stats today reads totals', async t => {
+  const tasks = [{ id: 'a', title: 'Read notes', current: false }, { id: 'b', title: 'Write', current: true }];
+  const { socket, commands } = await app(t, ({ command }) => ({ ok: true, session: SESSION, ...(command === 'list-tasks' ? { tasks }
+    : command === 'pick-task' ? { taskId: 'a' } : { stats: { minutes: 33, blocks: 2 } }) }));
+  assert.equal((await run(socket, 'task', 'list')).out, '  1. Read notes\n* 2. Write\n');
+  assert.deepEqual(JSON.parse((await run(socket, 'task', 'list', '--json')).out).tasks[1], { ...tasks[1], number: 2 });
+  for (const task of ['1', 'Read notes']) {
+    assert.deepEqual(JSON.parse((await run(socket, 'task', 'pick', task, '--json')).out), { ok: true, taskId: 'a' });
+    assert.deepEqual(commands.at(-1), { command: 'pick-task', task });
+  }
+  assert.deepEqual(JSON.parse((await run(socket, 'stats', 'today', '--json')).out), { ok: true, minutes: 33, blocks: 2 });
+  assert.deepEqual(commands.at(-1), { command: 'stats-today' });
+});
+
+test('open launches once, waits for the page, and quit requests normal shutdown', async t => {
+  const file = join(folder(t), 'control.sock');
+  let launches = 0, requests = 0, quits = 0, out = '';
+  const server = control.createControl({ file, session: () => SESSION, quit: () => quits++,
+    request: async () => ++requests === 1 ? { ok: false, reason: 'unavailable', message: 'Starting', session: SESSION } : { ok: true, session: SESSION } });
+  t.after(() => server.close());
+  const open = () => main(['open', '--json'], { env: { KITESTRING_CONTROL_SOCKET: file }, timeoutMs: 1500,
+    launchApp: async () => { launches++; await server.start(); }, stdout: text => { out = text; } });
+  assert.equal((await run(file, 'open')).code, 3); // A custom socket must never launch the installed app.
+  assert.equal(await open(), 0);
+  assert.deepEqual(JSON.parse(out), { ok: true, status: 'ready' });
+  assert.equal(requests, 2);
+  assert.equal(await open(), 0);
+  assert.equal(launches, 1);
+  assert.deepEqual(JSON.parse((await run(file, 'quit', '--json')).out), { ok: true, status: 'quitting' });
+  assert.equal(quits, 1);
+});
+
+const newCommands = ['lengths', 'lengths set --focus 30m', 'settings list', 'settings get display', 'settings set display hidden',
+  'task list', 'task pick 1', 'stats today', 'open', 'quit'];
+test('all new commands have help, report refusals, and never quit after a refusal', async t => {
+  const { socket, state, commands } = await app(t, () => ({ ok: false, reason: 'busy', message: 'Busy', session: SESSION }));
+  for (const line of newCommands) {
+    assert.match((await run(socket, ...line.split(' '), '--help')).out, /^Usage: kitestring/, line);
+    const result = await run(socket, ...line.split(' '), '--json');
+    assert.equal(result.code, 1, line);
+    assert.equal(JSON.parse(result.out).error.reason, 'busy');
+  }
+  assert.equal(commands.length, newCommands.length);
+  assert.equal(state.quitting, undefined);
+});
+
+test('bad options, arity and values fail before sending anything', async t => {
+  const { socket, commands } = await app(t);
+  for (const line of ['lengths set', 'lengths --focus 4', 'lengths set --focus 1m --break 0', 'lengths set --break', 'lengths set --long-break 601m',
+    'lengths set --focus 0 --focus 25', 'lengths set --rounds 1.5', 'lengths set --rounds 13', 'settings list display', 'settings get', 'settings get constructor',
+    'settings set display', 'settings set hardMode maybe', 'settings set alert-volume 2', 'settings set ticking on', 'task pick', 'task pick 0', 'task list 2',
+    'stats tomorrow', 'stats today --break', 'open extra', 'quit --replace']) {
+    const result = await run(socket, ...line.split(' '), '--json');
+    assert.equal(result.code, 2, line);
+    assert.equal(JSON.parse(result.out).error.code, 'usage');
+  }
+  assert.deepEqual(commands, []);
+});
+
+test('open fails if the dashboard stays unavailable or the launcher fails', async t => {
+  const { socket } = await app(t, () => ({ ok: false, reason: 'unavailable', message: 'Starting', session: SESSION }));
+  for (const file of [socket, join(folder(t), 'missing.sock')]) {
+    let out = '';
+    const code = await main(['open', '--json'], { env: { KITESTRING_CONTROL_SOCKET: file }, timeoutMs: 120,
+      launchApp: () => { throw new Error('cannot launch'); }, stdout: text => { out = text; } });
+    assert.equal(code, 3);
+    assert.equal(JSON.parse(out).error.code, 'unreachable');
+  }
+});
+
+test('task list handles a list larger than a timer reply and keeps terminal controls out of titles', async t => {
+  const tasks = Array.from({ length: 500 }, (_, i) => ({ id: String(i), title: 'x'.repeat(160) + '\n\x1b', current: i === 499 }));
+  const { socket } = await app(t, () => ({ ok: true, session: SESSION, tasks }));
+  const { code, out } = await run(socket, 'task', 'list');
+  assert.equal(code, 0);
+  assert.equal(out.trim().split('\n').length, 500);
+  assert.equal(out.includes('\x1b'), false);
+  assert.match(out, /\* 500\. /);
 });

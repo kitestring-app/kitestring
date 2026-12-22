@@ -173,3 +173,87 @@ it("the loopback timer API comes in the same way", async () => {
   expect(await control.runControlCommand({ cli: "start", expires: Date.now() + 1000 })).toMatchObject({ ok: true, timer: { status: "running", segment: "focus" } });
   expect(await control.runControlCommand({ cli: "pause", expires: Date.now() - 1 })).toEqual({ ok: false, reason: "unavailable" });
 });
+
+it("changes saved lengths together and keeps the frozen block and countdown intact", async () => {
+  const { run, settings } = await setup();
+  expect(await run({ command: "lengths" })).toMatchObject({ lengths: { focus: 25, break: 5, longBreak: 15, rounds: 4 } });
+  await run({ command: "start" });
+  const before = settings.get(), changes = vi.fn();
+  settings.subscribe(changes);
+  for (const patch of [{}, { focus: 30, break: 0 }, { longBreak: 601 }, { rounds: 13 }, { rounds: 1.5 }, { focus: 20, mode: "5217" }]) {
+    expect(await run({ command: "set-lengths", ...patch })).toMatchObject({ ok: false, reason: "invalid-command" });
+  }
+  expect(settings.get()).toBe(before);
+  const lengths = { focus: 600, break: 1, longBreak: 25, rounds: 12 };
+  expect(await run({ command: "set-lengths", ...lengths })).toMatchObject({ ok: true, lengths, session: { totalMs: 25 * MIN, endsAt: T0 + 25 * MIN } });
+  expect(changes).toHaveBeenCalledTimes(1);
+  expect(settings.get().timer.lengths.countdown).toBe(60);
+  await run({ command: "reset" });
+  expect(await run({ command: "set-lengths", rounds: 1 })).toMatchObject({ lengths: { ...lengths, rounds: 1 }, session: { totalMs: 600 * MIN } });
+});
+
+it("lists, reads and writes only the timer controls, using the stored types and Hard mode latch", async () => {
+  const { run, settings } = await setup();
+  const choices = { autoRun: "cycle", countdownRepeat: true, display: "hidden", ticking: "breaks", tickStyle: "wood", alertVolume: 0, tickVolume: 0.4, hardMode: true };
+  for (const [name, value] of Object.entries(choices)) {
+    expect(await run({ command: "settings", name, value })).toMatchObject({ ok: true, settings: { [name]: value } });
+    expect(await run({ command: "settings", name })).toMatchObject({ ok: true, settings: { [name]: value } });
+  }
+  expect((await run({ command: "settings" }) as { settings: unknown }).settings).toEqual(choices);
+  const before = settings.get();
+  for (const fields of [{ name: "mode" }, { name: "__proto__" }, { name: "constructor" }, { name: "hardMode", value: "false" },
+    { name: "autoRun", value: "sometimes" }, { name: "alertVolume", value: 1.1 }, { value: true }, { name: "display", value: "elapsed", other: 1 }]) {
+    expect(await run({ command: "settings", ...fields })).toMatchObject({ ok: false, reason: "invalid-command" });
+  }
+  await run({ command: "start" });
+  expect(await run({ command: "settings", name: "hardMode", value: false })).toMatchObject({ ok: false, reason: "hard-mode", session: { hardLocked: true } });
+  expect(settings.get()).toBe(before);
+});
+
+it("marks the effective open subtask and picks by open row or unambiguous title", async () => {
+  const { run, tasks } = await setup();
+  expect(await run({ command: "list-tasks" })).toMatchObject({ tasks: [] });
+  tasks.set(["Closed", "Parent", "Child", "Other", "Other"].map((title, i) => ({
+    id: String(i), title, done: i === 0, createdAt: T0, parentId: i === 2 ? "1" : undefined,
+  })));
+  expect(await run({ command: "list-tasks" })).toMatchObject({ tasks: [
+    { id: "1", current: false }, { id: "2", current: true }, { id: "3", current: false }, { id: "4", current: false },
+  ] });
+  expect(await run({ command: "pick-task", task: "3" })).toMatchObject({ ok: true, taskId: "3", session: { task: { id: "3" } } });
+  for (const task of ["Other", "Closed", "5", "0", " "]) {
+    expect(await run({ command: "pick-task", task })).toMatchObject({ ok: false, session: { task: { id: "3" } } });
+  }
+  expect(await run({ command: "pick-task", task: "Parent" })).toMatchObject({ ok: true, session: { task: { id: "2" } } });
+});
+
+it("reports today's saved focus across midnight and counts only finished focus blocks without writes", async () => {
+  const { run, stats, timer } = await setup();
+  expect(await run({ command: "stats-today" })).toMatchObject({ stats: { minutes: 0, blocks: 0 } });
+  const midnight = new Date(T0).setHours(0, 0, 0, 0);
+  vi.setSystemTime(midnight + 60 * MIN);
+  const focus = { kind: "focus", segment: "focus", completed: true, ms: 10 * MIN } as const;
+  stats.set({ tasksDone: [], chunks: [
+    { ...focus, id: "old", start: midnight - 20 * MIN },
+    { ...focus, id: "overnight", start: midnight - 5 * MIN },
+    { ...focus, id: "partial", start: midnight + 10 * MIN, completed: false },
+    { ...focus, id: "break", start: midnight + 20 * MIN, kind: "break", segment: "short" },
+  ] });
+  const history = stats.get(), block = timer.get();
+  expect(await run({ command: "stats-today" })).toMatchObject({ ok: true, stats: { minutes: 15, blocks: 1 } });
+  expect(stats.get()).toBe(history);
+  expect(timer.get()).toBe(block);
+});
+
+it("rejects extra fields and leaves quit accounting to the normal departure guard", async () => {
+  const { run, focusMs, prepareTimerDeparture } = await setup();
+  for (const command of ["open", "quit", "stats-today", "lengths", "list-tasks"] as const) {
+    expect(await run({ command, extra: true } as DesktopControlCommand)).toMatchObject({ ok: false, reason: "invalid-command" });
+  }
+  expect(await run({ command: "open" })).toMatchObject({ ok: true });
+  await run({ command: "start" });
+  await vi.advanceTimersByTimeAsync(2 * MIN);
+  expect(await run({ command: "quit" })).toMatchObject({ ok: true, session: { state: "running" } });
+  expect(focusMs()).toBe(0);
+  await prepareTimerDeparture();
+  expect(focusMs()).toBe(2 * MIN);
+});

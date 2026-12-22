@@ -46,7 +46,14 @@ declare global {
     mode: string;
     task: { id: string; title: string } | null;
   }
+  interface DesktopLengths { focus: number; break: number; longBreak: number; rounds: number }
+  type DesktopTimerSettings = Pick<import("./state/settings").Settings["timer"],
+    "autoRun" | "countdownRepeat" | "hardMode" | "display" | "ticking" | "tickStyle" | "tickVolume" | "alertVolume">;
   type DesktopControlCommand =
+    | { command: "open" | "quit" | "lengths" | "list-tasks" | "stats-today" }
+    | ({ command: "set-lengths" } & Partial<DesktopLengths>)
+    | { command: "settings"; name?: string; value?: string | boolean | number }
+    | { command: "pick-task"; task: string }
     | { command: "start"; kind?: "focus" | "break"; minutes?: number; replace?: boolean; endsAt?: number }
     | { command: "resume"; endsAt?: number }
     | { command: "pause" | "stop" | "skip" | "reset" }
@@ -56,7 +63,16 @@ declare global {
   /** A request from the loopback timer API (desktop/timer-http.cjs). */
   interface DesktopCliRequest { cli: string; expires: number }
   type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
-  type DesktopControlResult = { ok: true; session: DesktopControlSession; taskId?: string; kindle?: { on: boolean; status: PixelSyncStatus } } | { ok: false; reason: string; message: string; session: DesktopControlSession };
+  type DesktopControlResult = { session: DesktopControlSession } & DesktopControlOutcome;
+  type DesktopControlOutcome = {
+    ok: true;
+    taskId?: string;
+    kindle?: { on: boolean; status: PixelSyncStatus };
+    lengths?: DesktopLengths;
+    settings?: Partial<DesktopTimerSettings>;
+    tasks?: { id: string; title: string; current: boolean }[];
+    stats?: { minutes: number; blocks: number };
+  } | { ok: false; reason: string; message: string };
   type PixelSyncStatus = "off" | "waiting" | "connected";
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {

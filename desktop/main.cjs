@@ -38,6 +38,7 @@ let fullscreen;
 let tray;
 let trayVisibilityVersion = 0;
 let quitting = false;
+let startHidden = app.commandLine.hasSwitch('background');
 let attention = initialAttention();
 let releaseTimer;
 let bounceId = null;
@@ -208,7 +209,9 @@ function createWindow() {
     return { action: 'deny' };
   });
   window.once('ready-to-show', () => {
-    if (!smokeTest && window === createdWindow) showWindow();
+    if (window !== createdWindow) return;
+    if (!smokeTest && !startHidden) showWindow();
+    startHidden = false;
   });
   void window.loadURL(`${APP_ORIGIN}/`).catch(() => {
     if (window !== createdWindow || createdWindow.isDestroyed()) return;
@@ -323,7 +326,7 @@ if (!app.requestSingleInstanceLock()) {
     quitGuard.beforeQuit(event);
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
-  app.on('activate', () => { if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
+  app.on('activate', () => { if (startHidden) return; if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
   app.on('window-all-closed', () => { /* The tray or Dock keeps the app reachable. */ });
   app.whenReady().then(async () => {
     app.setName('Kitestring');
@@ -408,7 +411,7 @@ if (!app.requestSingleInstanceLock()) {
       else void menuCommand(action, 'accelerator');
     } });
     registerGlobalHotkeys(ipcMain, { trustedMain: trustedSender, hotkeys });
-    control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, session: () => controlSession });
+    control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, quit: () => app.quit(), session: () => controlSession });
     const chosenDesk = app.commandLine.hasSwitch('pixel-companion-socket');
     const deskSocket = chosenDesk ? app.commandLine.getSwitchValue('pixel-companion-socket') : path.join(app.getPath('appData'), 'Pixel Companion Pilot', 'control.sock');
     pixelSync = createPixelSync({

@@ -344,3 +344,17 @@ test('outside commands reach the page only in their known shape, and its answer 
   events.emit('desktop:pixel-sync-status', {}, { private: true });
   assert.deepEqual(statuses, ['connected']);
 });
+
+test('the main bridge passes desktop automation requests and drops unexpected fields', async () => {
+  const { bridge, events, sent } = loadBridge();
+  const commands = [{ command: 'open' }, { command: 'lengths' }, { command: 'set-lengths', focus: 25, break: 5, longBreak: 15, rounds: 4 },
+    { command: 'settings' }, { command: 'settings', name: 'hardMode', value: false }, { command: 'list-tasks' },
+    { command: 'pick-task', task: '2' }, { command: 'stats-today' }, { command: 'quit' }];
+  bridge.onControlRequest(command => command);
+  commands.forEach((command, id) => {
+    events.emit('desktop:control-request', {}, { id, command });
+    events.emit('desktop:control-request', {}, { id, command: { ...command, extra: 1 } });
+  });
+  await new Promise(setImmediate);
+  assert.deepEqual(sent, commands.map((command, id) => ['desktop:control-result', id, command]));
+});
