@@ -972,8 +972,8 @@ test('the memory is private, survives damage, and is dropped when the sync is sw
     await until(() => w.sync.status() === 'connected', `connected after ${bad}`);
   }
 });
-// KS_SEEDS=from-to runs other episodes than these.
-const [fromSeed, toSeed] = (process.env.KS_SEEDS ?? '1-12').split('-').map(Number);
+// Each takes about four seconds. KS_SEEDS=from-to runs others, such as 1-120.
+const [fromSeed, toSeed] = (process.env.KS_SEEDS ?? '1-4').split('-').map(Number);
 test('random taps, restarts, relaunches, sleeps and clock holds lose and double no minutes', async t => {
   for (let seed = fromSeed; seed <= toSeed; seed++) await t.test(`seed ${seed}`, async t => {
     let x = seed * 2654435761 >>> 0;
