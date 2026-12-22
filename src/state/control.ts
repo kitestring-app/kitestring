@@ -7,6 +7,16 @@ import { hardModeLocked, resumeOutsideBlock, runTimerCommand, startOutsideBlock,
 // The page's half of the Mac app's outside interface (desktop/control.cjs) and of the Pixel Companion sync
 // (desktop/pixel-sync.cjs). Commands use the buttons' own functions, so every timer rule still applies.
 
+/** Read from the saved history, so it holds across a relaunch and for several blocks that end while the desk is closed. */
+function lastFinished() {
+  const { chunks } = stats.get(), ids: string[] = [];
+  for (let i = chunks.length - 1; i >= 0 && ids.length < 16; i--) {
+    const { completed, segId } = chunks[i];
+    if (completed && segId && !ids.includes(segId)) ids.push(segId);
+  }
+  return ids;
+}
+
 /** The session as the socket reports it. Changes only when something happened, never with the clock. */
 export function controlSession(): DesktopControlSession {
   const s = timer.get(), total = totalMs(s), task = currentTask(tasks.get());
@@ -19,7 +29,7 @@ export function controlSession(): DesktopControlSession {
     endsAt: s.startedAt === null || total === null ? null : s.startedAt + total - s.elapsedBefore,
     startedAt: s.startedAt,
     bankedMs: s.elapsedBefore,
-    finished: stats.get().chunks.findLast(c => c.completed)?.segId ?? null,
+    finished: lastFinished(),
     hardLocked: hardModeLocked(s),
     mode: settings.get().timer.mode,
     task: task ? { id: task.id, title: task.title.slice(0, 500) } : null,

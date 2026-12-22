@@ -43,7 +43,7 @@ const SESSION = {
   endsAt: v => orNull(v, finite),
   startedAt: v => orNull(v, finite),
   bankedMs: finite,
-  finished: v => orNull(v, x => text(x, 128)), // The last block that ran out; for the desk sync.
+  finished: v => Array.isArray(v) && v.length <= 16 && v.every(x => text(x, 128)), // The last blocks that ran out; for the desk sync.
   hardLocked: v => typeof v === 'boolean',
   mode: v => text(v, 32),
   task: v => orNull(v, x => isObj(x) && Object.keys(x).length === 2 && text(x.id, 64) && text(x.title, 500)),

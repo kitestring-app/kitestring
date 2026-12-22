@@ -11,7 +11,7 @@ import { main, socketPath } from './kitestring-timer.mjs';
 // The real control socket in a temporary folder, with a canned page behind it. Nothing here reaches the installed app.
 const CLI = fileURLToPath(new URL('./kitestring-timer.mjs', import.meta.url));
 const SESSION = { segId: 's', kind: 'focus', segment: 'focus', state: 'paused', totalMs: 1_500_000, endsAt: null, startedAt: null, bankedMs: 300_000,
-  finished: null, hardLocked: false, mode: 'pomodoro', task: { id: 't', title: 'Read' } };
+  finished: [], hardLocked: false, mode: 'pomodoro', task: { id: 't', title: 'Read' } };
 
 const folder = t => { const dir = mkdtempSync(join(realpathSync('/tmp'), 'ks-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 async function app(t, reply = () => ({ ok: true, session: SESSION })) {

@@ -357,24 +357,44 @@ null for a stopwatch.
 
 Off by default, in Settings > Extras. `pixel-sync.cjs` connects to the desk app's
 socket at `~/Library/Application Support/Pixel Companion Pilot/control.sock`. It uses
-only the desk's timer fields and sends only timer edits and clock samples.
+only the desk's timer fields and day, and sends only timer edits, clock samples and,
+when a block ends after midnight, the desk's change of day.
 
-- The desk can show focus blocks of 25 and 50 minutes and breaks of 5. It joins when
-  the time left equals one of those: a 52-minute block joins at 50 minutes left, a
-  15-minute break at 5. A 15-minute focus block and a stopwatch never show there.
-- A block started on the desk runs here at its length. If this app finds it more
-  than a minute late, it plans and counts only the time left.
-- Each app counts its own finished minutes, once. Ending a block early keeps the
-  partial time here; the desk counts only finished blocks. If a block is ended early
-  here while the desk app is closed, it is reset there on the next connection, unless
-  the desk page has already finished it by itself.
-- A paused desk block that did not come from this app is left alone.
+A desk whose status lists the feature `follow`:
+
+- Every countdown here shows on the desk at once with its real length and time left,
+  joined midway if needed. A stopwatch never shows.
+- The desk adds the minutes of such a block only when this app has counted it as
+  finished, once, even if the desk app was closed at that moment. A block that was
+  reset, stopped or skipped here adds nothing there. A block joined midway is worth the
+  minutes left at that point.
+- A block that begins and ends here while the desk app is closed is not added there.
+- After a reset on the desk in Hard mode the block comes back, worth the minutes left.
+
+An older desk:
+
+- It can show focus blocks of 25 and 50 minutes and breaks of 5. It joins when the time
+  left equals one of those: a 52-minute block joins at 50 minutes left, a 15-minute break
+  at 5. A 15-minute focus block never shows there.
+- If a block is ended early here while the desk app is closed, it is reset there on the
+  next connection, unless the desk page has already finished it by itself.
+- After a reset on the desk in Hard mode, the desk rejoins at the next length it can show.
+
+Both:
+
+- A block started on the desk runs here at its length and is counted by the desk itself.
+  If this app finds it more than a minute late, it plans and counts only the time left.
+- Each app counts its own finished minutes, once. Ending a block early keeps the partial
+  time here; the desk counts only finished blocks.
+- A paused desk block that did not come from this app is left alone. If each side already
+  runs a different block, both are left alone.
+- Every write names the desk revision it was worked out from, so a tap that lands first
+  is never overwritten unseen (an older desk ignores this). If both sides changed the
+  same block, this app wins.
 - An edit the desk refuses three times is not sent again until either side changes.
-- If both sides change at once, this app wins. If each already runs a different
-  block, both are left alone.
-- Hard mode holds. A pause on the desk is undone there. After a reset on the desk,
-  the block goes on here and the desk rejoins at the next length it can show.
-- Quitting this app leaves the desk running.
+- Hard mode holds. A pause on the desk is undone there.
+- Quitting this app leaves the desk running. After a relaunch the block goes on here if
+  the desk still runs it.
 - Tasks are not synced. The desk has four numbered lines that start fresh each day;
   tasks here have IDs, subtasks and recorded completions, so a renamed line could not
   be told from a new task and a new day would reopen finished ones.

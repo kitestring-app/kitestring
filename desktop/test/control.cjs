@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createControl, validCommand, validSession, validControlResult, describe, MAX_LINE, MAX_CLIENTS } = require('../control.cjs');
 
 const SESSION = { segId: 'seg-1', kind: 'focus', segment: 'focus', state: 'running', totalMs: 1_500_000, endsAt: 2_500_000, startedAt: 1_000_000,
-  bankedMs: 0, finished: 'seg-0', hardLocked: false, mode: 'pomodoro', task: { id: 't1', title: 'Write' } };
+  bankedMs: 0, finished: ['seg-0'], hardLocked: false, mode: 'pomodoro', task: { id: 't1', title: 'Write' } };
 
 /** Short folder: a macOS socket path may use at most 103 bytes. */
 async function setup(t, options = {}) {

@@ -75,13 +75,13 @@ it("names the block that last ran out, and never one that was reset, stopped or 
   await vi.advanceTimersByTimeAsync(3 * MIN);
   for (const command of ["reset", "start", "stop", "start", "skip"] as const) {
     if (command !== "start") await vi.advanceTimersByTimeAsync(MIN);
-    expect(await run({ command })).toMatchObject({ ok: true, session: { finished: null } });
+    expect(await run({ command })).toMatchObject({ ok: true, session: { finished: [] } });
   }
   await run({ command: "start", kind: "focus", minutes: 25 });
   const second = published.at(-1)!.segId;
   expect(second).not.toBe(first);
   await vi.advanceTimersByTimeAsync(25 * MIN + 500);
-  expect(published.at(-1)).toMatchObject({ state: "idle", finished: second });
+  expect(published.at(-1)).toMatchObject({ state: "idle", finished: [second] });
 });
 
 it("Hard mode refuses everything that would end or replace the block", async () => {
