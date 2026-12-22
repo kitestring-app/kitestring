@@ -79,7 +79,8 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   nudge: (text) => typeof text === 'string' && text.trim() ? ipcRenderer.invoke('desktop:nudge', text.slice(0, 200)) : Promise.resolve(false),
   preventSleep: (on) => { if (typeof on === 'boolean') ipcRenderer.send('desktop:prevent-sleep', on); },
   onTimerRequest: (callback) => subscribe('desktop:timer-request', ({ id, command, origin }) => {
-    if (!validTimerCommand(command) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
+    const cli = command && typeof command.cli === 'string' && Number.isFinite(command.expires);
+    if ((!cli && !validTimerCommand(command)) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
     Promise.resolve().then(() => callback(command, origin)).then(result => ipcRenderer.send('desktop:timer-result', id, result))
       .catch(() => ipcRenderer.send('desktop:timer-result', id, { ok: false, reason: 'stale-segment' }));
   }),

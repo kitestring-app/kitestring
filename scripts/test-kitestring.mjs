@@ -78,12 +78,12 @@ async function closedPort() {
 }
 
 /** Runs the CLI in-process with every outside dependency injected. */
-async function run(argv, { url = 'http://127.0.0.1:1', stateFile = '/nonexistent/pending-alarm.json', started = null, timeoutMs = 400, now = () => NOW } = {}) {
+async function run(argv, { url = 'http://127.0.0.1:1', stateFile = '/nonexistent/pending-alarm.json', started = null, desktopUrl, timeoutMs = 400, now = () => NOW } = {}) {
   let out = '', err = '';
   const code = await main(argv, {
     env: { KITESTRING_URL: url, KITESTRING_STATE_FILE: stateFile },
     stdout: text => { out += text; }, stderr: text => { err += text; },
-    now, desktopStartedAt: () => started, timeoutMs,
+    now, desktopUrl, desktopStartedAt: () => started, timeoutMs,
   });
   return { code, out, err, json: () => JSON.parse(out) };
 }
@@ -403,4 +403,40 @@ test('the executable works unattended, also through a symlink', async t => {
   const down = await cli([link, 'status', '--source', 'companion', '--json'], { KITESTRING_URL: await closedPort() });
   assert.equal(down.code, 3);
   assert.equal(JSON.parse(down.out).error.code, 'unreachable');
+});
+
+test('timer commands use the selected app once and return confirmed state', async t => {
+  const timer = { status: 'paused', segment: 'focus', remaining: 50, elapsed: 10, hardLocked: false };
+  const server = await companion(t, { reply: (_, __, send) => send(200, { ok: true, timer }) });
+  for (const action of ['status', 'start', 'pause', 'resume', 'skip', 'stop']) {
+    const args = ['timer', action];
+    assert.equal((await run([...args, '--help'])).code, 0);
+    const response = await run([...args, '--json'], server);
+    assert.equal(response.code, 0, response.out);
+    assert.deepEqual(response.json(), { ok: true, source: 'companion', ...timer });
+    const req = server.requests.at(-1);
+    assert.equal(req.url, '/api/timer');
+    assert.equal(req.method, action === 'status' ? 'GET' : 'POST');
+    assert.deepEqual(req.body, action === 'status' ? null : { action });
+    if (action !== 'status') assert.equal(req.headers['x-custom-pomodoro'], '1');
+  }
+  for (const args of [['timer','toggle'],['timer','stop','--source','remote'],['timer','start','--in','1h']]) {
+    assert.equal((await run(args, server)).code, 2);
+  }
+  assert.equal(server.requests.length, 6);
+  const desktop = await companion(t, { reply: (_, __, send) => send(409, { ok: false, reason: 'hard-mode' }) });
+  const refused = await run(['timer','skip','--json'], {url:server.url, started:NOW, desktopUrl:desktop.url});
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /hard-mode/);
+  assert.equal(desktop.requests.length, 1);
+  assert.equal(server.requests.length, 6);
+});
+
+test('timer refuses missing, malformed or disconnected owners', async t => {
+  for (const timer of [null, {}, {status:'running',segment:'focus',remaining:-1,elapsed:3,hardLocked:false}]) {
+    const server = await companion(t, { reply: (_, __, send) => send(200, {ok:true,timer}) });
+    assert.equal((await run(['timer','status'],server)).code,1);
+  }
+  const missing = await companion(t, { reply: (_, __, send) => send(503, {ok:false}) });
+  assert.equal((await run(['timer','pause'],missing)).code,3);
 });

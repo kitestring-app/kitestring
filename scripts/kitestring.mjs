@@ -3,7 +3,7 @@
 //   - the companion's local API (scripts/companion.mjs): GET /api/health, POST and DELETE /api/alarm,
 //     DELETE /api/speech, POST /api/test
 //   - the Mac app's alarm state file (pending-alarm.json in its profile), read only
-// The timer, tasks and stats live in the page and have no outside interface, so they are not here.
+// Timer commands require a live renderer on the companion or desktop loopback API.
 // Never prompts and never reads stdin. Exit codes: 0 ok, 1 Kitestring answered with an error,
 // 2 usage error, 3 Kitestring is not reachable.
 import { request } from 'node:http';
@@ -27,11 +27,10 @@ const DEFAULT_VOLUME = 0.85; // The app's own default alert volume (src/state/se
 
 const ROOT_HELP = `Usage: kitestring [--json] <command> [options]
 
-Scriptable client for Kitestring. It uses only what the app already exposes: the
-companion's alarm API on this Mac and the Mac app's alarm state file. It never
-prompts and never reads stdin.
+Control the live timer or manage alarms on this Mac. Never reads stdin.
 
 Commands:
+  timer         status | start | pause | resume | skip | stop (live app)
   status        Show whether an end-of-session alarm is armed and when it ends
   alarm set     Arm the companion's native alarm (replaces a pending one)
   alarm clear   Cancel the companion's pending alarm and stop its sound
@@ -54,8 +53,7 @@ Exit codes:
   2  usage error
   3  Kitestring is not reachable
 
-Not available: starting, pausing, skipping or stopping the timer, tasks and stats.
-The app has no outside interface for them.
+Run 'kitestring timer --help' for app selection and timer behavior.
 `;
 
 const ALARM_OPTIONS = `  --kind <kind>     focus-done or break-over (default focus-done)
@@ -66,7 +64,21 @@ const TEXT_OPTION = `  --text <line>     Replace the notification body and spoke
 const COMMON_OPTIONS = `  --json            Print one JSON object on stdout
   -h, --help        Show this help`;
 
+const TIMER_HELP = `Usage: kitestring timer <status|start|pause|resume|skip|stop> [--source auto|desktop|companion] [--json]
+
+  status    Read live state, segment, seconds elapsed and remaining, and hard lock
+  start     Start the selected segment or continue it if paused
+  pause     Pause a running segment
+  resume    Continue a paused segment
+  skip      Advance to the next segment using the app's Skip control
+  stop      End the segment and return to idle focus
+
+Auto targets the running Mac app (127.0.0.1:4748), otherwise the companion
+with one open local dashboard. No fallback or retry after a refusal.
+Hard mode applies. Stopwatch remaining time is null. For alarms use 'status'.
+`;
 const GROUPS = {
+  timer: TIMER_HELP,
   alarm: `Usage: kitestring alarm <set|clear|test> [options]
 
 The companion's native end-of-session alarm: a notification and a sound that
@@ -87,6 +99,9 @@ Commands:
 };
 
 const COMMANDS = {
+  ...Object.fromEntries(['status','start','pause','resume','skip','stop'].map(action => [
+    `timer ${action}`, { options: ['source'], help: TIMER_HELP, run: ctx => liveTimer(ctx, action) },
+  ])),
   status: {
     options: ['source'], run: status,
     help: `Usage: kitestring status [--source auto|desktop|companion] [--json]
@@ -182,6 +197,7 @@ function companionBase(env) {
 /** One direct loopback request: no proxy, no redirects, no cookies, bounded time and size. */
 function call(ctx, method, pathname, body) {
   const { base, timeoutMs } = ctx;
+  const service = pathname === '/api/timer' ? 'timer service' : 'companion';
   const where = `http://${base.host}`;
   const payload = body === undefined ? null : JSON.stringify(body);
   return new Promise((resolve, reject) => {
@@ -194,10 +210,10 @@ function call(ctx, method, pathname, body) {
         ...(payload === null ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
       },
     });
-    const timer = setTimeout(() => req.destroy(unreachable(`the companion at ${where} timed out after ${timeoutMs} ms`)), timeoutMs);
+    const timer = setTimeout(() => req.destroy(unreachable(`the ${service} at ${where} timed out after ${timeoutMs} ms`)), timeoutMs);
     const fail = error => {
       clearTimeout(timer);
-      reject(error instanceof CliError ? error : unreachable(`no companion answers at ${where} (${error.code ?? error.message})`));
+      reject(error instanceof CliError ? error : unreachable(`no ${service} answers at ${where} (${error.code ?? error.message})`));
     };
     req.on('error', fail);
     req.on('response', res => {
@@ -217,6 +233,11 @@ function call(ctx, method, pathname, body) {
           return reject(unreachable(`${where} answered, but not as the Kitestring companion`));
         }
         if (res.statusCode < 200 || res.statusCode > 299 || data.ok !== true) {
+          if (pathname === '/api/timer') {
+            if (res.statusCode === 503) return reject(unreachable('no timer owner available; open one local dashboard or the updated Mac app'));
+            const reason = data.reason === 'hard-mode' ? 'hard-mode' : 'request refused';
+            return reject(appError(`timer: ${reason} (HTTP ${res.statusCode})`, res.statusCode));
+          }
           return reject(appError(`the companion refused the request (HTTP ${res.statusCode})`, res.statusCode));
         }
         resolve(data);
@@ -292,6 +313,27 @@ async function status(ctx) {
     ? `idle: no end-of-session alarm is armed (source: ${result.source})`
     : `running: ${result.kind}, ${clock(result.remaining)} left, ends ${result.endsAt} (source: ${result.source})`;
   return { json: result, text };
+}
+
+async function liveTimer(ctx, action) {
+  let source = ctx.values.source ?? 'auto';
+  if (!SOURCES.includes(source)) throw usage('invalid timer source', 'kitestring timer --help');
+  if (source === 'auto') {
+    try { source = ctx.desktopStartedAt() === null ? 'companion' : 'desktop'; }
+    catch { throw unreachable('could not determine the active app'); }
+  }
+  const base = source === 'desktop' ? companionBase({ KITESTRING_URL: ctx.desktopUrl ?? 'http://127.0.0.1:4748' }) : ctx.base;
+  const read = action === 'status';
+  const { timer } = await call({ ...ctx, base }, read ? 'GET' : 'POST', '/api/timer', read ? undefined : { action });
+  const seconds = value => Number.isSafeInteger(value) && value >= 0;
+  if (!timer || !['idle', 'running', 'paused'].includes(timer.status) || !['focus', 'short', 'long'].includes(timer.segment)
+      || !seconds(timer.elapsed) || !(timer.remaining === null || seconds(timer.remaining)) || typeof timer.hardLocked !== 'boolean') {
+    throw appError('invalid timer response');
+  }
+  const { status, segment, elapsed, remaining, hardLocked } = timer;
+  const left = remaining === null ? 'stopwatch' : `${clock(remaining)} left`;
+  return { json: { source, status, segment, elapsed, remaining, hardLocked },
+    text: `${status}: ${segment}, ${clock(elapsed)} elapsed, ${left}${hardLocked ? ', hard mode locked' : ''} (${source})` };
 }
 
 function clock(seconds) {
@@ -390,7 +432,7 @@ export async function main(argv, deps = {}) {
   try {
     const { help, command, values } = route(argv);
     if (help) { stdout(help); return 0; }
-    const ctx = { values, env, base: companionBase(env), now: deps.now ?? Date.now,
+    const ctx = { values, env, desktopUrl: deps.desktopUrl, base: companionBase(env), now: deps.now ?? Date.now,
       desktopStartedAt: deps.desktopStartedAt ?? desktopStartedAt, timeoutMs: deps.timeoutMs ?? 2000 };
     const { json, text } = await command.run(ctx);
     stdout(asJson ? `${JSON.stringify({ ok: true, ...json })}\n` : `${text}\n`);
