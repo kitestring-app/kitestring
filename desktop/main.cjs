@@ -414,6 +414,7 @@ if (!app.requestSingleInstanceLock()) {
     pixelSync = createPixelSync({
       // A throwaway profile can point this at a stand-in desk.
       file: deskSocket,
+      memory: path.join(app.getPath('userData'), 'pixel-sync.json'),
       request: controlRequest, onStatus: status => sendMain('desktop:pixel-sync-status', status) });
     ipcMain.on('desktop:control-session', (event, value) => { if (!quitting && trustedSender(event) && validSession(value)) setControlSession(value); });
     ipcMain.on('desktop:control-result', (event, id, result) => { if (trustedSender(event)) controlCommands.reply(id, result); });

@@ -17,7 +17,10 @@
 // causes an edit, so our own edits cannot echo. If both changed, Kitestring wins, because it holds
 // Hard mode and the history. Every write names the desk revision it was worked out from, so a tap
 // that lands first makes the write fail and is then dealt with.
-const fs = require('node:fs');
+//
+// `memory` is a small file in the profile that keeps the link over a relaunch, so a pause made while
+// the desk was closed is told apart from the pause that quitting makes. It also keeps `worth`: the
+// minutes the current block adds to the desk in full, however it leaves and rejoins the desk.
 const http = require('node:http');
 const path = require('node:path');
 const nodeFs = require('node:fs');
@@ -68,9 +71,11 @@ const resetPlan = ({ minutes, kind }) => ({ to: 'desk', requests: [[timerEdit('R
 const quiet = (link, wait = null) => ({ to: null, link, wait });
 
 // ---------- desks that mirror any countdown ----------
-/** Shows this block on the desk as it is now, or waits until the desk can. */
-function followPlan(k, desk, now) {
-  const minutes = Math.min(MAX_MINUTES, Math.max(1, Math.ceil(k.total / MIN)));
+/** The minutes this block is known to be worth, or null if the desk has not had it yet. */
+const worthOf = (own, k) => own.worth?.seg === k.seg && k.kind === 'focus' ? own.worth.credit : null;
+/** Shows this block on the desk as it is now, or waits until the desk can. `worth`: see worthOf. */
+function followPlan(k, desk, now, worth) {
+  const minutes = Math.min(MAX_MINUTES, Math.max(1, Math.ceil(k.total / MIN), worth ?? 0));
   const leftMs = k.phase === 'running' ? k.end - now : k.left, left = Math.max(1, Math.ceil(leftMs / 1000));
   if (k.phase === 'running' && leftMs <= 0) return quiet(null); // About to finish here.
   if (left > minutes * 60) return quiet(null, k.phase === 'running' ? leftMs - minutes * MIN : null);
@@ -78,10 +83,14 @@ function followPlan(k, desk, now) {
   if (before?.counted) return quiet(null);
   // Worth the minutes left when the desk first saw it, and as much more as the block grew since.
   const grown = desk.id === k.seg ? Math.max(0, minutes - desk.minutes) : 0;
-  const credit = k.kind === 'break' ? 0 : Math.min(minutes, before ? before.credit + grown : Math.ceil(left / 60));
+  const credit = k.kind === 'break' ? 0 : Math.min(minutes, before ? before.credit + grown : worth ?? Math.ceil(left / 60));
   const end = k.phase === 'running' ? Math.floor(k.end) : 0;
-  return { to: 'desk', requests: [[{ kind: 'Follow', id: k.seg, end, left, duration: minutes, rest: k.kind === 'break', credit,
-    ...(desk.phase === 'running' && desk.id !== k.seg ? { replace: true } : {}) }]],
+  const block = { kind: 'Follow', id: k.seg, end, left, duration: minutes, rest: k.kind === 'break', credit };
+  const replace = desk.phase === 'running' && desk.id !== k.seg ? { replace: true } : {};
+  // The desk takes at most the minutes left from a new block, but lets a block it has keep its worth.
+  // So one that is worth more is first shown whole and paused, then as it is.
+  const requests = !before && credit > Math.ceil(left / 60) ? [[{ ...block, end: 0, left: credit * 60, ...replace }], [block]] : [[{ ...block, ...replace }]];
+  return { to: 'desk', requests, between: { seg: k.seg, phase: 'paused', mirror: true },
     desk: { phase: k.phase, kind: k.kind, minutes, left, end, id: k.seg, credit }, link: { seg: k.seg, phase: k.phase, minutes, end, mirror: true } };
 }
 /** Tells the desk that Kitestring counted this block. The desk adds its minutes once, however often it hears it. */
@@ -100,38 +109,43 @@ function finishPlan(id, desk, now, link) {
     ended: [...desk.ended.filter(b => b.id !== id), { ...row, counted: true }] } };
 }
 /** The step for a mirrored block, or null when the timer on the desk is its own. */
-function decideMirror({ link, refused }, k, desk, now) {
+function decideMirror(own, k, desk, now) {
+  const { link, refused } = own, worth = worthOf(own, k);
   const ranOut = id => k.finished.includes(id) && !refused?.has(id);
   const late = desk.ended.find(b => !b.counted && ranOut(b.id));
   if (late) return finishPlan(late.id, desk, now, link);
   const countdown = k.phase !== 'idle' && k.left !== null;
   if (desk.id !== null && (desk.id !== k.seg || !countdown)) { // The block it shows is over here.
+    if (refused?.has(desk.id)) { // It ran out, but the desk will not count it yet. Only a block that is up may be replaced: it is kept.
+      return countdown && desk.phase === 'running' && desk.end <= now ? followPlan(k, desk, now, worth) : quiet(link);
+    }
     if (ranOut(desk.id)) {
       const ahead = desk.phase === 'running' ? desk.end - now : 0;
       if (ahead <= 0) return finishPlan(desk.id, desk, now, null);
       if (ahead <= SAME_END) return { ...quiet(link, ahead), hold: true };
       return finishPlan(desk.id, { ...desk, phase: 'paused' }, now, null); // Moved to end now.
     }
-    return countdown ? followPlan(k, desk, now) : resetPlan(desk);
+    return countdown ? followPlan(k, desk, now, worth) : resetPlan(desk);
   }
   const known = link?.mirror && link.seg === k.seg;
   if (desk.id !== null) {
     const phase = desk.phase === 'running' && desk.end <= now ? 'done' : desk.phase; // Nobody there has ended it yet.
-    // Without a link, such as after a relaunch, a difference is a tap made while this app was away.
-    if (k.phase !== (known ? link.phase : k.phase)) return followPlan(k, desk, now);
+    // A pause made here wins, also without a link. The one that quitting made does not.
+    const changed = known ? k.phase !== link.phase : k.phase === 'paused' && phase === 'running';
+    if (changed && !(own.away === k.seg && k.phase === 'paused')) return followPlan(k, desk, now, worth);
     if (phase !== k.phase && phase !== 'done') {
       if (phase === 'paused') return { to: 'session', command: { command: 'pause' }, link: { seg: k.seg, phase: 'paused', mirror: true } };
       // Further apart, this side keeps its own time left and the desk is moved to it.
       return { to: 'session', command: { command: 'resume', ...(Math.abs(desk.end - now - k.left) <= SAME_END ? { endsAt: desk.end } : {}) }, link: { seg: k.seg, phase: 'running', mirror: true } };
     }
     const apart = k.phase === 'running' ? Math.abs(k.end - desk.end) : phase === 'done' ? Infinity : Math.abs(k.left - desk.left * 1000);
-    if (apart > NEAR || desk.kind !== k.kind) return followPlan(k, desk, now);
+    if (apart > NEAR || desk.kind !== k.kind) return followPlan(k, desk, now, worth);
     return quiet({ seg: k.seg, phase: k.phase, mirror: true });
   }
   if (!known || !countdown) return null;
   // The mirrored block has left the desk's timer.
   if (desk.phase === 'done') { // It ran out there. This side ends it by itself, unless it was paused or has longer to go.
-    return k.phase === link.phase && k.phase === 'running' && k.end - now <= MIN ? quiet(link) : followPlan(k, desk, now);
+    return k.phase === link.phase && k.phase === 'running' && k.end - now <= MIN ? quiet(link) : followPlan(k, desk, now, worth);
   }
   if (desk.phase === 'running') return desk.end > now ? startHere(desk) : null; // Reset and started again there.
   return { to: 'session', command: { command: 'reset' }, link: null };
@@ -141,8 +155,18 @@ function decideMirror({ link, refused }, k, desk, now) {
 const startHere = desk => ({ to: 'session', link: null, joins: true,
   command: { command: 'start', kind: desk.kind, minutes: desk.minutes, endsAt: desk.end, replace: true } });
 
+/** Ends the desk's own block, whose time is up. Its page does that by itself, so do it only if no page is awake. */
+function endPlan(desk, now, link, keep) {
+  const wait = desk.end + PAGE_FINISH - now;
+  if (wait > 0) return { ...quiet(link, wait), hold: true };
+  const today = desk.follows && desk.offset !== null ? dayAt(now, desk.offset) : null, on = today === null ? day(desk.end) : dayAt(desk.end, desk.offset);
+  const turn = today !== null && desk.day !== null && desk.day < today && on === today;
+  return { to: 'desk', link: keep ? link : null, desk: { ...desk, phase: 'done', left: 0, end: 0, trusted: now, ...(turn ? { day: today } : {}) }, requests: [[{ kind: 'SampleClock', value: now },
+    ...(turn ? [{ kind: 'NextDay', value: today }] : []), timerEdit('Finish', desk, 0, 0, desk.kind === 'focus' ? on : '')]] };
+}
+
 /** Starts the desk so that it ends with the session, or null when it cannot show that end. `ours`: a paused desk block was linked. */
-function startPlan(k, desk, now, ours) {
+function startPlan(k, desk, now, ours, worth) {
   if (desk.phase === 'paused' && !ours) return null; // Someone's own paused block there: leave it.
   const fit = (minutes, left) => {
     const ideal = Math.floor(k.end) - left * 1000;
@@ -157,7 +181,7 @@ function startPlan(k, desk, now, ours) {
   // Carry on from the desk's own pause when both sides stopped at the same point.
   const resumed = desk.phase === 'paused' && desk.kind === k.kind ? fit(desk.minutes, desk.left) : null;
   if (resumed) return resumed;
-  if (desk.follows) return followPlan(k, desk, now);
+  if (desk.follows) return followPlan(k, desk, now, worth);
   for (const minutes of LENGTHS[k.kind]) { const plan = fit(minutes, minutes * 60); if (plan) return plan; }
   return null;
 }
@@ -174,23 +198,32 @@ function nextJoin(k, now) {
 function decide(own, k, desk, now) {
   const mirrored = desk.follows ? decideMirror(own, k, desk, now) : null;
   if (mirrored) return mirrored;
-  const { seen } = own;
+  const { seen } = own, worth = worthOf(own, k);
   let link = own.link?.mirror ? null : own.link;
   const dChanged = deskKey(desk) !== seen;
   let ours = null; // The link of a paused desk block that may be carried on or replaced.
 
-  if (link && (k.seg !== link.seg || k.phase === 'idle')) {
-    if (k.finished.includes(link.seg)) {
-      // The block ran out here. The desk page finishes its own copy; do it only if no page is awake.
-      if (desk.phase === 'running' && desk.end === link.end) {
-        const due = link.end + PAGE_FINISH;
-        if (now < due) return { ...quiet(link, due - now), hold: true };
-        return { to: 'desk', link: null, desk: { ...desk, phase: 'done', left: 0, end: 0, trusted: now }, requests: [[{ kind: 'SampleClock', value: now },
-          timerEdit('Finish', desk, 0, 0, desk.kind === 'focus' ? day(desk.end) : '')]] };
-      }
-    } else if (desk.phase === 'running' || desk.phase === 'paused') return resetPlan(desk); // Reset, stopped or skipped here.
+  const over = link && (k.seg !== link.seg || k.phase === 'idle');
+  // A block the desk owns is worth its minutes once its time is up, whatever happened here.
+  if (link && desk.phase === 'running' && ((desk.end <= now && (desk.follows || link.owned)) || (over && desk.end === link.end && k.finished.includes(link.seg)))) {
+    return endPlan(desk, now, link, !over);
+  }
+  if (over) {
+    // Reset, stopped or skipped here. After a relaunch the desk may have moved on to something else.
+    const same = !own.was || own.was === deskKey(desk);
+    if (same && desk.follows && desk.phase === 'paused' && desk.kind === 'focus' && k.finished.includes(link.seg)) {
+      // Resumed and finished here, which the desk could not show. It is mirrored for a moment, whole, to be counted.
+      if (own.refused?.has(link.seg)) return quiet(link);
+      const { minutes } = desk, plan = finishPlan(link.seg, { ...desk, id: link.seg, credit: minutes }, now, null);
+      return { ...plan, requests: [[{ kind: 'Follow', id: link.seg, end: 0, left: minutes * 60, duration: minutes, rest: false, credit: minutes }], ...plan.requests] };
+    }
+    if (same && !k.finished.includes(link.seg) && (desk.phase === 'running' || desk.phase === 'paused')) return resetPlan(desk);
     link = null;
   }
+  if (link && own.away === k.seg && k.phase === 'paused' && link.phase === 'running' && desk.phase === 'running') return startHere(desk); // The desk went on while this app was closed.
+  // Paused and resumed here while the desk was closed: from now on the desk mirrors it.
+  if (link && desk.follows && !dChanged && k.phase === link.phase && (k.phase === 'running' ? desk.phase === 'running' && Math.abs(k.end - desk.end) > SAME_END
+    : desk.phase === 'paused' && Math.abs(k.left - desk.left * 1000) > SAME_END)) return followPlan(k, desk, now, worth);
 
   if (link) {
     if (k.phase !== link.phase) { // Changed here. This side wins even if the desk changed too.
@@ -227,15 +260,16 @@ function decide(own, k, desk, now) {
       if (k.kind === desk.kind && Math.abs(k.end - desk.end) <= SAME_END) return quiet({ seg: k.seg, phase: 'running', minutes: desk.minutes, end: desk.end });
       // Two different blocks: leave both alone. A desk that mirrors ends and counts its own block when it is up.
       const over = desk.end + PAGE_FINISH - now;
-      return !desk.follows ? quiet(null) : over > 0 ? quiet(null, over) : followPlan(k, desk, now);
+      return !desk.follows ? quiet(null) : over > 0 ? quiet(null, over) : followPlan(k, desk, now, worth);
     }
-    return startPlan(k, desk, now, !!ours) ?? quiet(ours, nextJoin(k, now));
+    return startPlan(k, desk, now, !!ours, worth) ?? quiet(ours, nextJoin(k, now));
   }
   // Both paused at the same point, such as after a relaunch: the same block.
   if (k.phase === 'paused' && desk.phase === 'paused' && k.kind === desk.kind && k.left !== null && Math.abs(k.left - desk.left * 1000) <= SAME_END) {
     return quiet({ seg: k.seg, phase: 'paused', minutes: desk.minutes, end: 0 });
   }
-  if (desk.follows && k.phase === 'paused' && k.left !== null && (desk.phase === 'idle' || desk.phase === 'done')) return followPlan(k, desk, now);
+  if (desk.follows && k.phase === 'paused' && k.left !== null && (desk.phase === 'idle' || desk.phase === 'done')) return followPlan(k, desk, now, worth);
+  if (k.phase === 'paused' && seen === null) return quiet(null); // First contact: a block paused here is not swept away.
   // An expired desk block is waiting for its own page; do not start it here.
   if (desk.phase === 'running' && dChanged && desk.end > now + 1000) return startHere(desk);
   return quiet(null);
@@ -276,16 +310,41 @@ function revisionOf(value) {
   throw new DeskError('no revision');
 }
 
+/** What the last run of this app left behind, or nothing if it cannot be read. */
+function recall(file, fs) {
+  const none = { seg: null, phase: null, link: null, seen: null, worth: null };
+  if (!file) return none;
+  try {
+    const { seg, phase, link, seen, worth } = JSON.parse(fs.readFileSync(file, 'utf8')), text = v => typeof v === 'string';
+    const whole = v => Number.isSafeInteger(v) && v >= 0;
+    if (!text(seg) || !text(phase)) return none;
+    return { seg, phase, seen: text(seen) ? seen : null,
+      link: link && text(link.seg) && ['running', 'paused'].includes(link.phase) && (link.mirror === true || (whole(link.minutes) && Number.isFinite(link.end))) ? link : null,
+      worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit } : null };
+  } catch { return none; }
+}
+
 // ---------- the running bridge ----------
 /**
  * `request(command)` runs a timer command in the page and resolves { ok, reason?, session }.
  * `onStatus` hears 'off', 'waiting' (the desk app is not reachable) or 'connected'.
  */
 function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, uid = process.getuid?.(), fs = nodeFs,
-  retryMs = 2000, timeoutMs = 3000, log = console.error }) {
+  memory = null, retryMs = 2000, timeoutMs = 3000, log = console.error }) {
   let run = null; // Everything that belongs to one enabled period.
   let session = null;
+  let away = null; // The segment that quitting paused, until something happens to it here.
+  let met = false; // A page has published its session since the launch or the last reload.
   let status = 'off';
+  const kept = recall(memory, fs); // { seg, phase, link, seen, worth } as last known.
+  let written = JSON.stringify(kept);
+  function save() {
+    if (run) Object.assign(kept, { link: run.link, seen: run.seen, worth: run.worth });
+    const text = JSON.stringify(kept);
+    if (!memory || text === written) return;
+    written = text;
+    try { fs.writeFileSync(`${memory}.new`, text, { mode: 0o600 }); fs.renameSync(`${memory}.new`, memory); } catch (error) { log(`Pixel Companion sync cannot save its place: ${error.code}`); }
+  }
   const setStatus = next => { if (next !== status) { status = next; onStatus(next); } };
   const call = (own, method, path, body, limit = timeoutMs) => deskRequest({ file, method, path, body, timeoutMs: limit, signal: AbortSignal.any([own.abort.signal, own.poll.signal]) });
 
@@ -317,7 +376,10 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   async function sendDesk(own, plan) {
     // The desk refuses an edit worked out from a state it has left. An older one ignores the number.
     let revision = own.revision;
-    for (const edits of plan.requests) revision = revisionOf(await call(own, 'POST', revision > 0n ? `/ops?base=${revision}` : '/ops', edits));
+    for (const [i, edits] of plan.requests.entries()) {
+      revision = revisionOf(await call(own, 'POST', revision > 0n ? `/ops?base=${revision}` : '/ops', edits));
+      if (plan.between && i < plan.requests.length - 1) own.link = plan.between; // If the next one fails, this is where things stand.
+    }
     own.link = plan.link;
     // Remember the exact result, not a fresh read: a tap that lands in between must still count as a change.
     const result = { ...own.desk, ...plan.desk };
@@ -337,12 +399,22 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     // and the block still runs, which is what a resume here looks like: the desk is brought back in line.
     own.seen = deskKey(before);
     own.link = plan.link;
-    if (result.ok && plan.joins) own.link = { seg: session.segId, phase: 'running', minutes: before.minutes, end: before.end };
+    if (result.ok && plan.joins) own.link = { seg: session.segId, phase: 'running', minutes: before.minutes, end: before.end, owned: true };
     return true;
   }
   /** The desk refused this same edit three times and neither side has changed since. */
   const gaveUp = (own, plan) => !!own.stuck && own.stuck.revision === own.revision && own.stuck.session === session
     && own.stuck.phase === plan.desk.phase && own.stuck.minutes === plan.desk.minutes;
+  /** Learns what the block here adds to the desk in full. */
+  function weigh(own, k) {
+    const { desk, link } = own;
+    if (!desk.follows || k.kind !== 'focus') return;
+    if (desk.id === k.seg) own.worth = { seg: k.seg, credit: desk.credit };
+    else if (link && !link.mirror && link.seg === k.seg) {
+      if (desk.phase === 'done' && desk.minutes === link.minutes) own.worth = { seg: k.seg, credit: 0 }; // The desk has counted it.
+      else if (own.worth?.seg !== k.seg) own.worth = { seg: k.seg, credit: link.minutes };
+    }
+  }
   /** Runs passes until both sides agree. One at a time; a change during a pass asks for another. */
   async function step(own) {
     if (own !== run) return;
@@ -352,7 +424,11 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     try {
       for (let pass = 0; pass < 12 && own === run && own.online && own.desk && session; pass++) {
         own.again = false;
-        const k = readSession(session), plan = decide(own, k, own.desk, now());
+        if (own.refusedAt !== own.revision) own.refused.clear(); // The desk changed: it may count now.
+        const k = readSession(session);
+        weigh(own, k);
+        const plan = decide(own, k, own.desk, now());
+        if (!plan.hold) own.was = null;
         if (plan.to === 'desk') {
           if (gaveUp(own, plan)) { // Only a later length is still worth a timer.
             const wait = k.phase === 'running' && k.end !== null && !own.follows ? nextJoin(k, now()) : null;
@@ -366,7 +442,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
             if (error.status === undefined) throw error;
             if (error.status !== 409 && ++own.failures >= 3) { // 409: a tap came first, so nothing was refused.
               own.failures = 0;
-              if (plan.finish) own.refused.add(plan.finish); else own.stuck = tried;
+              if (plan.finish) { own.refused.add(plan.finish); own.refusedAt = own.revision; } else own.stuck = tried;
             }
             await readState(own);
           }
@@ -383,7 +459,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
       }
     } catch { // The desk went away. Drop the open wait too, so follow() connects again.
       if (own === run) { own.online = false; own.poll.abort(); }
-    } finally { own.busy = false; if (own === run && own.again && own.online) { own.again = false; void step(own); } }
+    } finally { own.busy = false; if (own === run) save(); if (own === run && own.again && own.online) { own.again = false; void step(own); } }
   }
   function later(own, ms) {
     clearTimeout(own.timer);
@@ -423,6 +499,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   }
   function stop() {
     const old = run;
+    if (old) save();
     run = null;
     if (old) { clearTimeout(old.timer); old.abort.abort(); }
     setStatus('off');
@@ -430,13 +507,23 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   return {
     enable(on) {
       if (on === !!run) return;
-      if (!on) return stop();
-      run = { abort: new AbortController(), link: null, seen: null, desk: null, follows: false, refused: new Set(), revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
+      if (!on) { stop(); Object.assign(kept, { link: null, seen: null }); return save(); } // Switched off: start afresh next time.
+      run = { abort: new AbortController(), link: kept.link, seen: null, was: kept.link && kept.seen, worth: kept.worth, away, desk: null, follows: false, refused: new Set(), refusedAt: 0n, revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
       setStatus('waiting');
       void follow(run);
     },
     /** The page published a new session. */
-    session(next) { session = next; if (run) void step(run); },
+    session(next) {
+      if (next) {
+        const { segId: seg, state: phase } = next;
+        if (!met) away = kept.seg === seg && kept.phase === 'running' && phase === 'paused' ? seg : null;
+        else if (seg !== away || phase !== 'paused') away = null;
+        Object.assign(kept, { seg, phase });
+      }
+      met = !!next;
+      session = next;
+      if (run) { run.away = away; void step(run); } else save();
+    },
     status: () => status,
     stop,
   };
@@ -444,6 +531,6 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
 
 const validPixelStatus = value => ['off', 'waiting', 'connected'].includes(value);
 /** Until the user chooses: on when Pixel Companion is on this Mac. A throwaway profile never finds the real desk by itself. */
-const onByDefault = ({ file, chosen, throwaway, exists = fs.existsSync }) => (chosen || !throwaway) && exists(path.dirname(file));
+const onByDefault = ({ file, chosen, throwaway, exists = nodeFs.existsSync }) => (chosen || !throwaway) && exists(path.dirname(file));
 
 module.exports = { onByDefault, readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };

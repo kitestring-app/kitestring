@@ -120,6 +120,8 @@ test('at the end the desk page gets time to finish by itself, then is finished o
 });
 
 // ---------- the bridge against a stand-in desk ----------
+let skew = 0; // How far a test moved the clock, for both sides and the bridge.
+const clock = () => Date.now() + skew;
 /** The timer rules of the desk server (edits.go, commands.go) behind its control socket (docs/v2/SUITE.md). */
 async function fakeDesk(t, patch = {}) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync('/tmp'), 'ks-'));
@@ -150,6 +152,7 @@ async function fakeDesk(t, patch = {}) {
       Object.assign(s, { follow: { id: op.id, credit: op.credit }, end: op.end, left: op.left, duration: op.duration, rest: op.rest, localSelected: true });
       return true;
     }
+    if (s.clockHold) return false;
     if (s.follow?.id === op.id) { if (!s.end || s.end > now) return false; expire(); }
     const row = (s.followed ?? rows).find(b => b.id === op.id);
     if (!row) return false;
@@ -157,7 +160,7 @@ async function fakeDesk(t, patch = {}) {
     return true;
   };
   it.apply = edits => {
-    const s = structuredClone(it.state), now = Date.now();
+    const s = structuredClone(it.state), now = clock();
     let timers = 0;
     for (const op of edits) {
       if (op.kind === 'SampleClock') { if (op.value > now) return false; s.lastTrustedMs = op.value; continue; }
@@ -173,7 +176,7 @@ async function fakeDesk(t, patch = {}) {
         if (!s.end || op.end || op.duration !== s.duration || op.left < 1 || op.left > s.left || !op.localSelected || s.end - op.left * 1000 > now) return false;
       } else if (op.kind === 'Reset') { if (op.end || op.left !== op.duration * 60 || !op.localSelected) return false; delete s.follow; }
       else if (op.kind === 'Finish') {
-        if (!s.end || op.end || op.left || op.duration !== s.duration || op.localSelected || s.lastTrustedMs < s.end || s.end > now) return false;
+        if (!s.end || op.end || op.left || op.duration !== s.duration || op.localSelected || s.lastTrustedMs < s.end || s.end > now || s.clockHold) return false;
         if (s.follow) { // The page ends a mirrored block without counting it.
           if (op.day) return false;
           s.followed = [...(s.followed ?? []), { id: s.follow.id, end: s.end, credit: s.follow.credit, counted: false }]; delete s.follow;
@@ -220,10 +223,10 @@ async function fakeDesk(t, patch = {}) {
   // Taps, made the way the desk page makes them.
   it.tapStart = (minutes = it.state.duration, rest = minutes === 5) => {
     if (it.state.duration !== minutes || !it.state.left) assert.ok(it.apply([{ kind: 'Reset', day: '', end: 0, left: minutes * 60, duration: minutes, rest, localSelected: true }]));
-    const now = Date.now();
+    const now = clock();
     assert.ok(it.apply([{ kind: 'SampleClock', value: now }, { kind: 'Start', day: '', end: now + it.state.left * 1000, left: it.state.left, duration: minutes, rest: it.state.rest, localSelected: true }]));
   };
-  it.tapPause = () => assert.ok(it.apply([{ kind: 'SampleClock', value: Date.now() }, { kind: 'Pause', day: '', end: 0, left: Math.min(it.state.left, Math.max(1, Math.ceil((it.state.end - Date.now()) / 1000))), duration: it.state.duration, rest: it.state.rest, localSelected: true }]));
+  it.tapPause = () => assert.ok(it.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Pause', day: '', end: 0, left: Math.min(it.state.left, Math.max(1, Math.ceil((it.state.end - clock()) / 1000))), duration: it.state.duration, rest: it.state.rest, localSelected: true }]));
   it.tapReset = (minutes = it.state.duration) => assert.ok(it.apply([{ kind: 'Reset', day: '', end: 0, left: minutes * 60, duration: minutes, rest: minutes === 5, localSelected: true }]));
   return it;
 }
@@ -233,11 +236,11 @@ function fakeKite(sync, { hard = false } = {}) {
   const it = { commands: [], hard, session: kite({ segId: 'k0' }) };
   const set = patch => { it.session = { ...it.session, ...patch }; it.sync?.session(it.session); };
   const fresh = patch => set({ state: 'idle', startedAt: null, endsAt: null, bankedMs: 0, segId: `k${++serial}`, ...patch });
-  it.start = (kind = it.session.kind, minutes = it.session.totalMs / MIN, startedAt = Date.now()) => {
+  it.start = (kind = it.session.kind, minutes = it.session.totalMs / MIN, startedAt = clock()) => {
     const totalMs = minutes * MIN, bankedMs = it.session.bankedMs;
     set({ kind, segment: kind === 'focus' ? 'focus' : 'short', state: 'running', totalMs, startedAt, endsAt: startedAt + totalMs - bankedMs });
   };
-  it.pause = () => set({ state: 'paused', bankedMs: it.session.bankedMs + Date.now() - it.session.startedAt, startedAt: null, endsAt: null });
+  it.pause = () => set({ state: 'paused', bankedMs: it.session.bankedMs + clock() - it.session.startedAt, startedAt: null, endsAt: null });
   it.reset = () => fresh();
   it.finish = () => fresh({ finished: [it.session.segId, ...it.session.finished].slice(0, 16), kind: 'break', segment: 'short', totalMs: 5 * MIN });
   it.request = async command => {
@@ -248,7 +251,7 @@ function fakeKite(sync, { hard = false } = {}) {
     if (command.command === 'start') {
       if (locked) return refuse('hard-mode');
       if (it.session.state !== 'idle') it.reset();
-      it.start(command.kind, command.minutes, Math.min(Date.now(), command.endsAt - command.minutes * MIN));
+      it.start(command.kind, command.minutes, Math.min(clock(), command.endsAt - command.minutes * MIN));
     } else if (command.command === 'resume') { if (it.session.state !== 'paused') return refuse('not-paused'); it.start(); }
     else if (command.command === 'pause') { if (it.session.state !== 'running') return refuse('not-running'); if (locked) return refuse('hard-mode'); it.pause(); }
     else if (locked) return refuse('hard-mode'); else it.reset();
@@ -259,7 +262,7 @@ function fakeKite(sync, { hard = false } = {}) {
 async function pair(t, { patch, hard, ...options } = {}) {
   const { features, ...rest } = options, desk = await fakeDesk(t, patch), k = fakeKite(null, { hard }), statuses = [];
   desk.features = features;
-  const sync = createPixelSync({ file: desk.file, request: command => k.request(command), onStatus: s => statuses.push(s), retryMs: 30, log: () => {}, ...rest });
+  const sync = createPixelSync({ file: desk.file, request: command => k.request(command), onStatus: s => statuses.push(s), retryMs: 30, log: () => {}, now: clock, ...rest });
   k.sync = sync;
   t.after(() => sync.stop());
   return { desk, k, sync, statuses };
@@ -330,7 +333,7 @@ test('Hard mode here undoes a pause made on the desk', async t => {
 test('a finished block counts once on the desk, whoever finishes it', async t => {
   for (const pageAwake of [true, false]) await t.test(pageAwake ? 'desk page awake' : 'desk page asleep', async t => {
     // The block began almost 25 minutes ago and both sides already agree on it.
-    const startedAt = Date.now() - 25 * MIN + 400;
+    const startedAt = clock() - 25 * MIN + 400;
     const { desk, k, sync } = await pair(t, { patch: { end: startedAt + 25 * MIN, lastTrustedMs: startedAt, localSelected: true } });
     k.start('focus', 25, startedAt);
     sync.enable(true);
@@ -340,7 +343,7 @@ test('a finished block counts once on the desk, whoever finishes it', async t =>
     k.finish(); k.start('break', 5); // Auto-run goes straight into the break.
     if (pageAwake) {
       const d = new Date(desk.state.end), two = n => String(n).padStart(2, '0');
-      assert.ok(desk.apply([{ kind: 'SampleClock', value: Date.now() }, { kind: 'Finish', end: 0, left: 0, duration: 25, rest: false, localSelected: false,
+      assert.ok(desk.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Finish', end: 0, left: 0, duration: 25, rest: false, localSelected: false,
         day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }]));
     }
     await until(() => desk.state.duration === 5 && desk.state.end > 0, 'the break follows', 4000);
@@ -398,7 +401,7 @@ test('a desk that keeps refusing is retried slowly, not in a tight loop', async 
 
 /** Both sides run the same 25-minute block, which ends in `leftMs`. */
 async function nearEnd(t, leftMs, options) {
-  const startedAt = Date.now() - 25 * MIN + leftMs;
+  const startedAt = clock() - 25 * MIN + leftMs;
   const all = await pair(t, { patch: { end: startedAt + 25 * MIN, lastTrustedMs: startedAt, localSelected: true }, ...options });
   all.k.start('focus', 25, startedAt);
   all.sync.enable(true);
@@ -413,7 +416,7 @@ test('with the desk closed, a reset block earns nothing there and a finished one
     await desk.close();
     await until(() => sync.status() === 'waiting', 'gone');
     if (ranOut) { await wait(500); k.finish(); k.finish(); } else k.reset();
-    await wait(Math.max(0, desk.state.end + 2600 - Date.now()));
+    await wait(Math.max(0, desk.state.end + 2600 - clock()));
     await desk.listen();
     await until(() => !desk.state.end, 'the desk block is over', 2000);
     await settle();
@@ -423,7 +426,7 @@ test('with the desk closed, a reset block earns nothing there and a finished one
 test('a resume on a desk that paused 40 s earlier gives both sides one end', async t => {
   const { desk, k, sync } = await pair(t);
   sync.session(k.session); sync.enable(true);
-  k.start('focus', 25, Date.now() - 1000);
+  k.start('focus', 25, clock() - 1000);
   await until(() => desk.state.end > 0, 'started');
   k.pause();
   await until(() => !desk.state.end, 'paused');
@@ -449,7 +452,7 @@ test('a Finish the desk refuses stops after three tries, until something changes
   await wait(5300);
   assert.deepEqual([desk.posts.length, desk.reads], [3, reads]);
   desk.refuse = null;
-  assert.ok(desk.apply([{ kind: 'SampleClock', value: Date.now() }])); // Any new desk revision.
+  assert.ok(desk.apply([{ kind: 'SampleClock', value: clock() }])); // Any new desk revision.
   await until(() => desk.state.count === 1, 'finished after the change');
 });
 test('a late answer from before our own edit does not undo that edit', async t => {
@@ -459,7 +462,7 @@ test('a late answer from before our own edit does not undo that edit', async t =
   await settle();
   const asked = new Promise(resolve => { desk.reading = resolve; });
   desk.slowState = true;
-  desk.apply([{ kind: 'SampleClock', value: Date.now() - 100 }]);
+  desk.apply([{ kind: 'SampleClock', value: clock() - 100 }]);
   await asked;
   const release = desk.slowState;
   desk.slowState = null; desk.reading = null;
@@ -526,8 +529,8 @@ test("another user's socket is never used", async t => {
 
 // ---------- desks that mirror any countdown ----------
 const FOLLOWS = { features: ['follow'] };
-const mirrorPlan = (session, deskState, { link = null, seen = null, now = T0, offset = 0, refused } = {}) =>
-  decide({ link, seen, refused }, readSession(session), readDesk(deskState, true, offset), now);
+const mirrorPlan = (session, deskState, { link = null, seen = null, now = T0, offset = 0, refused, away, worth } = {}) =>
+  decide({ link, seen, refused, away, worth }, readSession(session), readDesk(deskState, true, offset), now);
 const mirrored = (minutes, patch = {}) => desk({ duration: minutes, left: minutes * 60, end: T0 + minutes * MIN, follow: { id: 'a', credit: minutes }, day: '2027-01-15', ...patch });
 const mirrorLink = phase => ({ seg: 'a', phase, mirror: true });
 test('any countdown is mirrored at once with its own length, midway too', () => {
@@ -575,8 +578,9 @@ test('a mirrored block keeps its worth, and the side that changed leads', () => 
   // Reset there; reset and started again there.
   assert.deepEqual(mirrorPlan(running(25), desk(), { link: mirrorLink('running'), now }).command, { command: 'reset' });
   assert.equal(mirrorPlan(running(25), desk({ duration: 40, left: 2400, end: now + 40 * MIN }), { link: mirrorLink('running'), now }).command.minutes, 40);
-  // After a relaunch there is no link: the desk went on, was paused, or ran out meanwhile.
-  assert.deepEqual(mirrorPlan(waiting, mirrored(25), { now }).command, { command: 'resume', endsAt: T0 + 25 * MIN });
+  // Without a link: a pause made here wins, unless quitting made it. The desk was paused, or ran out meanwhile.
+  assert.deepEqual(mirrorPlan(waiting, mirrored(25), { now }).requests[0][0].end, 0);
+  assert.deepEqual(mirrorPlan(waiting, mirrored(25), { now, away: 'a' }).command, { command: 'resume', endsAt: T0 + 25 * MIN });
   assert.deepEqual(mirrorPlan(running(25), tapped, { now }).command, { command: 'pause' });
   const later = mirrorPlan(waiting, mirrored(25), { now: T0 + 30 * MIN });
   assert.deepEqual([later.requests[0][0].end, later.requests[0][0].left, later.requests[0][0].credit], [0, 900, 25]);
@@ -623,7 +627,7 @@ test('a mirrored block follows both sides without an echo', async t => {
 test('minutes of a mirrored block count once, only if it ran out, also with the desk closed', async t => {
   for (const ranOut of [true, false]) await t.test(ranOut ? 'finished, and so did the break after it' : 'reset', async t => {
     const { desk, k, sync } = await pair(t, FOLLOWS);
-    k.start('focus', 7, Date.now() - 7 * MIN + 900);
+    k.start('focus', 7, clock() - 7 * MIN + 900);
     sync.enable(true);
     await until(() => desk.state.follow, 'joined for its last second');
     Object.assign(desk.state.follow, { credit: 7 });
@@ -663,7 +667,7 @@ test('a tap that lands just before our write wins the race', async t => {
 });
 test('a Finish the desk refuses does not keep the next block away', async t => {
   const { desk, k, sync } = await pair(t, FOLLOWS);
-  k.start('focus', 7, Date.now() - 7 * MIN + 400);
+  k.start('focus', 7, clock() - 7 * MIN + 400);
   sync.enable(true);
   await until(() => desk.state.follow, 'joined');
   desk.refuse = 'Finish';
@@ -671,7 +675,9 @@ test('a Finish the desk refuses does not keep the next block away', async t => {
   k.finish(); k.start('break', 15);
   await until(() => desk.state.follow?.id === k.session.segId, 'the break shows');
   await settle();
-  assert.equal(desk.posts.flat().filter(op => op.kind === 'Finish').length, 3);
+  // Three tries, and three more once the break had changed the desk. Then nothing until it changes again.
+  assert.equal(desk.posts.flat().filter(op => op.kind === 'Finish').length, 6);
+  assert.deepEqual(desk.state.followed.map(b => [b.credit, b.counted]), [[1, false]]);
 });
 test('a mirrored block that the desk ended first is left to end here; a counted one is never sent again', () => {
   const ended = counted => desk({ duration: 52, left: 0, followed: [{ id: 'a', end: T0 + 52 * MIN, credit: 52, counted }] });
@@ -695,7 +701,7 @@ test('a desk with other features only is worked like an older one', async t => {
 });
 test('writes that keep losing the race are not given up', async t => {
   const { desk, k, sync } = await pair(t, FOLLOWS);
-  k.start('focus', 7, Date.now() - 7 * MIN + 500);
+  k.start('focus', 7, clock() - 7 * MIN + 500);
   let races = 5;
   desk.tapFirst = () => { if (races-- > 0) desk.revision++; };
   sync.enable(true);
@@ -708,7 +714,7 @@ test('writes that keep losing the race are not given up', async t => {
 });
 test('counting an old block does not hide a start made on the desk meanwhile', async t => {
   const { desk, k, sync } = await pair(t, FOLLOWS);
-  k.start('focus', 7, Date.now() - 7 * MIN + 500);
+  k.start('focus', 7, clock() - 7 * MIN + 500);
   sync.enable(true);
   await until(() => desk.state.follow, 'joined');
   await desk.close();
@@ -716,7 +722,7 @@ test('counting an old block does not hide a start made on the desk meanwhile', a
   await wait(500);
   k.finish();
   desk.tapStart(40, false);
-  desk.state.followed = [{ id: 'k0', end: Date.now(), credit: 1, counted: false }]; // The page had ended it first.
+  desk.state.followed = [{ id: 'k0', end: clock(), credit: 1, counted: false }]; // The page had ended it first.
   await desk.listen();
   await until(() => k.session.state === 'running', 'the start is heard');
   assert.deepEqual([k.session.totalMs, desk.state.history], [40 * MIN, { mirrored: 1 }]);
@@ -725,4 +731,336 @@ test('sync starts on only where Pixel Companion is, and never from a throwaway p
   const asked = [], on = (chosen, throwaway, there) => require('../pixel-sync.cjs').onByDefault({ file: '/s/Pixel/control.sock', chosen, throwaway, exists: p => { asked.push(p); return there; } });
   assert.deepEqual([on(false, false, true), on(false, false, false), on(false, true, true), on(true, true, true)], [true, false, false, true]);
   assert.deepEqual([...new Set(asked)], ['/s/Pixel']);
+});
+
+// ---------- blocks that must keep their minutes ----------
+const minutesOf = desk => Object.values(desk.state.history).reduce((a, b) => a + b, 0);
+/** A pair with the desk closed or open at will, and the bridge restarted as by a relaunch. */
+async function world(t, options = {}) {
+  skew = 0; t.after(() => { skew = 0; });
+  const p = await pair(t, { ...FOLLOWS, ...options }), memory = path.join(path.dirname(p.desk.file), 'memory.json');
+  p.sync.stop();
+  const start = () => { p.sync = createPixelSync({ file: p.desk.file, memory, request: c => p.k.request(c), retryMs: 20, log: () => {}, now: clock }); p.k.sync = p.sync; p.sync.session(p.k.session); p.sync.enable(true); };
+  Object.assign(p, {
+    close: async () => { await p.desk.close(); await until(() => p.sync.status() === 'waiting', 'gone'); },
+    open: async () => { await p.desk.listen(); await until(() => p.sync.status() === 'connected', 'back'); await settle(); },
+    /** The app quits and comes back. Quitting banks the time, so a running block returns paused. */
+    relaunch: () => { p.sync.stop(); p.k.sync = null; if (p.k.session.state === 'running') p.k.pause(); start(); },
+    later: ms => { skew += ms; p.sync.session(p.k.session); },
+  });
+  t.after(() => p.sync.stop());
+  start();
+  await until(() => p.sync.status() === 'connected', 'connected');
+  await settle();
+  return p;
+}
+test('a Finish refused by a desk clock on hold keeps the block, and is sent again when the desk changes', async t => {
+  for (const next of ['idle', 'break', 'paused there']) await t.test(next, async t => {
+    const { desk, k, later } = await world(t);
+    k.start('focus', 5);
+    await until(() => desk.state.follow, 'shown');
+    if (next === 'paused there') { await wait(1100); desk.tapPause(); k.hard = true; k.request = async () => ({ ok: false, reason: 'unavailable' }); await settle(); }
+    desk.state.clockHold = true; desk.revision++;
+    later(5 * MIN + 100);
+    k.finish();
+    if (next === 'break') k.start('break', 15);
+    await settle(); await settle();
+    delete desk.state.clockHold; desk.revision++;
+    for (const wake of desk.waiters) wake();
+    await until(() => desk.state.count === 1, 'counted');
+    assert.equal(minutesOf(desk), 5);
+  });
+});
+test('a pause made here while the desk was closed holds after a relaunch', async t => {
+  for (const from of ['here', 'the desk']) await t.test(`started ${from}`, async t => {
+    const w = await world(t), { desk, k } = w;
+    if (from === 'here') k.start('focus', 25); else desk.tapStart(25);
+    await until(() => desk.state.end && k.session.state === 'running', 'both run');
+    await settle();
+    await w.close();
+    w.later(5 * MIN);
+    k.pause();
+    const { segId } = k.session;
+    w.relaunch();
+    await w.open();
+    assert.deepEqual([k.session.state, k.session.segId, desk.state.end, desk.state.left], ['paused', segId, 0, 1200]);
+  });
+  await t.test('but quitting is not a pause', async t => {
+    const w = await world(t), { desk, k } = w;
+    k.start('focus', 25);
+    await until(() => desk.state.follow, 'shown');
+    w.relaunch();
+    await until(() => k.session.state === 'running', 'goes on');
+    assert.equal(desk.state.follow.credit, 25);
+  });
+});
+test("a desk's own block whose end has passed is finished, never reset", async t => {
+  for (const state of ['ended early here', 'paused by the sleep']) await t.test(state, async t => {
+    const w = await world(t), { desk, k } = w;
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    await settle();
+    if (state === 'paused by the sleep') { k.pause = () => k.sync.session(k.session = { ...k.session, state: 'paused', bankedMs: 20 * MIN, startedAt: null, endsAt: null }); await w.close(); }
+    else { await w.close(); }
+    skew += 40 * MIN;
+    if (state === 'paused by the sleep') k.pause(); else k.reset();
+    await w.open();
+    await until(() => desk.state.count === 1, 'counted');
+    k.reset();
+    await settle();
+    assert.equal(minutesOf(desk), 25);
+  });
+});
+test("a desk's own block that went on here while the desk was closed keeps its full worth, once", async t => {
+  for (const [relaunched, restarted] of [[false, false], [true, false], [false, true]]) await t.test(`${relaunched} ${restarted}`, async t => {
+    const w = await world(t), { desk, k } = w;
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    w.later(20 * MIN);
+    desk.tapPause();
+    await until(() => k.session.state === 'paused', 'paused');
+    await settle();
+    await w.close();
+    if (relaunched) w.relaunch();
+    k.start();
+    w.later(2 * MIN);
+    await w.open();
+    if (restarted) { await w.close(); await w.open(); }
+    await until(() => desk.state.end, 'shown again');
+    assert.ok(Math.abs(desk.state.end - k.session.endsAt) < 2000);
+    w.later(3 * MIN + 1000);
+    k.finish();
+    await until(() => desk.state.count === 1, 'counted');
+    await settle();
+    assert.equal(minutesOf(desk), 25);
+  });
+});
+test("a desk's own block finished here while the desk was closed counts in full there", async t => {
+  const w = await world(t), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  w.later(20 * MIN);
+  desk.tapPause();
+  await until(() => k.session.state === 'paused', 'paused');
+  await settle();
+  await w.close();
+  k.start();
+  w.later(5 * MIN + 1000);
+  k.finish();
+  desk.state.clockHold = true;
+  await w.open();
+  assert.equal(minutesOf(desk), 0);
+  delete desk.state.clockHold; desk.revision++;
+  for (const wake of desk.waiters) wake();
+  await until(() => desk.state.count === 1, 'counted');
+  await settle();
+  assert.equal(minutesOf(desk), 25);
+});
+test('a Hard mode block keeps its full worth after a reset on the desk', async t => {
+  for (const from of ['here', 'the desk']) await t.test(`started ${from}`, async t => {
+    const w = await world(t, { hard: true }), { desk, k } = w;
+    if (from === 'here') k.start('focus', 52); else desk.tapStart(52, false);
+    await until(() => desk.state.end && k.session.state === 'running', 'both run');
+    await settle();
+    w.later(40 * MIN);
+    desk.tapReset(52);
+    await until(() => desk.state.end, 'back');
+    w.later(12 * MIN + 1000);
+    k.finish();
+    await until(() => desk.state.count === 1, 'counted');
+    assert.equal(minutesOf(desk), 52);
+  });
+});
+test('small rules that keep the minutes', () => {
+  const now = T0 + 10 * MIN, key = state => deskKey(readDesk(state, true)), ownLink = (patch = {}) => ({ seg: 'a', phase: 'running', minutes: 25, end: T0 + 25 * MIN, ...patch });
+  const step = (session, state, own = {}, at = now, follows = true) => decide({ link: null, seen: null, refused: new Set(), ...own }, readSession(session), readDesk(state, follows, 0), at);
+  const runs = desk({ end: T0 + 25 * MIN }), paused = desk({ left: 900 }), next = running(7, now, { segId: 'b', finished: ['a'] });
+  // The block the desk will not count yet is replaced only when its time is up, for then the desk keeps it.
+  assert.equal(step(next, mirrored(25, { end: 0, left: 900 }), { refused: new Set(['a']) }).to, null);
+  assert.deepEqual(kinds(step(next, mirrored(25, { end: now - 50 }), { refused: new Set(['a']) })), [['Follow']]);
+  // On an older desk only a block begun there is its own: one begun here and reset here is reset there.
+  const late = T0 + 26 * MIN;
+  assert.deepEqual(kinds(step(kite({ segId: 'b' }), runs, { link: ownLink() }, late, false)), [['Reset']]);
+  assert.deepEqual(kinds(step(kite({ segId: 'b' }), runs, { link: ownLink({ owned: true }) }, late, false)), [['SampleClock', 'Finish']]);
+  // After a relaunch the desk may show something else by now.
+  assert.equal(step(kite({ segId: 'b' }), paused, { link: ownLink(), was: 'other' }).to, null);
+  assert.deepEqual(kinds(step(kite({ segId: 'b' }), paused, { link: ownLink(), was: key(paused) })), [['Reset']]);
+  // Quitting paused it here and the desk went on; a pause by hand is passed on.
+  const waiting = kite({ state: 'paused', bankedMs: 5 * MIN });
+  assert.equal(step(waiting, runs, { link: ownLink(), away: 'a' }).command.command, 'start');
+  assert.deepEqual(kinds(step(waiting, runs, { link: ownLink() })), [['Pause']]);
+  // Paused and resumed here while the desk was closed: the ends differ now, and the desk follows with the full worth.
+  const moved = step(running(25, T0 + 3 * MIN), runs, { link: ownLink(), seen: key(runs), worth: { seg: 'a', credit: 25 } });
+  assert.deepEqual(moved.requests.map(([op]) => [op.end, op.left, op.credit, op.replace]), [[0, 1500, 25, true], [T0 + 28 * MIN, 1080, 25, undefined]]);
+  // A block joined late is shorter here than what it is worth there.
+  assert.deepEqual(step(running(20), desk(), { worth: { seg: 'a', credit: 25 } }).requests.map(([op]) => [op.duration, op.left, op.credit]), [[25, 1500, 25], [25, 600, 25]]);
+  // First contact: a block paused here is not swept away by one that runs there.
+  assert.equal(step(waiting, runs).to, null);
+  assert.equal(step(kite(), runs).command.command, 'start');
+});
+test('an older desk counts its own block too, if its time ran out while it was closed', async t => {
+  const w = await world(t, { features: undefined }), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  await w.close();
+  skew += 40 * MIN;
+  k.reset();
+  await w.open();
+  await until(() => desk.state.count === 1, 'counted');
+  assert.equal(minutesOf(desk), 25);
+});
+test('a block the desk has counted by itself is not counted again when it goes on here', async t => {
+  for (const relaunched of [false, true]) await t.test(`relaunched ${relaunched}`, async t => {
+    const w = await world(t), { desk, k } = w;
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    await settle();
+    await w.close();
+    w.later(20 * MIN);
+    k.pause();
+    skew += 10 * MIN;
+    assert.ok(desk.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Finish', day: 'day', end: 0, left: 0, duration: 25, rest: false, localSelected: false }]));
+    await w.open();
+    if (relaunched) { w.relaunch(); await until(() => w.sync.status() === 'connected', 'back'); await settle(); }
+    k.start();
+    await settle();
+    w.later(5 * MIN + 100);
+    k.finish();
+    await settle(); await settle();
+    assert.equal(minutesOf(desk), 25);
+  });
+});
+test('a pause by hand after a relaunch counts as one', async t => {
+  const w = await world(t), { desk, k } = w;
+  k.start('focus', 25);
+  await until(() => desk.state.follow, 'shown');
+  await settle();
+  await w.close();
+  w.relaunch();
+  k.start(); w.later(MIN); k.pause();
+  await w.open();
+  assert.deepEqual([k.session.state, desk.state.end], ['paused', 0]);
+});
+test('if the second of two edits fails, the block is not paused here', async t => {
+  const w = await world(t, { hard: false }), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  w.later(20 * MIN);
+  desk.tapPause();
+  await until(() => k.session.state === 'paused', 'paused');
+  await settle(); await w.close();
+  k.start(); w.later(2 * MIN);
+  const { apply } = desk; let failed = false;
+  desk.apply = edits => { if (!failed && edits[0].kind === 'Follow' && edits[0].end) { failed = true; return false; } return apply(edits); };
+  await w.open();
+  await until(() => desk.state.end, 'shown');
+  assert.deepEqual([failed, k.session.state, desk.state.follow.credit], [true, 'running', 25]);
+});
+test('the memory is private, survives damage, and is dropped when the sync is switched off', async t => {
+  const w = await world(t), { desk, k } = w, file = path.join(path.dirname(desk.file), 'memory.json');
+  k.start('focus', 52);
+  await until(() => desk.state.follow, 'shown');
+  await settle();
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual([saved.seg, saved.phase, saved.link.mirror, saved.worth], [k.session.segId, 'running', true, { seg: k.session.segId, credit: 52 }]);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  w.sync.enable(false);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).link, null);
+  for (const bad of ['', '[]', 'null', '{"seg":1}', '{"seg":"a","phase":"running","link":{"seg":"a","phase":"x"},"worth":{"seg":"a","credit":-1}}']) {
+    fs.writeFileSync(file, bad);
+    w.relaunch();
+    await until(() => w.sync.status() === 'connected', `connected after ${bad}`);
+  }
+});
+// KS_SEEDS=from-to runs other episodes than these.
+const [fromSeed, toSeed] = (process.env.KS_SEEDS ?? '1-12').split('-').map(Number);
+test('random taps, restarts, relaunches, sleeps and clock holds lose and double no minutes', async t => {
+  for (let seed = fromSeed; seed <= toSeed; seed++) await t.test(`seed ${seed}`, async t => {
+    let x = seed * 2654435761 >>> 0;
+    const random = n => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; };
+    const w = await world(t, { hard: random(4) === 0 }), { desk, k } = w, story = [], quick = () => wait(70);
+    const page = random(3) > 0; // Whether a desk page is awake to finish blocks.
+    const origin = new Map(), finished = new Set(), worth = new Map(), counted = new Map(), minutes = new Map();
+    let open = true, own = null, serial = 0, sleeping = false;
+    const ownSum = s => Object.entries(s.history).reduce((sum, [key, v]) => key === 'mirrored' ? sum : sum + v, 0);
+    const { apply } = desk, { request, finish } = k;
+    desk.apply = edits => {
+      const before = ownSum(desk.state), block = own, ok = apply(edits);
+      if (ok && ownSum(desk.state) > before) counted.set(block, (counted.get(block) ?? 0) + ownSum(desk.state) - before);
+      for (const op of edits) if (ok && op.kind === 'Follow' && !worth.has(origin.get(op.id))) worth.set(origin.get(op.id), op.rest ? 0 : Math.ceil(op.left / 60));
+      return ok;
+    };
+    const began = (id, from) => origin.set(id, from);
+    k.request = async command => { const was = k.session.segId, answer = await request(command); if (answer.ok && command.command === 'start' && k.session.segId !== was || command.command === 'start' && answer.ok) began(k.session.segId, own); return answer; };
+    const done = () => { finished.add(origin.get(k.session.segId)); finish(); };
+    const news = () => { desk.revision++; for (const wake of [...desk.waiters]) wake(); };
+    const advance = ms => {
+      if (!sleeping && k.session.state === 'running') ms = Math.min(ms, Math.max(0, k.session.endsAt - clock()) + 50);
+      const asleepAt = clock();
+      skew += ms;
+      if (k.session.state === 'running' && sleeping && k.session.endsAt > asleepAt) k.sync.session(k.session = { ...k.session, state: 'paused', bankedMs: k.session.bankedMs + asleepAt - k.session.startedAt, startedAt: null, endsAt: null });
+      else if (k.session.state === 'running' && k.session.endsAt <= clock()) done();
+      k.sync?.session(k.session);
+    };
+    const turnPage = () => { const s = desk.state; if (page && open && s.end && s.end <= clock() && !s.clockHold) desk.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Finish', day: s.follow || s.rest ? '' : 'day', end: 0, left: 0, duration: s.duration, rest: s.rest, localSelected: false }]); };
+    const acts = {
+      start: () => { if (k.session.state !== 'idle') return false; const rest = random(5) === 0, n = [5, 7, 25, 52, 90][random(5)]; k.start(rest ? 'break' : 'focus', n); began(k.session.segId, k.session.segId); minutes.set(k.session.segId, rest ? 0 : n); return n; },
+      pause: () => { if (k.session.state === 'running' && !k.hard) k.pause(); else return false; },
+      resume: () => { if (k.session.state === 'paused') k.start(); else return false; },
+      reset: () => { if (k.session.state !== 'idle' && !(k.hard && k.session.state === 'running')) k.reset(); else return false; },
+      deskTap: () => {
+        const s = desk.state;
+        if (!open || s.clockHold) return false;
+        if (s.end > clock()) { if (s.end - clock() < (s.left - 1) * 1000) return desk.tapPause() ?? 'pause'; return false; }
+        if (s.end) return false;
+        if (s.left && s.left < s.duration * 60) { desk.tapStart(s.duration, s.rest); return 'resume'; }
+        own = `own${++serial}`; const n = [7, 25, 40][random(3)]; minutes.set(own, n); desk.tapStart(n, false); return n;
+      },
+      deskReset: () => { if (!open || desk.state.clockHold || !(desk.state.end > clock() || (!desk.state.end && desk.state.left))) return false; const again = k.hard && k.session.state === 'running'; if (!again) own = null; desk.apply([{ kind: 'Reset', day: '', end: 0, left: desk.state.duration * 60, duration: desk.state.duration, rest: desk.state.rest, localSelected: true }]); },
+      time: () => { const n = 1 + random(20); advance(n * MIN); return n; },
+      sleep: () => { sleeping = true; const n = 1 + random(60); advance(n * MIN); sleeping = false; return n; },
+      desk: async () => { if (open) await w.close(); else await w.open(); open = !open; return open; },
+      relaunch: () => w.relaunch(),
+      hold: () => { if (desk.state.clockHold) delete desk.state.clockHold; else if (random(3) === 0) desk.state.clockHold = true; else return false; news(); return !!desk.state.clockHold; },
+    };
+    const check = () => {
+      const { state, follow, end } = { state: k.session.state, ...desk.state };
+      if (!open || desk.state.clockHold) return;
+      if (!follow && own && origin.get(k.session.segId) === own && !counted.has(own) && !(end && end <= clock())) { // The desk's own block, joined here.
+        if (state === 'paused') assert.equal(end, 0, 'paused here, its own runs there');
+        if (state === 'running') assert.ok(end && Math.abs(end - k.session.endsAt) <= 5000, 'its own is not in step');
+      }
+      if (!follow) return;
+      const same = follow.id === k.session.segId;
+      if (same && state === 'running' && end > clock()) assert.ok(Math.abs(end - k.session.endsAt) <= 5000, `ends ${(end - k.session.endsAt) / 1000} s apart`);
+      if (same && state === 'running') assert.ok(end, 'runs here, paused there');
+      if (same && state === 'paused') assert.equal(end, 0, 'paused here, runs there');
+      if (!same) assert.fail('shows a block that is over');
+    };
+    try {
+      const names = 'start start pause resume resume reset deskTap deskTap deskTap deskReset time time sleep desk desk desk relaunch relaunch hold hold'.split(' ');
+      for (let i = 0, tries = 0; i < 18 && tries < 400; tries++) {
+        const name = names[random(names.length)], told = await acts[name]();
+        if (told === false) continue; // Nothing to do just now.
+        i++;
+        story.push(`${name} ${told ?? ''}`);
+        await quick();
+        if (random(2)) { turnPage(); await quick(); }
+        if (!['pause', 'resume', 'start', 'deskTap'].includes(name) || random(2)) advance(3000); // Else the next one comes at once.
+        await quick();
+        check();
+      }
+      delete desk.state.clockHold; news();
+      if (!open) { await w.open(); open = true; }
+      for (let i = 0; i < 4; i++) { advance(95 * MIN); await quick(); turnPage(); await quick(); }
+      await settle();
+      check();
+      for (const from of new Set([...origin.values(), ...minutes.keys()])) {
+        const rows = (desk.state.followed ?? []).filter(b => b.counted && origin.get(b.id) === from).reduce((sum, b) => sum + b.credit, 0);
+        const total = rows + (counted.get(from) ?? 0), full = minutes.get(from), mine = !from.startsWith('own');
+        if (finished.has(from)) assert.equal(total, mine ? worth.get(from) ?? 0 : full, `${from} finished: ${total}`);
+        else assert.ok(total === 0 || (!mine && total === full), `${from} not finished: ${total}`);
+      }
+    } catch (error) { t.diagnostic(`${error.message.split("\n")[0]}: ${story.join(', ')}; page ${page}, hard ${k.hard}, desk ${JSON.stringify(desk.state)}, here ${JSON.stringify(k.session)}`); throw error; }
+  });
 });

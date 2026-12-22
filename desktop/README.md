@@ -376,7 +376,11 @@ A desk whose status lists the feature `follow`:
   reset, stopped or skipped here adds nothing there. A block joined midway is worth the
   minutes left at that point.
 - A block that begins and ends here while the desk app is closed is not added there.
-- After a reset on the desk in Hard mode the block comes back, worth the minutes left.
+- After a reset on the desk in Hard mode the block comes back with its full worth.
+- A block started on the desk and resumed or finished here while the desk app was closed
+  still adds its full minutes there, once.
+- While the desk refuses to count a block, such as with its clock on hold, the block is
+  kept and offered again at each change of the desk.
 
 An older desk:
 
@@ -393,6 +397,9 @@ Both:
   If this app finds it more than a minute late, it plans and counts only the time left.
 - Each app counts its own finished minutes, once. Ending a block early keeps the partial
   time here; the desk counts only finished blocks.
+- A block started on the desk whose time is up is finished there, even if it was ended
+  early here in the meantime.
+- A pause made here while the desk app was closed holds, also after a relaunch.
 - A paused desk block that did not come from this app is left alone. If each side already
   runs a different block, both are left alone.
 - Every write names the desk revision it was worked out from, so a tap that lands first
@@ -401,7 +408,8 @@ Both:
 - An edit the desk refuses three times is not sent again until either side changes.
 - Hard mode holds. A pause on the desk is undone there.
 - Quitting this app leaves the desk running. After a relaunch the block goes on here if
-  the desk still runs it.
+  the desk still runs it. `pixel-sync.json` in the profile (block IDs, times and minutes,
+  mode 0600) tells that pause apart from one made by hand. Switching the sync off drops it.
 - Tasks are not synced. The desk has four numbered lines that start fresh each day;
   tasks here have IDs, subtasks and recorded completions, so a renamed line could not
   be told from a new task and a new day would reopen finished ones.
