@@ -250,3 +250,13 @@ it("sends the web page's notice and spoken line (with the current task) to the M
   timerActions.start();
   expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ body: "Focus done. Enjoy an episode.", text: "Stretch.", spoken: "Stretch. Next up: Email Sam" }));
 });
+it("re-arms the Mac alarm with the new mode's wording when the mode changes mid-block", async () => {
+  const { timerActions, settings } = await setup();
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, autoRun: "off" } });
+  timerActions.start();
+  const at = armAlarm.mock.calls.at(-1)![0].at;
+  expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Focus session done" }));
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, mode: "animedoro" } });
+  expect(armAlarm.mock.calls.at(-1)![0]).toMatchObject({ body: "Focus done. Enjoy an episode." });
+  expect(armAlarm.mock.calls.at(-1)![0].at).toBe(at);
+});

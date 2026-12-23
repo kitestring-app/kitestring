@@ -156,9 +156,12 @@ function createNativeServices({ Notification, powerSaveBlocker, execFile, stateF
   }
   function releasePower() { if (power !== null) powerSaveBlocker.stop(power); power = null; }
   /** Settings > Alerts test: the real notification and attention path, without sound or a timer. */
-  function testReminder(kind = 'focus-done', text) {
+  function testReminder(kind = 'focus-done', text, notice) {
     // Shows the owner's custom text when it is valid; anything else falls back to the default body.
-    notify(kind, true, text !== undefined && validAlertText(text) ? text : undefined);
+    // The mode's own title and body (Countdown, Animedoro) are used only when each is valid, like a real alarm's.
+    const safe = (value) => (typeof value === 'string' && validAlertText(value) ? value : undefined);
+    notify(kind, true, text !== undefined && validAlertText(text) ? text : undefined,
+      notice && typeof notice === 'object' ? { title: safe(notice.title), body: safe(notice.body) } : {});
     return notificationStatus();
   }
   return {

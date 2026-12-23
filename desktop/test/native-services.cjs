@@ -706,3 +706,17 @@ test('rejects unsafe notice and spoken values without replacing a valid alarm', 
   assert.equal(h.services.arm({ ...valid, spoken: 'x'.repeat(300) }), true);
   assert.equal(h.services.arm({ ...valid, spoken: 'x'.repeat(301) }), false);
 });
+
+test('testReminder shows the mode notice the renderer sends, keeping custom text first and dropping unsafe parts', () => {
+  const h = harness();
+  h.services.testReminder('focus-done', undefined, { title: 'Countdown done', body: "Nice work. Start another when you're ready." });
+  h.services.testReminder('focus-done', 'Stretch now.', { title: 'Countdown done', body: 'ignored' });
+  h.services.testReminder('focus-done', undefined, { title: '-o /tmp/x', body: 'line\nbreak' });
+  h.services.testReminder('focus-done', undefined, 'not an object');
+  assert.deepEqual(h.notifications.map((n) => [n.options.title, n.options.body]), [
+    ['Countdown done', "Nice work. Start another when you're ready."],
+    ['Countdown done', 'Stretch now.'],
+    ['Focus session done', 'Nice work. Take your break: stand up, look far away, drink water.'],
+    ['Focus session done', 'Nice work. Take your break: stand up, look far away, drink water.'],
+  ]);
+});

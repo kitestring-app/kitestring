@@ -437,7 +437,7 @@ function syncAudio() {
   // The page owns timed auto-run speech; Hidden uses the companion's generic reminder.
   const companionSpeak = speak && (!autoRunEnabled() || T().display === "hidden");
   reminderStatus.set("");
-  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText, window.desktop?.armAlarm ? currentTask(tasks.get())?.title ?? "" : ""])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
+  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().mode}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText, window.desktop?.armAlarm ? currentTask(tasks.get())?.title ?? "" : ""])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
   if (key === armedKey) return;
   armedKey = key;
   const leftMs = E.remaining(s, total, Date.now());

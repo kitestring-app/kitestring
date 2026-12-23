@@ -377,7 +377,8 @@ function ReminderTest() {
     <div className="opt reminder-test">
       <span><b>Test reminders</b><span>{msg || "Shows the notification now and the banner on each other display for 6 seconds."}</span></span>
       <button type="button" className="btn small" onClick={async () => {
-        const r = await window.desktop?.testReminder?.(customAlertText(settings.get().timer, "focus-done") || undefined);
+        const t = settings.get().timer;
+        const r = await window.desktop?.testReminder?.(customAlertText(t, "focus-done") || undefined, alertNotice(t, "focus-done"));
         if (!r) return setMsg("The test could not run.");
         if (!r.supported) return setMsg("macOS reports notifications are unavailable for this app. Allow them in System Settings > Notifications > Kitestring.");
         setMsg(r.displays > 1 ? `Sent. Look for the notification, and a banner on your other ${r.displays - 1 === 1 ? "display" : `${r.displays - 1} displays`}. Not seeing the notification? Allow it in System Settings > Notifications > Kitestring.` : "Sent. Look for the notification. Banners appear on other displays when one is connected.");
