@@ -7,7 +7,7 @@
   --focus-col: min(256px, calc(100% - 2 * (var(--focus-extra) + 8px)));
   --focus-gap: clamp(10px, calc(10px + (100dvh - 820px) * .1), 18px);
   --focus-pill: 36px;
-  --focus-extra: 36px; /* also reserved either side of the column, so the hanging extras stay on a 320px phone */
+  --focus-extra: 36px; /* also reserved either side of the column, so the hanging extras never leave the window */
 }
 
 /* ---- controls ---- */
@@ -29,9 +29,9 @@
 .focus-center .controls.idle .iconbtn.controls-more-toggle { width: var(--focus-extra); height: var(--focus-extra); }
 
 /* ---- pinned next action ---- */
+.focus-center > .next-action .next-action-buttons { position: relative; width: var(--focus-col); max-width: 100%; margin-inline: auto; flex-wrap: nowrap; gap: 8px; }
+.focus-center > .next-action .next-action-buttons > .btn:not(.next-action-leave) { flex: 1 1 0; min-width: 0; min-height: var(--focus-pill); justify-content: center; padding-inline: 8px; white-space: nowrap; }
 @media (min-width: 701px) {
-  .focus-center > .next-action .next-action-buttons { position: relative; width: var(--focus-col); max-width: 100%; margin-inline: auto; flex-wrap: nowrap; gap: 8px; }
-  .focus-center > .next-action .next-action-buttons > .btn:not(.next-action-leave) { flex: 1 1 0; min-width: 0; min-height: var(--focus-pill); justify-content: center; padding-inline: 8px; white-space: nowrap; }
   :root .focus-center > .next-action .next-action-buttons-closeout > .next-action-leave { left: calc(100% + 8px); width: var(--focus-extra); height: var(--focus-extra); display: grid; place-items: center; padding: 0; }
 }
 
@@ -42,10 +42,21 @@
 .focus-center .tiny-chip .btn:first-child { flex: 1 1 auto; justify-content: center; }
 .focus-center .tiny-chip .tiny-menu-toggle { flex: none; width: var(--focus-extra); justify-content: center; padding-inline: 0; }
 /* "Explain from memory in Notes" no longer touches the row above it. */
-.focus-center > .btn.small.chrome { margin-top: var(--focus-gap); min-height: var(--focus-pill); min-width: var(--focus-col); justify-content: center; }
+.focus-center > .btn.small.chrome { margin-top: var(--focus-gap); min-height: var(--focus-pill); width: var(--focus-col); max-width: 100%; justify-content: center; }
 .focus-center > .park-chip { margin-top: var(--focus-gap); }
 
-/* Phones keep the wrapping row: the sides dissolve so every control is its own flex item. */
+/* Narrow windows and phones: nothing hangs outside the column. The two extras sit inside their rows at the right
+   edge instead, so the rows still share both edges and the extras still share a column. */
+@media (max-width: 700px) {
+  .focus-center { --focus-col: min(320px, 90vw, 100%); }
+  .focus-center .tiny-chip .tiny-menu-toggle { width: 44px; }
+  .focus-center .controls.idle { display: flex; gap: 8px; }
+  .focus-center .controls.idle .iconbtn.primary { flex: 1 1 0; width: auto; min-width: 0; }
+  .focus-center .controls.idle .controls-after { position: static; flex: none; }
+  .focus-center .controls.idle .iconbtn.controls-more-toggle { width: 44px; height: 44px; }
+  .focus-center > .next-action .next-action-buttons { gap: 8px; }
+}
+/* Phones keep the wrapping row once a block runs: the sides dissolve so every control is its own flex item. */
 @media (max-width: 600px) {
   :root:not([data-desktop="true"]) .focus-center .controls:not(.idle) { display: flex; flex-wrap: wrap; justify-content: center; }
   :root:not([data-desktop="true"]) .focus-center .controls:not(.idle) .controls-side { display: contents; }
