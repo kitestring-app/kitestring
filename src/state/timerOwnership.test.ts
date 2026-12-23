@@ -263,3 +263,24 @@ it('follower label requests use the owner and survive handoff without adding tim
   await saving; expect(Object.keys(o.stopOutcomes.get())).toEqual([id]); expect(stats.get()).toEqual(original);
   commandChannel().receive(message); await m.flushReadyStores(); expect(Object.keys(o.stopOutcomes.get())).toEqual([id]); expect(stats.get()).toEqual(original);
 });
+
+it("CLI reads the owner and controls the actual timer without toggling on repeats", async () => {
+  const send = (action: string) => m.runCliTimer(action, Date.now() + 1200);
+  expect(await send("start")).toMatchObject({ ok: false });
+  await m.acquireTimerOwnership();
+  m.settingsUpdate("timer", { hardMode: false, startChime: false });
+  expect(await send("status")).toMatchObject({ ok: true, timer: { status: "idle", segment: "focus" } });
+  expect(await send("start")).toMatchObject({ timer: { status: "running" } });
+  vi.setSystemTime(Date.now() + 3000);
+  expect(await send("start")).toMatchObject({ timer: { status: "running", elapsed: 3 } });
+  expect(await send("pause")).toMatchObject({ timer: { status: "paused", elapsed: 3 } });
+  expect(await send("resume")).toMatchObject({ timer: { status: "running", elapsed: 3 } });
+  expect(await send("skip")).toMatchObject({ timer: { status: "idle", segment: "short" } });
+  expect(await send("stop")).toMatchObject({ timer: { status: "idle", segment: "focus" } });
+  expect(await send("resume")).toMatchObject({ ok: false });
+  expect(await m.runCliTimer("start", Date.now() - 1)).toMatchObject({ ok: false });
+  expect(await send("endHardSession")).toMatchObject({ ok: false });
+  m.settingsUpdate("timer", { hardMode: true });
+  expect(await send("start")).toMatchObject({ timer: { hardLocked: true } });
+  for (const action of ["pause", "stop", "skip"]) expect(await send(action)).toMatchObject({ ok: false, reason: "hard-mode" });
+});

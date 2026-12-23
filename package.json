@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "kitestring": "scripts/kitestring.mjs"
+  },
   "scripts": {
     "prebuild": "node scripts/gen-alerts.mts",
     "dev": "vite",

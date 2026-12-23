@@ -13,6 +13,8 @@ import { readFile, realpath } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import timerHttp from "../desktop/timer-http.cjs";
+let timerBridge;
 import alertFiles from "../desktop/alert-files.cjs";
 const { alertFile, validAlertSound, validAlertText } = alertFiles;
 
@@ -152,6 +154,21 @@ const server = createServer(async (req, res) => {
     const origin = req.headers.origin;
     if (!/^(localhost|127\.0\.0\.1):\d+$/.test(host) || (origin && !ALLOWED_ORIGINS.has(origin))) return json(res, 403, { ok: false });
     if (req.method !== "GET" && req.headers["x-custom-pomodoro"] !== "1") return json(res, 403, { ok: false });
+    if (url.pathname.startsWith("/api/timer")) {
+      timerBridge ??= timerHttp.webBridge();
+      if (url.pathname === "/api/timer/events" && req.method === "GET") {
+        if (host !== `localhost:${PORT}` && host !== `127.0.0.1:${PORT}`) return json(res, 403, { ok: false });
+        res.writeHead(200, { ...SECURITY, "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+        res.write(": connected\n\n");
+        return timerBridge.connect(res);
+      }
+      if (url.pathname === "/api/timer/reply" && req.method === "POST") {
+        const data = await readBody(req).catch(() => null);
+        const ok = typeof data?.result?.ok === "boolean" && timerBridge.reply(data.id, data.result);
+        return json(res, ok ? 200 : 409, { ok });
+      }
+      return timerHttp.handle(req, res, timerBridge.request);
+    }
     if (url.pathname === "/api/health" && req.method === "GET") return json(res, 200, { ok: true, version: VERSION, alarm });
     if (url.pathname === "/api/alarm" && req.method === "POST") {
       try {

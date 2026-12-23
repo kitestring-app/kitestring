@@ -9,7 +9,7 @@ import { calmFoundationReady, localPreferencesReady, settings } from "./state/se
 import { applyFont } from "./ui/settings/ClockTab";
 import { MiniTimer } from "./ui/MiniTimer";
 import { TopIsland } from "./ui/TopIsland";
-import { startTicker, timerActions, runTimerCommand, prepareTimerDeparture } from "./state/timer";
+import { startTicker, timerActions, runTimerCommand, runCliTimer, prepareTimerDeparture } from "./state/timer";
 import { flushReadyStores } from "./lib/store";
 import { startSync } from "./lib/sync";
 import { startIdleNudge } from "./state/idleNudgeRunner";
@@ -23,7 +23,8 @@ if (mini) startTicker({ follower: true });
 else {
   void connectFloatingSettings();
   void connectGlobalHotkeys();
-  window.desktop?.onTimerRequest?.(runTimerCommand);
+  window.desktop?.onTimerRequest?.((action, origin) => typeof action === "object" && "cli" in action
+    ? runCliTimer(action.cli, action.expires) : runTimerCommand(action, origin));
   window.desktop?.onTimerAction?.((action) => timerActions[action]());
   window.desktop?.onFlush?.(async () => { await prepareTimerDeparture(); await flushReadyStores(); });
   startIdleNudge();
