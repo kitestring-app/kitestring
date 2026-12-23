@@ -71,7 +71,7 @@ async function main() {
   };
   const port = await freePort();
   const child = spawn(path.join(appPath, 'MacOS', 'Kitestring'), [
-    '--smoke-test', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`,
+    '--smoke-test', '--timer-port=0', '--use-mock-keychain', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`,
     '--remote-debugging-address=127.0.0.1',
     ...(process.argv.includes('--banner-test') ? ['--smoke-extra-display'] : []),
     ...(process.argv.includes('--single-display-test') ? ['--smoke-single-display'] : []),
@@ -132,12 +132,13 @@ async function main() {
     assert.equal(info.href, 'app://custom-pomodoro/');
     assert.equal(info.secure, true);
     assert.equal(info.rendered, true);
-    assert.deepEqual(info.bridge, ['armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'disarmAlarm', 'floatTimer',
-      'getFullScreen', 'getSecureDns', 'notificationStatus', 'onAudioAction', 'onAudioRequest', 'onFloatTimer',
-      'onFloatingPreferences', 'onFlush', 'onFullScreenChange', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand',
-      'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'platform', 'preventSleep', 'publishAudioState',
-      'publishTimerState', 'release', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'speak', 'testReminder',
-      'toggleFullScreen']);
+    assert.deepEqual(info.bridge, ['armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm',
+      'floatTimer', 'getFullScreen', 'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest',
+      'onControlRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenChange', 'onFullScreenTransition',
+      'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus',
+      'platform', 'preventSleep', 'publishAudioState', 'publishControlSession', 'publishTimerState', 'release',
+      'setFloatingPreferences', 'setGlobalHotkeys', 'setSecureDns', 'setStatus', 'speak', 'testReminder',
+      'toggleFullScreen', 'windowEvent']);
     assert.equal(info.frozen, true);
     assert.equal(info.node, 'undefined');
     assert.equal(info.status, 200);

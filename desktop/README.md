@@ -322,3 +322,99 @@ This opt-in network test selects all three actual station buttons, reads the
 YouTube frame through CDP, and requires playing state 1, decoded media, and more
 than one second of clock advancement. A loaded iframe alone never passes.
 It stops music at the end. Never use a personal Chrome debugging endpoint.
+
+## Command line on Mac
+
+Run `scripts/kitestring.mjs` from the repository root, or use `kitestring` if the
+command is on your PATH. For example, to prepare a session from the terminal:
+
+```sh
+kitestring open
+kitestring lengths
+kitestring lengths set --focus 25m --break 5m --long-break 15m --rounds 4
+kitestring settings list
+kitestring settings get display
+kitestring settings set autoRun cycle
+kitestring task list
+kitestring task pick 2
+kitestring timer start
+kitestring stats today
+kitestring quit
+```
+
+`open` launches Kitestring in the background if needed and waits up to 15 seconds
+for the dashboard to answer. With `KITESTRING_CONTROL_SOCKET` set, it only checks
+that socket and never launches the default profile. `quit` acknowledges the request
+before normal Quit runs. The same guard as ⌘Q banks time already worked and waits
+for the dashboard to flush. The acknowledgement does not confirm process exit.
+
+`lengths` reports saved Focus, Short break, Long break and Long break every.
+Supply any subset to `lengths set`. Durations accept whole minutes from 1 to 600
+(`25`, `25m`, `1h30m`). Rounds range from 1 to 12. One invalid option rejects
+the whole edit. Running and paused blocks keep their original length. Countdown
+has its own length, and 52/17 stays fixed.
+
+| Setting | Values |
+| --- | --- |
+| `autoRun` | `off` waits at each transition, `cycle` runs through the long break, `always` keeps starting focus blocks and breaks |
+| `countdownRepeat` | `on` or `off` for Repeat countdown |
+| `hardMode` | `on` or `off`. A locked block refuses `off` |
+| `display` | `remaining`, `elapsed`, `hidden` |
+| `ticking` | `off`, `breaks`, `focus`, `both` |
+| `tickStyle` | `soft`, `wood`, `digital` |
+| `tickVolume`, `alertVolume` | 0 to 1, up to three decimal places |
+
+Hyphenated names such as `hard-mode` also work. `task list` numbers open tasks
+and subtasks from 1 and marks the current one with `*`. Use that number or an
+exact title such as `task pick "Read notes"`. If names repeat, use the number.
+Picking a parent focuses its first open subtask, as in the dashboard.
+
+`stats today` reads saved focus time, including partial blocks, in whole minutes
+since local midnight. It counts focus blocks that finished today. It excludes
+breaks and leaves the live timer and history untouched.
+
+Use `--help` on any command or `--json` for structured output including errors.
+Exit codes are 0 for success, 1 for an app refusal, 2 for usage and 3 when
+Kitestring is unavailable.
+
+## Timer control socket
+
+The socket is always on: while the app runs it listens on `control.sock` in its
+profile folder (normally `~/Library/Application Support/Kitestring`). The socket has
+mode 0600 and nothing listens on the network. It has no switch. Any program running as
+this user can use it.
+Send one JSON object per line, at most 4096 bytes, and read one per line back:
+
+```
+{"id":1,"command":"start","kind":"focus","minutes":25}
+{"id":1,"ok":true,"session":{"state":"running","kind":"focus","totalMs":1500000,"endsAt":...,"remainingMs":...,"task":...}}
+```
+
+| Command | Fields |
+| --- | --- |
+| `status`, `watch` | `watch` also sends `{"event":"session","session":...}` after every change |
+| `start` | none (the Start button), or `kind` (`focus`, `break`) with `minutes` (1 to 600), and `replace` to reset a block in progress first |
+| `pause`, `resume`, `stop`, `skip`, `reset` | none |
+| `open`, `quit` | No fields. The page confirms readiness. Accepted Quit goes through the main process guard |
+| `lengths`, `set-lengths` | Read with no fields, or set one or more of `focus`, `break`, `longBreak` (minutes) and `rounds` |
+| `settings` | Omit fields to list, pass `name` to read, or pass `name` and typed `value` to write. Use the names above and JSON booleans for switches |
+| `list-tasks`, `pick-task` | List with no fields, or pick with `task` (number as a string or exact title) |
+| `stats-today` | No fields. Returns `stats` with `minutes` and `blocks` |
+| `add-task` | `title` |
+| `complete-task` | `task`, a title or ID; without it, the current task |
+
+Commands run in the dashboard page through the same functions as its buttons. A
+refusal is `{"ok":false,"reason":...,"message":...}`. A Hard mode block cannot be
+ended here; that needs the hold and the reason in the app. `session` is null while the
+page is loading. A client that is not watching is dropped after 30 seconds without a
+request, and at most 16 can be connected. `totalMs`, `endsAt` and `remainingMs` are
+null for a stopwatch.
+
+`scripts/kitestring.mjs` uses it for `timer start --for`, `timer reset`, `timer watch`,
+`lengths`, `settings`, `task`, `stats today`, `open` and `quit`.
+Its other timer commands use the loopback timer API
+(`timer-http.cjs`, port 4748). Both reach the page through one channel,
+`desktop:control-request`. `--timer-port=<port>` moves the API, so a throwaway profile
+does not take the port from the real app.
+
+Add `--use-mock-keychain` to a throwaway-profile run so it does not touch the real Keychain item.

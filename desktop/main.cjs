@@ -22,6 +22,7 @@ const fs = require('node:fs');
 const { createAttentionLog } = require('./attention-log.cjs');
 const { attachFullscreen } = require('./fullscreen.cjs');
 const { createShowWorkspaces } = require('./show-workspaces.cjs');
+const { createControl, validCommand: validControlCommand, validSession, validControlResult, validCliResult } = require('./control.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -37,6 +38,7 @@ let fullscreen;
 let tray;
 let trayVisibilityVersion = 0;
 let quitting = false;
+let startHidden = app.commandLine.hasSwitch('background');
 let attention = initialAttention();
 let releaseTimer;
 let bounceId = null;
@@ -79,6 +81,8 @@ const refreshIsland = () => island?.setWanted(islandWanted(timerMenuState, islan
 let parking;
 let hotkeys;
 let native;
+let control;
+let controlSession = null; // The last session the page published; null until the page owns the timer.
 const quitGuard = createQuitGuard({
   requestFlush: (id) => {
     if (window && !window.isDestroyed()) window.webContents.send('desktop:flush', id);
@@ -188,13 +192,14 @@ function createWindow() {
     if (window !== createdWindow) return;
     native?.releasePower();
     hotkeys?.dispose();
+    setControlSession(null);
     floating?.close(); parking?.close();
     changeAttention('release');
     createdWindow.destroy();
     if (!quitting) createWindow();
   });
   window.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => {
-    if (isMainFrame) { native?.releasePower(); if (!inPlace) hotkeys?.dispose(); }
+    if (isMainFrame) { native?.releasePower(); if (!inPlace) { hotkeys?.dispose(); setControlSession(null); } }
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (!isAppURL(event.url ?? url)) event.preventDefault();
@@ -208,7 +213,9 @@ function createWindow() {
     return { action: 'deny' };
   });
   window.once('ready-to-show', () => {
-    if (!smokeTest && window === createdWindow) showWindow();
+    if (window !== createdWindow) return;
+    if (!smokeTest && !startHidden) showWindow();
+    startHidden = false;
   });
   void window.loadURL(`${APP_ORIGIN}/`).catch(() => {
     if (window !== createdWindow || createdWindow.isDestroyed()) return;
@@ -234,6 +241,21 @@ const timerCommands = createTimerCommands({ send: payload => {
   window.webContents.send('desktop:timer-request', payload);
   return true;
 } });
+/** Outside commands (control socket, loopback timer API) run in the page, behind the buttons' own rules. */
+const controlCommands = createTimerCommands({ valid: validControlCommand, validResult: value => validControlResult(value) || validCliResult(value), send: payload => {
+  if (quitting || !controlSession || !window || window.isDestroyed() || window.webContents.isLoadingMainFrame()) return false;
+  window.webContents.send('desktop:control-request', payload);
+  return true;
+} });
+function setControlSession(value) {
+  controlSession = value;
+  control?.changed();
+}
+async function controlRequest(command) {
+  const result = await controlCommands.request(command);
+  // A refusal made here, not by the page, has no session of its own.
+  return result.session || !controlSession ? result : { ok: false, reason: 'unavailable', message: 'Kitestring is not ready yet. Try again.', session: controlSession };
+}
 function menuCommand(command, origin) {
   if ((!validMenuCommand(command) && !validTimerCommand(command)) || quitting) return Promise.resolve({ ok: false, reason: 'invalid-command' });
   // Settings is recording a shortcut: the keys pressed are being captured, not commands. Cmd+. still silences sound.
@@ -306,8 +328,8 @@ if (!app.requestSingleInstanceLock()) {
     floating?.close(); island?.close(); parking?.dispose(); native?.releasePower();
     quitGuard.beforeQuit(event);
   });
-  app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); });
-  app.on('activate', () => { if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
+  app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
+  app.on('activate', () => { if (startHidden) return; if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
   app.on('window-all-closed', () => { /* The tray or Dock keeps the app reachable. */ });
   app.whenReady().then(async () => {
     app.setName('Kitestring');
@@ -398,6 +420,10 @@ if (!app.requestSingleInstanceLock()) {
       else void menuCommand(action, 'accelerator');
     } });
     registerGlobalHotkeys(ipcMain, { trustedMain: trustedSender, hotkeys });
+    control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, quit: () => app.quit(), session: () => controlSession });
+    ipcMain.on('desktop:control-session', (event, value) => { if (!quitting && trustedSender(event) && validSession(value)) setControlSession(value); });
+    ipcMain.on('desktop:control-result', (event, id, result) => { if (trustedSender(event)) controlCommands.reply(id, result); });
+    void control.start();
     // The page's own Fullscreen API is refused by the permission handler; use the native macOS full-screen Space instead.
     ipcMain.handle('desktop:get-fullscreen', event => trustedSender(event) ? window.isFullScreen() : null);
     ipcMain.handle('desktop:toggle-fullscreen', event => {
@@ -442,7 +468,7 @@ if (!app.requestSingleInstanceLock()) {
       return menuCommand(action);
     });
     if (process.versions.electron) {
-      const timerServer = require('./timer-http.cjs').desktopServer(timerCommands);
+      const timerServer = require('./timer-http.cjs').desktopServer(controlCommands, app.commandLine.hasSwitch('timer-port') ? Number(app.commandLine.getSwitchValue('timer-port')) : undefined);
       app.once('will-quit', () => timerServer.close());
     }
     ipcMain.on('desktop:timer-result', (event, id, result) => { if (trustedSender(event)) timerCommands.reply(id, result); });

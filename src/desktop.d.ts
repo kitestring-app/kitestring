@@ -33,6 +33,49 @@ declare global {
     /** Generic spoken reminder (custom text or default, then "Next up: task"), used when no timed announcement applies. */
     spoken?: string;
   }
+  /** The timer as the control socket reports it. Times worked out per answer are added in desktop/control.cjs. */
+  interface DesktopControlSession {
+    segId: string;
+    kind: "focus" | "break";
+    segment: "focus" | "short" | "long";
+    state: "running" | "paused" | "idle";
+    /** Planned length; null for an open-ended stopwatch. */
+    totalMs: number | null;
+    endsAt: number | null;
+    startedAt: number | null;
+    /** Time from earlier runs of this block. */
+    bankedMs: number;
+    /** segIds of the last 16 blocks that ran out, newest first. None that was reset, stopped or skipped. */
+    finished: string[];
+    hardLocked: boolean;
+    mode: string;
+    task: { id: string; title: string } | null;
+  }
+  interface DesktopLengths { focus: number; break: number; longBreak: number; rounds: number }
+  type DesktopTimerSettings = Pick<import("./state/settings").Settings["timer"],
+    "autoRun" | "countdownRepeat" | "hardMode" | "display" | "ticking" | "tickStyle" | "tickVolume" | "alertVolume">;
+  type DesktopControlCommand =
+    | { command: "open" | "quit" | "lengths" | "list-tasks" | "stats-today" }
+    | ({ command: "set-lengths" } & Partial<DesktopLengths>)
+    | { command: "settings"; name?: string; value?: string | boolean | number }
+    | { command: "pick-task"; task: string }
+    | { command: "start"; kind?: "focus" | "break"; minutes?: number; replace?: boolean; endsAt?: number }
+    | { command: "resume"; endsAt?: number }
+    | { command: "pause" | "stop" | "skip" | "reset" }
+    | { command: "add-task"; title: string }
+    | { command: "complete-task"; task?: string };
+  /** A request from the loopback timer API (desktop/timer-http.cjs). */
+  interface DesktopCliRequest { cli: string; expires: number }
+  type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
+  type DesktopControlResult = { session: DesktopControlSession } & DesktopControlOutcome;
+  type DesktopControlOutcome = {
+    ok: true;
+    taskId?: string;
+    lengths?: DesktopLengths;
+    settings?: Partial<DesktopTimerSettings>;
+    tasks?: { id: string; title: string; current: boolean }[];
+    stats?: { minutes: number; blocks: number };
+  } | { ok: false; reason: string; message: string };
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {
@@ -82,7 +125,9 @@ declare global {
       /** Mac app: turns the top-of-screen island on or off (device setting). */
       setTopIsland?: (enabled: boolean) => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
-      onTimerRequest?: (callback: (action: DesktopTimerCommand | { cli: string; expires: number }, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
+      onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
+      publishControlSession?: (session: DesktopControlSession) => void;
+      onControlRequest?: (callback: (command: DesktopControlCommand | DesktopCliRequest) => Promise<DesktopControlResult | DesktopCliResult>) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */
