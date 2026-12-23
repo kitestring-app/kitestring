@@ -67,7 +67,7 @@ jobs:
           echo "No secrets or home-folder paths found."
       - name: Checksum
         run: cd desktop/out && shasum -a 256 Kitestring-*-arm64.dmg | tee Kitestring-arm64.dmg.sha256
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: Kitestring-dmg
           path: |
