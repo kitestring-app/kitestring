@@ -27,6 +27,11 @@ declare global {
     genericSpeech?: boolean;
     /** Custom notification body and spoken reminder for this boundary (one line, max 140 characters). */
     text?: string;
+    /** Notification title and default body, matching the web page notification for this mode. */
+    title?: string;
+    body?: string;
+    /** Generic spoken reminder (custom text or default, then "Next up: task"), used when no timed announcement applies. */
+    spoken?: string;
   }
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
@@ -80,7 +85,7 @@ declare global {
       speak?: (input: { kind: DesktopAlarm["kind"]; announcement?: DesktopAnnouncement | { phase: "warning"; minutes?: number } }) => Promise<boolean>;
       cancelSpeech?: () => void;
       notificationStatus?: () => Promise<{ supported: boolean; failed: boolean }>;
-      testReminder?: (text?: string) => Promise<{ supported: boolean; failed: boolean; displays: number } | null>;
+      testReminder?: (text?: string, notice?: { title: string; body: string }) => Promise<{ supported: boolean; failed: boolean; displays: number } | null>;
       /** Idle reminder to start a block: a silent native notification that opens the app when clicked. */
       nudge?: (text: string) => Promise<boolean>;
       preventSleep?: (on: boolean) => void;
