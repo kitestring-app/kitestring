@@ -234,3 +234,29 @@ it("sends custom reminder text with the native alarm only when it is set", async
   timerActions.start();
   expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "break-over", text: "Back to it." }));
 });
+it("sends the web page's notice and spoken line (with the current task) to the Mac alarm, and re-arms when the task changes", async () => {
+  const { timerActions, settings } = await setup();
+  const { tasks } = await import("./tasks");
+  tasks.set([{ id: "t1", title: "Write the outline", done: false, createdAt: 0 }]);
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, mode: "countdown", countdownRepeat: false, autoRun: "off" } });
+  timerActions.start();
+  expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "focus-done", title: "Countdown done", body: "Nice work. Start another when you're ready.",
+    spoken: "Countdown done. Next up: Write the outline" }));
+  const at = armAlarm.mock.calls.at(-1)![0].at;
+  tasks.set([{ id: "t1", title: "Email Sam", done: false, createdAt: 0 }]);
+  expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ at, spoken: "Countdown done. Next up: Email Sam" }));
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, mode: "animedoro", focusDoneText: "Stretch." } });
+  timerActions.reset?.();
+  timerActions.start();
+  expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ body: "Focus done. Enjoy an episode.", text: "Stretch.", spoken: "Stretch. Next up: Email Sam" }));
+});
+it("re-arms the Mac alarm with the new mode's wording when the mode changes mid-block", async () => {
+  const { timerActions, settings } = await setup();
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, autoRun: "off" } });
+  timerActions.start();
+  const at = armAlarm.mock.calls.at(-1)![0].at;
+  expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Focus session done" }));
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, mode: "animedoro" } });
+  expect(armAlarm.mock.calls.at(-1)![0]).toMatchObject({ body: "Focus done. Enjoy an episode." });
+  expect(armAlarm.mock.calls.at(-1)![0].at).toBe(at);
+});

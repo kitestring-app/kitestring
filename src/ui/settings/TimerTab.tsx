@@ -4,7 +4,7 @@ import { useTimerView } from "../../state/timer";
 import { useStore } from "../../lib/store";
 import { applySupportPreset, localPreferences, presetState, QUICK_PICK_MAX, QUICK_PICK_MAX_MINUTES, quietTimer, sanitizeQuickPickList, supportPresetLabel, settings, settingsUpdate, WARN_BEFORE, type QuickPicks, type WarnBefore, type Settings, type TimerMode, type TimerStyle, type TallyId } from "../../state/settings";
 import { previewChime, type AlertSound } from "../../audio/core";
-import { ALERT_TEXT_MAX, SPOKEN_REMINDER, cleanAlertText, customAlertText } from "../../audio/alertText";
+import { ALERT_TEXT_MAX, alertNotice, cleanAlertText, customAlertText, spokenReminder } from "../../audio/alertText";
 import { FlipPalettePicker } from "../timer/FlipPalettePicker";
 import { FACES } from "../timer/faces";
 import { Choices, Toggle } from "./SettingsDrawer";
@@ -279,6 +279,7 @@ export function TimerTab() {
         </label>
         <Toggle title="Show notification" help={nativeAlarms ? "A native Mac notification when a segment ends." : "A browser notification when a segment ends."} checked={t.notify} onChange={(v) => { set({ notify: v }); if (v && !nativeAlarms && "Notification" in window) void Notification.requestPermission(); }} />
         {typeof window !== "undefined" && window.desktop?.testReminder && <ReminderTest />}
+        {typeof window !== "undefined" && !window.desktop && <WebNotificationTest />}
         <div className="field-grid">
           <label>Reminder glass</label>
           <Choices<Settings["appearance"]["reminderGlass"]> value={reminderGlass} onChange={(v) => settingsUpdate("appearance", { reminderGlass: v })} options={[{ id: "frosted", label: "Frosted" }, { id: "clear", label: "Clear glass" }]} />
@@ -288,9 +289,9 @@ export function TimerTab() {
         <Toggle title="Bring the app to the front (Mac app)" help="Bring the reminder forward when a segment ends." checked={t.bringToFront} onChange={(v) => set({ bringToFront: v })} />
         <div className="field-grid" aria-disabled={!t.notify && !t.speak}>
           <label htmlFor="focus-done-text">Focus done text</label>
-          <input id="focus-done-text" className="input" maxLength={ALERT_TEXT_MAX} placeholder={SPOKEN_REMINDER["focus-done"]} value={t.focusDoneText} onChange={e => set({ focusDoneText: e.target.value })} onBlur={e => set({ focusDoneText: cleanAlertText(e.target.value) })} aria-describedby="alert-text-help" />
+          <input id="focus-done-text" className="input" maxLength={ALERT_TEXT_MAX} placeholder={spokenReminder(t, "focus-done")} value={t.focusDoneText} onChange={e => set({ focusDoneText: e.target.value })} onBlur={e => set({ focusDoneText: cleanAlertText(e.target.value) })} aria-describedby="alert-text-help" />
           <label htmlFor="break-over-text">Break over text</label>
-          <input id="break-over-text" className="input" maxLength={ALERT_TEXT_MAX} placeholder={SPOKEN_REMINDER["break-over"]} value={t.breakOverText} onChange={e => set({ breakOverText: e.target.value })} onBlur={e => set({ breakOverText: cleanAlertText(e.target.value) })} aria-describedby="alert-text-help" />
+          <input id="break-over-text" className="input" maxLength={ALERT_TEXT_MAX} placeholder={spokenReminder(t, "break-over")} value={t.breakOverText} onChange={e => set({ breakOverText: e.target.value })} onBlur={e => set({ breakOverText: cleanAlertText(e.target.value) })} aria-describedby="alert-text-help" />
         </div>
         <p id="alert-text-help" className="help">Your own words for the notification and the spoken reminder. Leave blank for the default.</p>
       </div>
@@ -341,6 +342,34 @@ export function TimerTab() {
   );
 }
 
+/** Web counterpart of the Mac test: shows the same page notification a segment end would, asking for permission first if needed. */
+function WebNotificationTest() {
+  const [msg, setMsg] = useState("");
+  const [companion, setCompanion] = useState(false);
+  useEffect(() => void companionAvailable().then(setCompanion), []);
+  // With the local companion running, its own "Test macOS alert" covers this and the page stays quiet.
+  if (companion) return null;
+  const supported = typeof Notification !== "undefined";
+  return (
+    <div className="opt reminder-test">
+      <span><b>Test notification</b><span role="status">{msg || (supported ? "Shows the notification a focus block end would show, now." : "This browser can’t show notifications.")}</span></span>
+      <button type="button" className="btn small" disabled={!supported} onClick={async () => {
+        let permission = Notification.permission;
+        if (permission === "default") permission = await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+        if (permission !== "granted") return setMsg("Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.");
+        const t = settings.get().timer;
+        const notice = alertNotice(t, "focus-done");
+        try {
+          new Notification(notice.title, { body: customAlertText(t, "focus-done") || notice.body, silent: true, tag: "kitestring-test" });
+          setMsg(t.notify ? "Sent. Look for the notification." : "Sent. Turn on Show notification above to get one when a segment ends.");
+        } catch {
+          setMsg("This browser only shows notifications from an installed app.");
+        }
+      }}>Send a test notification</button>
+    </div>
+  );
+}
+
 /** Fires the real Mac notification and the banners on other displays, so the owner can see they work. */
 function ReminderTest() {
   const [msg, setMsg] = useState("");
@@ -348,7 +377,8 @@ function ReminderTest() {
     <div className="opt reminder-test">
       <span><b>Test reminders</b><span>{msg || "Shows the notification now and the banner on each other display for 6 seconds."}</span></span>
       <button type="button" className="btn small" onClick={async () => {
-        const r = await window.desktop?.testReminder?.(customAlertText(settings.get().timer, "focus-done") || undefined);
+        const t = settings.get().timer;
+        const r = await window.desktop?.testReminder?.(customAlertText(t, "focus-done") || undefined, alertNotice(t, "focus-done"));
         if (!r) return setMsg("The test could not run.");
         if (!r.supported) return setMsg("macOS reports notifications are unavailable for this app. Allow them in System Settings > Notifications > Kitestring.");
         setMsg(r.displays > 1 ? `Sent. Look for the notification, and a banner on your other ${r.displays - 1 === 1 ? "display" : `${r.displays - 1} displays`}. Not seeing the notification? Allow it in System Settings > Notifications > Kitestring.` : "Sent. Look for the notification. Banners appear on other displays when one is connected.");
