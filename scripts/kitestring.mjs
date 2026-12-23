@@ -1,0 +1,453 @@
+#!/usr/bin/env node
+// Kitestring command line: a thin client over what the app already exposes. Node built-ins only.
+//   - the companion's local API (scripts/companion.mjs): GET /api/health, POST and DELETE /api/alarm,
+//     DELETE /api/speech, POST /api/test
+//   - the Mac app's alarm state file (pending-alarm.json in its profile), read only
+// Timer commands require a live renderer on the companion or desktop loopback API.
+// Never prompts and never reads stdin. Exit codes: 0 ok, 1 Kitestring answered with an error,
+// 2 usage error, 3 Kitestring is not reachable.
+import { request } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import alertFiles from '../desktop/alert-files.cjs';
+const { validAlertSound, validAlertText } = alertFiles;
+
+const DEFAULT_URL = 'http://127.0.0.1:4747';
+const DEFAULT_STATE_FILE = join(homedir(), 'Library/Application Support/Kitestring/pending-alarm.json');
+const VERSION = 1; // Companion API version this client understands.
+const LIMIT = 16384; // Largest answer or state file accepted, in bytes.
+const HOUR = 3600_000;
+const KINDS = ['focus-done', 'break-over'];
+const SOURCES = ['auto', 'desktop', 'companion'];
+const DEFAULT_VOLUME = 0.85; // The app's own default alert volume (src/state/settings.ts).
+
+const ROOT_HELP = `Usage: kitestring [--json] <command> [options]
+
+Control the live timer or manage alarms on this Mac. Never reads stdin.
+
+Commands:
+  timer         status | start | pause | resume | skip | stop (live app)
+  status        Show whether an end-of-session alarm is armed and when it ends
+  alarm set     Arm the companion's native alarm (replaces a pending one)
+  alarm clear   Cancel the companion's pending alarm and stop its sound
+  alarm test    Ring the companion's alert now
+  speech stop   Stop the companion's spoken announcement
+
+Options:
+  --json        Print one JSON object on stdout, for errors as well
+  -h, --help    Show help; works after any command
+
+Environment:
+  KITESTRING_URL         Companion address (default ${DEFAULT_URL}).
+                         Must be http on localhost or 127.0.0.1 with a port.
+  KITESTRING_STATE_FILE  Mac app alarm file (default
+                         ~/Library/Application Support/Kitestring/pending-alarm.json)
+
+Exit codes:
+  0  success
+  1  Kitestring answered with an error
+  2  usage error
+  3  Kitestring is not reachable
+
+Run 'kitestring timer --help' for app selection and timer behavior.
+`;
+
+const ALARM_OPTIONS = `  --kind <kind>     focus-done or break-over (default focus-done)
+  --volume <0..1>   Alert volume; 0 is silent (default ${DEFAULT_VOLUME})
+  --sound <name>    signature, bell, chime, digital, wood or none (default signature)`;
+const TEXT_OPTION = `  --text <line>     Replace the notification body and spoken line: one line,
+                    at most 140 characters, no leading dash`;
+const COMMON_OPTIONS = `  --json            Print one JSON object on stdout
+  -h, --help        Show this help`;
+
+const TIMER_HELP = `Usage: kitestring timer <status|start|pause|resume|skip|stop> [--source auto|desktop|companion] [--json]
+
+  status    Read live state, segment, seconds elapsed and remaining, and hard lock
+  start     Start the selected segment or continue it if paused
+  pause     Pause a running segment
+  resume    Continue a paused segment
+  skip      Advance to the next segment using the app's Skip control
+  stop      End the segment and return to idle focus
+
+Auto targets the running Mac app (127.0.0.1:4748), otherwise the companion
+with one open local dashboard. No fallback or retry after a refusal.
+Hard mode applies. Stopwatch remaining time is null. For alarms use 'status'.
+`;
+const GROUPS = {
+  timer: TIMER_HELP,
+  alarm: `Usage: kitestring alarm <set|clear|test> [options]
+
+The companion's native end-of-session alarm: a notification and a sound that
+still fire when the browser is closed. It is separate from the Mac app's alarm.
+
+Commands:
+  set     Arm the alarm for a time within 24 hours (replaces a pending one)
+  clear   Cancel the pending alarm and stop its sound
+  test    Ring the alert now
+
+Run 'kitestring alarm <command> --help' for the options of one command.
+`,
+  speech: `Usage: kitestring speech stop [--json]
+
+Commands:
+  stop    Stop the companion's spoken announcement; a pending alarm stays armed
+`,
+};
+
+const COMMANDS = {
+  ...Object.fromEntries(['status','start','pause','resume','skip','stop'].map(action => [
+    `timer ${action}`, { options: ['source'], help: TIMER_HELP, run: ctx => liveTimer(ctx, action) },
+  ])),
+  status: {
+    options: ['source'], run: status,
+    help: `Usage: kitestring status [--source auto|desktop|companion] [--json]
+
+Reports the armed end-of-session alarm. Read only.
+
+  running   An alarm is armed; kind is focus or break, remaining is in seconds
+  idle      No alarm is armed. Stopped, paused and quiet (Calm) sessions all
+            look like this: neither source tells them apart
+
+Options:
+  --source <name>   auto (default): the Mac app when it is running, otherwise
+                    the companion. desktop: only the Mac app's state file.
+                    companion: only the companion's /api/health
+${COMMON_OPTIONS}
+
+Exits 3 when the chosen source is not running or its state cannot be trusted.
+`,
+  },
+  'alarm set': {
+    options: ['in', 'at', 'kind', 'volume', 'sound', 'speak', 'text'], run: alarmSet,
+    help: `Usage: kitestring alarm set (--in <duration> | --at <time>) [options]
+
+Arms the companion's native alarm. It replaces any pending companion alarm,
+including one the web app armed for a running session, and it does not start or
+change the Kitestring timer.
+
+Options:
+  --in <duration>   Time from now, such as 25m, 90s or 1h30m
+  --at <time>       ISO 8601 time (2027-01-15T08:00:00Z; local time when no
+                    zone is given) or epoch milliseconds
+${ALARM_OPTIONS}
+  --speak           Speak the reminder after the sound
+${TEXT_OPTION}
+${COMMON_OPTIONS}
+
+The time must be in the future and less than 24 hours ahead.
+`,
+  },
+  'alarm clear': {
+    options: [], run: alarmClear,
+    help: `Usage: kitestring alarm clear [--json]
+
+Cancels the companion's pending alarm and stops its sound and speech. A web
+session that armed it will end without the native alert.
+`,
+  },
+  'alarm test': {
+    options: ['kind', 'volume', 'sound', 'text'], run: alarmTest,
+    help: `Usage: kitestring alarm test [options]
+
+Rings the companion's alert now: a notification and the chosen sound, no speech.
+A pending alarm stays armed.
+
+Options:
+${ALARM_OPTIONS}
+${TEXT_OPTION}
+${COMMON_OPTIONS}
+`,
+  },
+  'speech stop': {
+    options: [], run: speechStop,
+    help: GROUPS.speech,
+  },
+};
+
+const OPTIONS = {
+  help: { type: 'boolean', short: 'h' }, json: { type: 'boolean' },
+  source: { type: 'string' }, in: { type: 'string' }, at: { type: 'string' }, kind: { type: 'string' },
+  volume: { type: 'string' }, sound: { type: 'string' }, speak: { type: 'boolean' }, text: { type: 'string' },
+};
+
+class CliError extends Error {
+  constructor(code, exit, message, extra = {}) { super(message); this.code = code; this.exit = exit; this.extra = extra; }
+}
+const usage = (message, hint = 'kitestring --help') => new CliError('usage', 2, message, { hint });
+const appError = (message, status) => new CliError('app', 1, message, status === undefined ? {} : { status });
+const unreachable = message => new CliError('unreachable', 3, message);
+
+// ---------- companion ----------
+function companionBase(env) {
+  const value = env.KITESTRING_URL || DEFAULT_URL;
+  let url = null;
+  try { url = new URL(value); } catch { /* reported below */ }
+  // The companion listens on loopback only and rejects any other Host, so nothing else can be one.
+  if (!url || url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname) || !url.port ||
+      url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+    throw usage('KITESTRING_URL must look like http://127.0.0.1:4747 (http, localhost or 127.0.0.1, with a port)');
+  }
+  return url;
+}
+
+/** One direct loopback request: no proxy, no redirects, no cookies, bounded time and size. */
+function call(ctx, method, pathname, body) {
+  const { base, timeoutMs } = ctx;
+  const service = pathname === '/api/timer' ? 'timer service' : 'companion';
+  const where = `http://${base.host}`;
+  const payload = body === undefined ? null : JSON.stringify(body);
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: base.hostname, port: base.port, method, path: pathname, agent: false,
+      headers: {
+        Accept: 'application/json',
+        // The companion requires this header on every request that changes something.
+        ...(method === 'GET' ? {} : { 'X-Custom-Pomodoro': '1' }),
+        ...(payload === null ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
+      },
+    });
+    const timer = setTimeout(() => req.destroy(unreachable(`the ${service} at ${where} timed out after ${timeoutMs} ms`)), timeoutMs);
+    const fail = error => {
+      clearTimeout(timer);
+      reject(error instanceof CliError ? error : unreachable(`no ${service} answers at ${where} (${error.code ?? error.message})`));
+    };
+    req.on('error', fail);
+    req.on('response', res => {
+      const chunks = [];
+      let size = 0;
+      res.on('error', fail);
+      res.on('data', chunk => {
+        size += chunk.length;
+        if (size > LIMIT) req.destroy(unreachable(`the answer from ${where} is too large to be the companion`));
+        else chunks.push(chunk);
+      });
+      res.on('end', () => {
+        clearTimeout(timer);
+        let data = null;
+        try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* reported below */ }
+        if (!/^application\/json\b/.test(res.headers['content-type'] ?? '') || !data || typeof data !== 'object' || typeof data.ok !== 'boolean') {
+          return reject(unreachable(`${where} answered, but not as the Kitestring companion`));
+        }
+        if (res.statusCode < 200 || res.statusCode > 299 || data.ok !== true) {
+          if (pathname === '/api/timer') {
+            if (res.statusCode === 503) return reject(unreachable('no timer owner available; open one local dashboard or the updated Mac app'));
+            const reason = data.reason === 'hard-mode' ? 'hard-mode' : 'request refused';
+            return reject(appError(`timer: ${reason} (HTTP ${res.statusCode})`, res.statusCode));
+          }
+          return reject(appError(`the companion refused the request (HTTP ${res.statusCode})`, res.statusCode));
+        }
+        resolve(data);
+      });
+    });
+    req.end(payload ?? undefined);
+  });
+}
+
+// ---------- status ----------
+/** Start time (ms) of this user's running Mac app from `ps -o lstart=,comm=` rows, or null. */
+export function desktopStart(rows) {
+  for (const row of String(rows).split('\n')) {
+    // comm has no arguments; the suffix leaves out helper processes and other apps.
+    if (!row.trimEnd().endsWith('/Kitestring.app/Contents/MacOS/Kitestring')) continue;
+    const started = Date.parse(row.slice(0, 24));
+    if (Number.isFinite(started)) return started;
+  }
+  return null;
+}
+
+function desktopStartedAt() {
+  if (process.platform !== 'darwin') return null;
+  return desktopStart(execFileSync('/bin/ps', ['-ww', '-U', String(process.getuid()), '-o', 'lstart=,comm='],
+    { env: { LC_ALL: 'C' }, timeout: 1000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+}
+
+/** Never infers a finished session from an elapsed alarm: anything but null or a future alarm is rejected. */
+function reading(alarm, now, hours, bad) {
+  if (alarm === null) return { status: 'idle' };
+  if (typeof alarm !== 'object' || typeof alarm.at !== 'number' || !KINDS.includes(alarm.kind)) throw bad;
+  const left = alarm.at - now;
+  if (!(left > 0 && left <= hours * HOUR)) throw bad;
+  return { status: 'running', kind: alarm.kind === 'focus-done' ? 'focus' : 'break', remaining: Math.ceil(left / 1000), endsAt: new Date(alarm.at).toISOString() };
+}
+
+const untrusted = () => unreachable('the Mac app is running, but its alarm state file cannot be trusted');
+
+function desktopAlarm(file, started) {
+  const bad = untrusted();
+  let fd = null;
+  try {
+    fd = openSync(file, 'r');
+    const info = fstatSync(fd);
+    // The Mac app rewrites the file on launch and never restores an older alarm.
+    if (info.mtimeMs < started || info.size > LIMIT) throw bad;
+    return JSON.parse(readFileSync(fd, 'utf8'));
+  } catch { throw bad; } finally { if (fd !== null) closeSync(fd); }
+}
+
+async function status(ctx) {
+  const source = ctx.values.source ?? 'auto';
+  if (!SOURCES.includes(source)) throw usage(`--source must be one of ${SOURCES.join(', ')}`, 'kitestring status --help');
+  let started = null;
+  if (source !== 'companion') {
+    try { started = ctx.desktopStartedAt(); } catch { throw unreachable('could not check whether the Mac app is running'); }
+    if (started === null && source === 'desktop') throw unreachable('the Kitestring Mac app is not running');
+  }
+  let result;
+  if (started !== null) {
+    const alarm = desktopAlarm(ctx.env.KITESTRING_STATE_FILE || DEFAULT_STATE_FILE, started);
+    result = { ...reading(alarm, ctx.now(), 48, untrusted()), source: 'desktop' };
+  } else {
+    const health = await call(ctx, 'GET', '/api/health').catch(error => {
+      // In auto mode, say that both sides were tried.
+      if (source === 'auto' && error.code === 'unreachable') throw unreachable(`the Mac app is not running and ${error.message}`);
+      throw error;
+    });
+    if (health.version !== VERSION || !('alarm' in health)) throw appError(`the companion speaks API version ${JSON.stringify(health.version)}; this client needs ${VERSION}`);
+    result = { ...reading(health.alarm, ctx.now(), 24, appError('the companion reported an alarm this client cannot read')), source: 'companion' };
+  }
+  const text = result.status === 'idle'
+    ? `idle: no end-of-session alarm is armed (source: ${result.source})`
+    : `running: ${result.kind}, ${clock(result.remaining)} left, ends ${result.endsAt} (source: ${result.source})`;
+  return { json: result, text };
+}
+
+async function liveTimer(ctx, action) {
+  let source = ctx.values.source ?? 'auto';
+  if (!SOURCES.includes(source)) throw usage('invalid timer source', 'kitestring timer --help');
+  if (source === 'auto') {
+    try { source = ctx.desktopStartedAt() === null ? 'companion' : 'desktop'; }
+    catch { throw unreachable('could not determine the active app'); }
+  }
+  const base = source === 'desktop' ? companionBase({ KITESTRING_URL: ctx.desktopUrl ?? 'http://127.0.0.1:4748' }) : ctx.base;
+  const read = action === 'status';
+  const { timer } = await call({ ...ctx, base }, read ? 'GET' : 'POST', '/api/timer', read ? undefined : { action });
+  const seconds = value => Number.isSafeInteger(value) && value >= 0;
+  if (!timer || !['idle', 'running', 'paused'].includes(timer.status) || !['focus', 'short', 'long'].includes(timer.segment)
+      || !seconds(timer.elapsed) || !(timer.remaining === null || seconds(timer.remaining)) || typeof timer.hardLocked !== 'boolean') {
+    throw appError('invalid timer response');
+  }
+  const { status, segment, elapsed, remaining, hardLocked } = timer;
+  const left = remaining === null ? 'stopwatch' : `${clock(remaining)} left`;
+  return { json: { source, status, segment, elapsed, remaining, hardLocked },
+    text: `${status}: ${segment}, ${clock(elapsed)} elapsed, ${left}${hardLocked ? ', hard mode locked' : ''} (${source})` };
+}
+
+function clock(seconds) {
+  const two = value => String(value).padStart(2, '0');
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+// ---------- alarm and speech ----------
+/** The alert fields shared by `alarm set` and `alarm test`, checked the way the companion checks them. */
+function alertFields(values, hint) {
+  const kind = values.kind ?? 'focus-done';
+  if (!KINDS.includes(kind)) throw usage(`--kind must be one of ${KINDS.join(', ')}`, hint);
+  const volume = values.volume === undefined ? DEFAULT_VOLUME : values.volume.trim() === '' ? NaN : Number(values.volume);
+  if (!(volume >= 0 && volume <= 1)) throw usage('--volume must be a number from 0 to 1', hint);
+  const alertSound = values.sound ?? 'signature';
+  if (!validAlertSound(alertSound)) throw usage('--sound must be one of signature, bell, chime, digital, wood, none', hint);
+  if (values.text !== undefined && !validAlertText(values.text)) throw usage('--text must be one line of at most 140 characters with no leading dash', hint);
+  return { kind, volume, alertSound, ...(values.text === undefined ? {} : { text: values.text }) };
+}
+
+function alarmTime(values, now, hint) {
+  if ((values.in === undefined) === (values.at === undefined)) throw usage('give exactly one of --in <duration> or --at <time>', hint);
+  let at;
+  if (values.in !== undefined) {
+    const parts = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(values.in);
+    if (!parts || !values.in) throw usage('--in takes a duration such as 25m, 90s or 1h30m', hint);
+    at = now + (Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0)) * 1000;
+  } else if (/^\d+$/.test(values.at)) at = Number(values.at);
+  else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/.test(values.at)) at = Date.parse(values.at);
+  else at = NaN;
+  if (!Number.isFinite(at)) throw usage('--at takes an ISO 8601 time such as 2027-01-15T08:00:00Z, or epoch milliseconds', hint);
+  if (at <= now) throw usage('the alarm time must be in the future', hint);
+  if (at - now >= 24 * HOUR) throw usage('the alarm time must be less than 24 hours ahead', hint);
+  return at;
+}
+
+async function alarmSet(ctx) {
+  const hint = 'kitestring alarm set --help';
+  const at = alarmTime(ctx.values, ctx.now(), hint);
+  const { kind, volume, alertSound, ...custom } = alertFields(ctx.values, hint);
+  const alarm = { at, kind, volume, speak: ctx.values.speak === true, alertSound, ...custom };
+  await call(ctx, 'POST', '/api/alarm', alarm);
+  const endsAt = new Date(at).toISOString();
+  return { json: { alarm: { ...alarm, endsAt } }, text: `alarm set: ${kind} at ${endsAt} (in ${clock(Math.ceil((at - ctx.now()) / 1000))})` };
+}
+
+async function alarmClear(ctx) {
+  await call(ctx, 'DELETE', '/api/alarm');
+  return { json: {}, text: 'alarm cleared' };
+}
+
+async function alarmTest(ctx) {
+  await call(ctx, 'POST', '/api/test', alertFields(ctx.values, 'kitestring alarm test --help'));
+  return { json: {}, text: 'test alert rung' };
+}
+
+async function speechStop(ctx) {
+  await call(ctx, 'DELETE', '/api/speech');
+  return { json: {}, text: 'speech stopped' };
+}
+
+// ---------- entry ----------
+function route(argv) {
+  let parsed;
+  try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
+  catch (error) { throw usage(String(error.message).split('. ')[0].replace(/\.$/, '')); }
+  const { values, positionals } = parsed;
+  const [first, second] = positionals;
+  if (first === undefined) {
+    if (values.help) return { help: ROOT_HELP };
+    throw usage('missing command');
+  }
+  const name = first in GROUPS ? (second === undefined ? first : `${first} ${second}`) : first;
+  if (first in GROUPS && second === undefined) {
+    if (values.help) return { help: GROUPS[first] };
+    throw usage(`missing ${first} command`, `kitestring ${first} --help`);
+  }
+  if (!Object.hasOwn(COMMANDS, name)) throw usage(`unknown command '${name}'`, first in GROUPS ? `kitestring ${first} --help` : undefined);
+  const command = COMMANDS[name];
+  if (values.help) return { help: command.help };
+  const hint = `kitestring ${name} --help`;
+  const extra = positionals.slice(name.split(' ').length);
+  if (extra.length) throw usage(`unexpected argument '${extra[0]}'`, hint);
+  const stray = Object.keys(values).find(key => key !== 'json' && !command.options.includes(key));
+  if (stray) throw usage(`'kitestring ${name}' does not take --${stray}`, hint);
+  return { command, values };
+}
+
+/** Runs one command and returns the exit code. Everything outside is injectable for tests. */
+export async function main(argv, deps = {}) {
+  const env = deps.env ?? process.env;
+  const stdout = deps.stdout ?? (text => process.stdout.write(text));
+  const stderr = deps.stderr ?? (text => process.stderr.write(text));
+  const asJson = argv.includes('--json');
+  try {
+    const { help, command, values } = route(argv);
+    if (help) { stdout(help); return 0; }
+    const ctx = { values, env, desktopUrl: deps.desktopUrl, base: companionBase(env), now: deps.now ?? Date.now,
+      desktopStartedAt: deps.desktopStartedAt ?? desktopStartedAt, timeoutMs: deps.timeoutMs ?? 2000 };
+    const { json, text } = await command.run(ctx);
+    stdout(asJson ? `${JSON.stringify({ ok: true, ...json })}\n` : `${text}\n`);
+    return 0;
+  } catch (error) {
+    const known = error instanceof CliError;
+    const { hint, ...extra } = known ? error.extra : {};
+    const message = known ? error.message : `internal error: ${error?.message ?? error}`;
+    if (asJson) stdout(`${JSON.stringify({ ok: false, error: { code: known ? error.code : 'internal', message, ...extra } })}\n`);
+    else stderr(`kitestring: ${message}\n${hint ? `Run '${hint}' for usage.\n` : ''}`);
+    return known ? error.exit : 1;
+  }
+}
+
+// Run only when executed (directly or through a symlink), not when imported by the tests.
+let direct = false;
+try { direct = !!process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { /* not a script run */ }
+if (direct) process.exitCode = await main(process.argv.slice(2));
