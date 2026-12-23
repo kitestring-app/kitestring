@@ -86,3 +86,6 @@
 @media (hover: none) { .island-task.island-extra { max-width: 200px; padding: 0 12px 0 6px; } }
 /* Phones on Focus: the full controls are already on screen and there is no room for a second row. */
 @media (max-width: 600px) { .island.island-on-focus { display: none; } }
+/* Keep the Mac island inside its window's width cap (560px including padding). */
+.island.top-island { max-width: 540px; }
+.top-island .island-task { max-width: 160px; }

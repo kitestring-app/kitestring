@@ -3,8 +3,9 @@ const { APP_ORIGIN } = require('./security.cjs');
 const ISLAND_URL = `${APP_ORIGIN}/?mini=1&island=1`;
 const LIMITS = Object.freeze({ minWidth: 120, maxWidth: 560, minHeight: 36, maxHeight: 120 });
 const validSize = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
-  Number.isFinite(value.width) && Number.isFinite(value.height) &&
-  value.width >= LIMITS.minWidth && value.width <= LIMITS.maxWidth && value.height >= LIMITS.minHeight && value.height <= LIMITS.maxHeight;
+  Number.isFinite(value.width) && Number.isFinite(value.height) && value.width > 0 && value.height > 0;
+/** A pill wider or taller than the limits still gets a window, just a capped one, never a stale size. */
+const clampSize = value => ({ width: Math.min(LIMITS.maxWidth, Math.max(LIMITS.minWidth, value.width)), height: Math.min(LIMITS.maxHeight, Math.max(LIMITS.minHeight, value.height)) });
 /** Top centre of the display's usable area, just under the menu bar (and the notch, which sits inside it). */
 function islandBounds(size, display) {
   const area = display.workArea;
@@ -18,7 +19,8 @@ function islandBounds(size, display) {
  * has not turned it off. It never takes keyboard focus from the app you are working in.
  */
 function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform }) {
-  let window = null, enabled = true, wanted = false, size = { width: 240, height: 44 }, displayId = null;
+  // enabled is unknown until the dashboard reports the saved setting, so a person who turned it off never sees a flash.
+  let window = null, enabled = null, wanted = false, size = { width: 240, height: 44 }, displayId = null;
   // The menu-bar display (where the notch is); the cursor's display if the platform cannot say.
   const primary = () => screen.getPrimaryDisplay?.() ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const display = () => screen.getAllDisplays?.().find(d => d.id === displayId) ?? primary();
@@ -53,17 +55,17 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     created.once('ready-to-show', () => { if (!created.isDestroyed()) created.showInactive(); });
     void created.loadURL(ISLAND_URL).catch(() => { if (window === created) close(); });
   }
-  const sync = () => { if (enabled && wanted) open(); else close(); };
+  const sync = () => { if (enabled === true && wanted) open(); else close(); };
   return {
     setEnabled(value) { if (typeof value !== 'boolean') return false; enabled = value; sync(); return true; },
     setWanted(value) { wanted = !!value; sync(); },
-    resize(value) { if (!validSize(value)) return false; size = { width: value.width, height: value.height }; place(); return true; },
+    resize(value) { if (!validSize(value)) return false; size = clampSize(value); place(); return true; },
     close,
     send(channel, value) { if (window && !window.isDestroyed()) window.webContents.send(channel, value); },
     trusted(event) { return !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL; },
     snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible(), enabled } : { enabled, open: false },
   };
 }
-/** Live means a block is running or paused part-way, or the dashboard has audio loaded. */
-const islandWanted = (timer, audio) => !!(timer?.running || timer?.hasProgress || audio?.available);
-module.exports = { createIsland, islandBounds, islandWanted, validSize, ISLAND_URL, LIMITS };
+/** Live means a block is running or paused part-way, an alarm is ringing, or the dashboard has audio loaded. */
+const islandWanted = (timer, audio) => !!(timer?.running || timer?.hasProgress || timer?.ringing || timer?.sounding || audio?.available);
+module.exports = { createIsland, islandBounds, islandWanted, validSize, clampSize, ISLAND_URL, LIMITS };

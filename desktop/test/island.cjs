@@ -28,7 +28,10 @@ function fixture() {
 
 test('opens only while live and enabled, never focusable, over every Space and full-screen app', () => {
   const h = fixture();
+  h.island.setWanted(true);
+  assert.equal(h.windows.length, 0, 'waits for the saved setting before ever showing');
   h.island.setWanted(false);
+  h.island.setEnabled(true);
   assert.equal(h.windows.length, 0);
   h.island.setWanted(true);
   assert.equal(h.windows.length, 1);
@@ -50,13 +53,15 @@ test('opens only while live and enabled, never focusable, over every Space and f
 
 test('centres under the menu bar and follows the pill size within limits', () => {
   const h = fixture();
-  h.island.setWanted(true);
+  h.island.setEnabled(true); h.island.setWanted(true);
   const [w] = h.windows;
   assert.deepEqual(w.bounds, { width: 240, height: 44, x: 636, y: 31 });
   assert.equal(h.island.resize({ width: 400, height: 50 }), true);
   assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
-  for (const bad of [null, {}, { width: 9999, height: 50 }, { width: 400, height: 5 }, { width: NaN, height: 50 }, { width: 400, height: 50, x: 0 }]) assert.equal(h.island.resize(bad), false);
+  for (const bad of [null, {}, { width: -1, height: 50 }, { width: NaN, height: 50 }, { width: 400, height: 50, x: 0 }]) assert.equal(h.island.resize(bad), false);
   assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
+  assert.equal(h.island.resize({ width: 616, height: 54 }), true, 'an over-wide pill is capped, not ignored');
+  assert.deepEqual(w.bounds, { width: 560, height: 54, x: 476, y: 31 });
   assert.equal(validSize({ width: 120, height: 36 }), true);
   assert.deepEqual(islandBounds({ width: 2000, height: 50 }, { workArea: { x: 0, y: 0, width: 800, height: 600 } }), { width: 800, height: 50, x: 0, y: 6 });
 });
@@ -64,7 +69,7 @@ test('centres under the menu bar and follows the pill size within limits', () =>
 test('trusts only its own main frame at the island URL', () => {
   const h = fixture();
   assert.equal(h.island.trusted({ sender: {}, senderFrame: {} }), false);
-  h.island.setWanted(true);
+  h.island.setEnabled(true); h.island.setWanted(true);
   const [w] = h.windows;
   const frame = w.webContents.mainFrame;
   assert.equal(h.island.trusted({ sender: w.webContents, senderFrame: frame }), true);
@@ -80,4 +85,6 @@ test('is live while a block runs or is part-way, or audio is loaded', () => {
   assert.equal(islandWanted({ running: true, hasProgress: false }, null), true);
   assert.equal(islandWanted({ running: false, hasProgress: true }, null), true);
   assert.equal(islandWanted({ running: false, hasProgress: false }, { available: true }), true);
+  assert.equal(islandWanted({ running: false, hasProgress: false, ringing: true }, null), true, 'stays while the alarm rings');
+  assert.equal(islandWanted({ running: false, hasProgress: false, ringing: false, sounding: true }, null), true);
 });
