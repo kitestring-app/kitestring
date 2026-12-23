@@ -9,7 +9,8 @@ function createTimerCommands({ send, timeoutMs = 5000 }) {
   const pending = new Map();
   return {
     request(command, origin) {
-      if (!validTimerCommand(command)) return Promise.resolve(refusal('invalid-command'));
+      const cli = command && ['status', 'start', 'pause', 'resume', 'skip', 'stop'].includes(command.cli) && Number.isFinite(command.expires);
+      if (!cli && !validTimerCommand(command)) return Promise.resolve(refusal('invalid-command'));
       const id = ++serial;
       return new Promise(resolve => {
         const timer = setTimeout(() => { pending.delete(id); resolve(refusal('unavailable')); }, timeoutMs);
@@ -19,7 +20,7 @@ function createTimerCommands({ send, timeoutMs = 5000 }) {
       });
     },
     reply(id, result) {
-      if (!result || (result.ok !== true && !(result.ok === false && ['hard-mode', 'hold-required', 'reason-required', 'stale-segment', 'typing-guard'].includes(result.reason)))) return;
+      if (!result || (result.ok !== true && !(result.ok === false && ['unavailable', 'hard-mode', 'hold-required', 'reason-required', 'stale-segment', 'typing-guard'].includes(result.reason)))) return;
       const item = pending.get(id);
       if (!item) return;
       pending.delete(id); clearTimeout(item.timer); item.resolve(result);

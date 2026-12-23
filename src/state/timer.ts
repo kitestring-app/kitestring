@@ -842,6 +842,7 @@ export async function acquireTimerOwnership() {
   await refreshClockStores();
   leader = true;
   settleOwnedSnapshot();
+  void companionAvailable().then(up => { if (up) connectCli(); });
   // BroadcastChannel does not echo to its sender. A command sent before the
   // lock arrived must now run here, through the same guards as follower input.
   for (const [id, waiting] of commandWaiters) {
@@ -860,6 +861,7 @@ export async function acquireTimerOwnership() {
 export async function releaseTimerOwnership() {
   await flushReadyStores();
   leader = false;
+  cliStream?.close(); cliStream = undefined;
   armedKey = "";
   ticks.stop();
   clearEndWarning();
@@ -893,7 +895,7 @@ export function startTicker({ follower = false }: { follower?: boolean } = {}) {
     ticker = setInterval(() => { tickNow = Date.now(); tickSubs.forEach((fn) => fn()); }, 250);
     return;
   }
-  void companionAvailable();
+  void companionAvailable().then(up => { if (up) connectCli(); });
   // claim leadership; other tabs become followers that render state but don't run the clock
   if (!leader) {
     void navigator.locks.request("custom-pomodoro-leader", () => {
@@ -984,6 +986,39 @@ export function useTimerView() {
     hardLocked: hardModeLocked(s),
     hardModePendingOff: hardModeLocked(s) && !t.hardMode,
   };
+}
+
+// Only the elected page owns the stream. Never replay a delayed command after wake.
+let cliStream: EventSource | undefined;
+function connectCli() {
+  if (!leader || window.desktop || cliStream || typeof EventSource === "undefined" || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  cliStream = new EventSource("/api/timer/events");
+  cliStream.onmessage = async event => {
+    const { id, cli, expires } = JSON.parse(event.data);
+    const result = await runCliTimer(cli, expires).catch(() => ({ ok: false, reason: "unavailable" }));
+    await fetch("/api/timer/reply", { method: "POST", headers: { "Content-Type": "application/json", "X-Custom-Pomodoro": "1" },
+      body: JSON.stringify({ id, result }) }).catch(() => undefined);
+  };
+}
+
+export async function runCliTimer(action: string, expires: number) {
+  const unavailable = { ok: false, reason: "unavailable" } as const;
+  if (!leader || !recoveryHydrated || departing || !Number.isFinite(expires) || Date.now() >= expires) return unavailable;
+  const before = timer.get();
+  if (action === "resume" && (before.startedAt !== null || !before.frozen || before.boundary)) return unavailable;
+  if (action === "start" || action === "resume") {
+    if (before.boundary) return unavailable;
+    if (before.startedAt === null) await timerActions.start();
+  } else if (action === "pause" || action === "stop" || action === "skip") {
+    const result = await runTimerCommand(action);
+    if (!result.ok) return result;
+  } else if (action !== "status") return unavailable;
+  const s = timer.get(), now = Date.now(), total = totalMs(s);
+  return { ok: true as const, timer: {
+    status: s.startedAt !== null ? "running" : s.frozen || s.elapsedBefore > 0 ? "paused" : "idle",
+    segment: s.segment, elapsed: Math.floor(E.elapsed(s, now) / 1000),
+    remaining: total === null ? null : Math.ceil(E.remaining(s, total, now) / 1000), hardLocked: hardModeLocked(s),
+  } };
 }
 
 /** Native menu/tray/floating requests use the same guards as every renderer control. */

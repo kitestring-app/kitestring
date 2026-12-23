@@ -78,7 +78,7 @@ declare global {
       windowEvent?: (action: "minimise" | "floating" | "restore" | "full") => void;
       showMain?: () => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
-      onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
+      onTimerRequest?: (callback: (action: DesktopTimerCommand | { cli: string; expires: number }, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */

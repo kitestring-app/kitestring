@@ -428,6 +428,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!floating.trusted(event) || !(validTimerCommand(action) || action === 'endSession')) return { ok: false, reason: 'invalid-command' };
       return menuCommand(action);
     });
+    if (process.versions.electron) {
+      const timerServer = require('./timer-http.cjs').desktopServer(timerCommands);
+      app.once('will-quit', () => timerServer.close());
+    }
     ipcMain.on('desktop:timer-result', (event, id, result) => { if (trustedSender(event)) timerCommands.reply(id, result); });
     ipcMain.on('desktop:timer-state', (event, value) => {
       if (trustedSender(event) && validTimerState(value)) updateTimerState(value);
