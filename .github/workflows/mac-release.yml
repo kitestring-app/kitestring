@@ -1,0 +1,86 @@
+name: Mac app (DMG)
+
+# Builds Kitestring.app on a clean macOS runner and wraps it in a DMG.
+#
+#   - a pull request that touches this file or desktop/  -> DMG kept as a run artifact (14 days)
+#   - "Run workflow" with a tag such as v1.0.0-preview.1 -> DMG also attached to a DRAFT
+#     pre-release. A person publishes the draft after trying the DMG.
+#
+# The build starts from this public checkout only, so nothing from a developer Mac
+# (settings, tokens, local data) can end up inside the bundle. The "Inspect bundle"
+# step fails the run if the packaged files hold anything that looks like a secret or
+# a home-folder path. Signing is ad hoc (no Apple account), as desktop/README.md says.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/mac-release.yml
+      - desktop/**
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create as a draft, for example v1.0.0-preview.1. Leave empty to build only.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - run: node desktop/node_modules/electron/install.js
+      - name: Build the web app and the DMG
+        run: npm --prefix desktop run dist
+      - name: Verify the signature
+        run: codesign --verify --deep --strict desktop/out/mac-arm64/Kitestring.app
+      - name: Inspect bundle
+        run: |
+          set -euo pipefail
+          app=desktop/out/mac-arm64/Kitestring.app
+          mkdir -p "$RUNNER_TEMP/asar"
+          npx --prefix desktop asar extract "$app/Contents/Resources/app.asar" "$RUNNER_TEMP/asar"
+          echo "Files inside app.asar:"; (cd "$RUNNER_TEMP/asar" && find . -type f | sort)
+          # Our own files only: the Electron framework is the pinned upstream binary.
+          if grep -rIlE 'sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30}|github_pat_|BEGIN [A-Z ]*PRIVATE KEY|/Users/[a-z]' \
+               "$RUNNER_TEMP/asar" "$app/Contents/Resources/web"; then
+            echo "::error::The bundle holds something that looks like a secret or a home-folder path."; exit 1
+          fi
+          echo "No secrets or home-folder paths found."
+      - name: Checksum
+        run: cd desktop/out && shasum -a 256 Kitestring-*-arm64.dmg | tee Kitestring-arm64.dmg.sha256
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: Kitestring-dmg
+          path: |
+            desktop/out/Kitestring-*-arm64.dmg
+            desktop/out/Kitestring-arm64.dmg.sha256
+          retention-days: 14
+          if-no-files-found: error
+      - name: Attach to a draft pre-release
+        if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" desktop/out/Kitestring-*-arm64.dmg desktop/out/Kitestring-arm64.dmg.sha256 \
+            --draft --prerelease --target "$GITHUB_SHA" --title "Kitestring $TAG" \
+            --notes "Apple Silicon Mac app, ad-hoc signed and not notarized. Open the DMG, drag Kitestring to Applications, then right-click the app and choose Open the first time. Built by GitHub Actions from this commit."
