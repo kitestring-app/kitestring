@@ -88,3 +88,22 @@ test('is live while a block runs or is part-way, or audio is loaded', () => {
   assert.equal(islandWanted({ running: false, hasProgress: false, ringing: true }, null), true, 'stays while the alarm rings');
   assert.equal(islandWanted({ running: false, hasProgress: false, ringing: false, sounding: true }, null), true);
 });
+
+test('a failing island window never throws into the timer feed, and is not retried until re-enabled', () => {
+  let attempts = 0;
+  class Broken { constructor() { attempts++; throw new Error('no window'); } }
+  const screen = Object.assign(new EventEmitter(), { getPrimaryDisplay: () => ({ id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } }) });
+  const island = createIsland({ BrowserWindow: Broken, screen, platform: 'darwin' });
+  const quiet = console.error; console.error = () => {};
+  try {
+    island.setEnabled(true);
+    assert.doesNotThrow(() => island.setWanted(true));
+    assert.doesNotThrow(() => island.setWanted(true));
+    assert.equal(attempts, 1, 'no retry loop on every timer tick');
+    assert.doesNotThrow(() => island.send('desktop:timer-state', {}));
+    assert.doesNotThrow(() => island.resize({ width: 200, height: 40 }));
+    assert.equal(island.trusted({ sender: {} }), false);
+    island.setEnabled(false); island.setEnabled(true);
+    assert.equal(attempts, 2, 'turning the setting off and on tries again');
+  } finally { console.error = quiet; }
+});

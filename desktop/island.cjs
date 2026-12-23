@@ -24,7 +24,11 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
   // The menu-bar display (where the notch is); the cursor's display if the platform cannot say.
   const primary = () => screen.getPrimaryDisplay?.() ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const display = () => screen.getAllDisplays?.().find(d => d.id === displayId) ?? primary();
-  const place = () => { if (window && !window.isDestroyed()) window.setBounds(islandBounds(size, display())); };
+  // The island is an extra: nothing it does may throw into the timer feed or the main window's IPC.
+  // A window that fails to open is not retried until the person turns the setting off and on again.
+  let failed = false;
+  const safely = (fn, fallback) => { try { return fn(); } catch (error) { failed = true; try { close(); } catch { window = null; } console.error('[island]', error); return fallback; } };
+  const place = () => safely(() => { if (window && !window.isDestroyed()) window.setBounds(islandBounds(size, display())); });
   const metrics = () => place();
   function close() { if (window && !window.isDestroyed()) window.destroy(); window = null; }
   function open() {
@@ -55,14 +59,14 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     created.once('ready-to-show', () => { if (!created.isDestroyed()) created.showInactive(); });
     void created.loadURL(ISLAND_URL).catch(() => { if (window === created) close(); });
   }
-  const sync = () => { if (enabled === true && wanted) open(); else close(); };
+  const sync = () => safely(() => { if (enabled === true && wanted && !failed) open(); else close(); });
   return {
-    setEnabled(value) { if (typeof value !== 'boolean') return false; enabled = value; sync(); return true; },
+    setEnabled(value) { if (typeof value !== 'boolean') return false; if (value !== enabled) failed = false; enabled = value; sync(); return true; },
     setWanted(value) { wanted = !!value; sync(); },
     resize(value) { if (!validSize(value)) return false; size = clampSize(value); place(); return true; },
     close,
-    send(channel, value) { if (window && !window.isDestroyed()) window.webContents.send(channel, value); },
-    trusted(event) { return !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL; },
+    send(channel, value) { safely(() => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); }); },
+    trusted(event) { return safely(() => !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL, false); },
     snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible(), enabled } : { enabled, open: false },
   };
 }
