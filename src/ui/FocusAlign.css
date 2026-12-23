@@ -1,0 +1,52 @@
+/* Focus actions on one centre line and one column.
+   Before a block starts, the pin, Start and the short-start chip are the same width and stack with the same gap;
+   the two small extras (leave a next step, More) hang off the right edge in one column, the same size.
+   Once a block has started, Start/Pause sits in the middle column of a 1fr-auto-1fr grid, so it stays under the
+   timer whether there are two controls on one side and three on the other. */
+.focus-center {
+  --focus-col: min(256px, calc(100% - 2 * (var(--focus-extra) + 8px)));
+  --focus-gap: clamp(10px, calc(10px + (100dvh - 820px) * .1), 18px);
+  --focus-pill: 36px;
+  --focus-extra: 36px; /* also reserved either side of the column, so the hanging extras stay on a 320px phone */
+}
+
+/* ---- controls ---- */
+.focus-center .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: var(--focus-gap); position: relative; }
+.focus-center .controls.idle::before { display: none; }
+.controls-side { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.controls-before { justify-self: end; }
+.controls-after { justify-self: start; }
+.focus-center .controls .iconbtn.primary { margin-inline: 0; }
+/* Text controls in the row (Stop, End session) match the height of their neighbours. */
+.focus-center .controls-side > .btn { min-height: 44px; }
+
+/* Before the first start: Start is the full column, More hangs to its right. */
+.focus-center .controls.idle { display: block; width: var(--focus-col); }
+.focus-center .controls.idle .controls-before { display: none; }
+.focus-center .controls.idle .iconbtn.primary { width: 100%; }
+/* No transform or z-index here: either would trap the More menu's popover under the rows that follow. */
+.focus-center .controls.idle .controls-after { position: absolute; left: calc(100% + 8px); top: 0; bottom: 0; }
+.focus-center .controls.idle .iconbtn.controls-more-toggle { width: var(--focus-extra); height: var(--focus-extra); }
+
+/* ---- pinned next action ---- */
+@media (min-width: 701px) {
+  .focus-center > .next-action .next-action-buttons { position: relative; width: var(--focus-col); max-width: 100%; margin-inline: auto; flex-wrap: nowrap; gap: 8px; }
+  .focus-center > .next-action .next-action-buttons > .btn:not(.next-action-leave) { flex: 1 1 0; min-width: 0; min-height: var(--focus-pill); justify-content: center; padding-inline: 8px; white-space: nowrap; }
+  :root .focus-center > .next-action .next-action-buttons-closeout > .next-action-leave { left: calc(100% + 8px); width: var(--focus-extra); height: var(--focus-extra); display: grid; place-items: center; padding: 0; }
+}
+
+/* ---- short start and the other single actions under the controls ---- */
+.focus-center .start-support, .focus-center .quick-start { margin-top: var(--focus-gap); }
+.focus-center .tiny-chip { width: var(--focus-col); max-width: 100%; }
+.focus-center .tiny-chip .btn { min-height: var(--focus-pill); }
+.focus-center .tiny-chip .btn:first-child { flex: 1 1 auto; justify-content: center; }
+.focus-center .tiny-chip .tiny-menu-toggle { flex: none; width: var(--focus-extra); justify-content: center; padding-inline: 0; }
+/* "Explain from memory in Notes" no longer touches the row above it. */
+.focus-center > .btn.small.chrome { margin-top: var(--focus-gap); min-height: var(--focus-pill); min-width: var(--focus-col); justify-content: center; }
+.focus-center > .park-chip { margin-top: var(--focus-gap); }
+
+/* Phones keep the wrapping row: the sides dissolve so every control is its own flex item. */
+@media (max-width: 600px) {
+  :root:not([data-desktop="true"]) .focus-center .controls:not(.idle) { display: flex; flex-wrap: wrap; justify-content: center; }
+  :root:not([data-desktop="true"]) .focus-center .controls:not(.idle) .controls-side { display: contents; }
+}
