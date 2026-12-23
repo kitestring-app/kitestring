@@ -15,6 +15,7 @@ import { Icon } from "./icons";
 import { FACES } from "./timer/faces";
 import { openPip } from "./pip";
 import "./FocusView.css";
+import "./FocusAlign.css";
 import { QuoteLine } from "./QuoteLine";
 
 import { parked } from "../state/parked";
@@ -130,21 +131,26 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
       {reminder && <p className="muted small" role="status">{reminder}</p>}
       {/* Before a block starts, Start stands alone. Reset and skip join once there is something to reset or skip;
           the floating timer (and park, until a block runs) wait under More. */}
+      {/* Three columns: Start/Pause stays on the timer's centre line however many controls sit either side of it. */}
       <div className={`controls chrome ${started ? "" : "idle"}`}>
-        {started && <>
-          <button className="iconbtn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.reset()} aria-label="Reset this session · R">
-            <Icon.reset />
-          </button>
-          <button className="iconbtn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.skip()} aria-label={t.mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"}>
-            {t.mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
-          </button>
-        </>}
+        <div className="controls-side controls-before">
+          {started && <>
+            <button className="iconbtn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.reset()} aria-label="Reset this session · R">
+              <Icon.reset />
+            </button>
+            <button className="iconbtn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.skip()} aria-label={t.mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"}>
+              {t.mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
+            </button>
+          </>}
+        </div>
         <button className="iconbtn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.toggle()} aria-label={v.running ? "Pause · Space" : "Start · Space"}>
           {v.running ? <Icon.pause /> : <Icon.play />}
         </button>
-        {v.running && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
-        <MoreControls park={v.running ? undefined : onPark} onPipError={setPipMsg} />
-        {!v.hardLocked && <EndSessionControl />}
+        <div className="controls-side controls-after">
+          {v.running && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
+          <MoreControls park={v.running ? undefined : onPark} onPipError={setPipMsg} />
+          {!v.hardLocked && <EndSessionControl />}
+        </div>
       </div>
       <FocusCardSlot override={closeOut} onChooseTask={onChooseTask} onRecall={onRecall} />
       <StartSupport />
