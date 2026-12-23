@@ -163,4 +163,9 @@ test('only well-formed desktop requests and allowlisted settings can cross the s
   assert.equal(validControlResult({ ok: true, session: SESSION, lengths: { focus: 30, break: 7.5, longBreak: 15, rounds: 4 } }), true);
   for (const lengths of [{ focus: 30, break: 601, longBreak: 15, rounds: 4 }, { focus: 30, break: 7.5, longBreak: 15, rounds: 4.5 }, { focus: '30', break: 5, longBreak: 15, rounds: 4 }])
     assert.equal(validControlResult({ ok: true, session: SESSION, lengths }), false);
+  // A stored volume may hold more decimals than a command may set; it is still reported.
+  assert.equal(validControlResult({ ok: true, session: SESSION, settings: { alertVolume: 0.1234, tickVolume: 0.25 } }), true);
+  assert.equal(validCommand({ command: 'settings', name: 'alertVolume', value: 0.1234 }), false);
+  for (const alertVolume of [1.5, -0.1, '0.5', NaN])
+    assert.equal(validControlResult({ ok: true, session: SESSION, settings: { alertVolume } }), false);
 });

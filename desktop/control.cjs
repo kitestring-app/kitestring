@@ -71,7 +71,8 @@ const RESULTS = {
   taskId: v => text(v, 64),
   // Saved lengths may hold fractions of a minute (an imported backup or sync), so a reply is checked by range, not as a whole number.
   lengths: v => isObj(v) && Object.keys(v).length === 4 && [v.focus, v.break, v.longBreak].every(n => finite(n) && n >= 1 && n <= 600) && LENGTHS.rounds(v.rounds),
-  settings: v => isObj(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => settingName(k) && SETTINGS[k](v[k])),
+  // A stored volume may carry more decimals than a command may set; the reply reports it as kept.
+  settings: v => isObj(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => settingName(k) && (SETTINGS[k] === volume ? finite(v[k]) && v[k] <= 1 : SETTINGS[k](v[k]))),
   tasks: v => Array.isArray(v) && v.every(t => isObj(t) && Object.keys(t).length === 3 && text(t.id, 64) && text(t.title, 500) && typeof t.current === 'boolean'),
   stats: v => isObj(v) && Object.keys(v).length === 2 && [v.minutes, v.blocks].every(n => Number.isSafeInteger(n) && n >= 0),
 };
