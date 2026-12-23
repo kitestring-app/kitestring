@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   onAudioState: (callback) => subscribe('desktop:audio-state', callback),
   floatTimer: (open) => open === false ? floatTimer(false) : Promise.resolve(false),
   showMain: () => ipcRenderer.send('desktop:show-main'),
+  resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
   timerControl: (action) => { if (validTimerCommand(action) || action === 'endSession') return ipcRenderer.invoke('desktop:timer-control', action); return Promise.resolve({ ok: false, reason: 'invalid-command' }); },
 } : {
   platform: process.platform,
@@ -33,6 +34,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   }),
   getSecureDns: () => ipcRenderer.invoke('desktop:dns-get'),
   setSecureDns: (url) => ipcRenderer.invoke('desktop:dns-set', url),
+  setTopIsland: (enabled) => { if (typeof enabled === 'boolean') ipcRenderer.send('desktop:island-enabled', enabled); },
   setFloatingPreferences: (value) => ipcRenderer.invoke('desktop:floating-preferences', value),
   onFloatingPreferences: (callback) => subscribe('desktop:floating-preferences', callback),
   publishAudioState: (value) => ipcRenderer.send('desktop:audio-state', value),

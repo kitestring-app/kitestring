@@ -59,3 +59,20 @@
 
 /* Over the system blur, type needs its own lift to stay crisp. */
 html:not(.theme-light).native-mini .mini-timer :is(.mini-digits, .mini-state, .mini-paused) { text-shadow: 0 1px 2px rgb(0 0 0 / 30%); }
+
+/* Remote row: pause/start, skip and music on the left, volume on the right, all in one line so the window stays small. */
+.mini-bar { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; }
+.mini-bar .mini-volume { flex: 1; min-width: 0; margin-top: 0; gap: 4px; }
+.mini-controls { display: inline-flex; align-items: center; gap: 4px; flex: none; margin: 0 auto; }
+.mini-bar:has(.mini-volume) .mini-controls { margin: 0; }
+.mini-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.mini-btn svg { width: 15px; height: 15px; }
+.mini-btn.primary { background: var(--state); color: var(--state-ink, #ffffff); }
+.mini-btn[aria-pressed="true"] { color: var(--state); }
+.mini-btn:disabled { opacity: .45; cursor: not-allowed; }
+@media (hover: hover) { .mini-btn:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 18%, transparent); } }
+@media (max-height: 200px) { .mini-bar { margin-top: 2px; } }
+/* What is playing, one quiet line; it hides when the window is too short for it. */
+.mini-track { max-width: 90%; font-size: 11px; line-height: 14px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-track.is-playing::before { content: "\266A  "; color: var(--state); }
+@media (max-height: 179px) { .mini-track { display: none; } }

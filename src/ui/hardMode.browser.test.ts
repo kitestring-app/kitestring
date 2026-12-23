@@ -132,7 +132,8 @@ describe.skipIf(!chromePath || process.env.HARD_MODE_BROWSER !== "1")("hard mode
     if (mini) {
       // 6d37432 makes the floating timer display-only, so it cannot bypass Hard mode.
       const buttons = await evaluate("[...document.querySelectorAll('.mini-timer button')].map(b => b.getAttribute('aria-label'))");
-      expect(buttons).toEqual(native ? ["Close floating timer", expect.stringMatching(/Open Kitestring$/), "Mute audio"] : []);
+      expect(buttons).toEqual([...native ? ["Close floating timer", expect.stringMatching(/Open Kitestring$/)] : [], "Pause timer", "Skip to next", ...native ? ["Mute audio"] : []]);
+      expect(await evaluate("[...document.querySelectorAll('.mini-controls button')].map(b => b.disabled)")).toEqual([true, true]);
       expect(await evaluate("document.querySelector('.mini-lock') !== null")).toBe(true);
       if (native) await evaluate("document.querySelector('.mini-digits').click()");
       else await evaluate("import('/src/ui/hardMode.browser-fixture.tsx').then(f => f.restoreMain())");

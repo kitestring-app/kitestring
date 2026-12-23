@@ -15,11 +15,14 @@ function validAudioCommand(value) {
       Object.keys(value).length === 1 && ['mute', 'toggle'].includes(value.action));
 }
 function validAudioState(value) {
-  return value && typeof value === 'object' && Object.keys(value).length === 4 &&
+  const keys = value && typeof value === 'object' ? Object.keys(value).length : 0;
+  return value && typeof value === 'object' && (keys === 4 || (keys === 5 && typeof value.label === 'string' && value.label.length <= 80)) &&
     Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     ['muted', 'playing', 'available'].every(key => typeof value[key] === 'boolean');
 }
-function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarVisible = () => {} }) {
+function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarVisible = () => {}, sendAudio = () => {} }) {
+  // Last audio state the dashboard published: lets the tray offer music play/pause without opening the app.
+  let audio = null;
   // A startup mirror avoids briefly creating a hidden tray before IndexedDB loads.
   // The renderer remains the settings source once it connects.
   const saved = readJSON(stateFile);
@@ -93,6 +96,13 @@ function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarV
       apply({ ...state, floatingTimer: false }, false);
       return true;
     },
+    setAudio(value) { audio = validAudioState(value) ? { ...value } : null; },
+    /** Tray items for whatever is loaded in Sounds: one play/pause line named after the track. */
+    audioMenu() {
+      if (!audio?.available) return [];
+      const name = audio.label ? ` — ${audio.label}` : '';
+      return [{ label: `${audio.playing ? 'Pause Music' : 'Play Music'}${name}`.slice(0, 90), click: () => sendAudio({ action: 'toggle' }) }];
+    },
     setStatus(value) { status = value; refreshTray(); },
     refreshTray,
     snapshot: () => ({ ...state }),
@@ -107,7 +117,7 @@ function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarV
 function registerFloatingControls(ipc, { trustedMain, floating, controls, sendMain }) {
   ipc.handle('desktop:floating-preferences', (event, value) => trustedMain(event) ? controls.sync(value) : false);
   ipc.on('desktop:audio-control', (event, value) => { if (floating.trusted(event) && validAudioCommand(value)) sendMain('desktop:audio-action', value); });
-  ipc.on('desktop:audio-state', (event, value) => { if (trustedMain(event) && validAudioState(value)) floating.send('desktop:audio-state', value); });
+  ipc.on('desktop:audio-state', (event, value) => { if (trustedMain(event) && validAudioState(value)) { controls.setAudio?.(value); floating.send('desktop:audio-state', value); } });
   ipc.on('desktop:audio-request', event => { if (floating.trusted(event)) sendMain('desktop:audio-request'); });
 }
 module.exports = { DEFAULT_FLOATING_PREFERENCES, validPreferences, validAudioCommand, validAudioState, createFloatingControls, registerFloatingControls };

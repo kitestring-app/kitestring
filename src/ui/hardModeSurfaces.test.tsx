@@ -58,12 +58,14 @@ beforeEach(async () => {
   timerActions.start();
 });
 afterEach(() => { transitionStore.dismiss(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-it.each([false, true])("floating timer (native=%s) shows the Hard mode lock, exposes no timer actions, and keeps direct calls guarded", async native => {
+it.each([false, true])("floating timer (native=%s) shows the Hard mode lock, disables pause and skip, and keeps direct calls guarded", async native => {
   const original = timer.get();
   const tree = elements(MiniTimer({ native }));
   const display = tree.find(el => el.props.className === "mini-digits")!.props.children;
   expect(display).toMatch(/^\d{2}:\d{2}$/);
-  expect(tree.filter(el => el.type === "button").map(el => el.props["aria-label"])).toEqual(native ? ["Close floating timer", `${display}. Open Kitestring`, "Mute audio"] : []);
+  const buttons = tree.filter(el => el.type === "button");
+  expect(buttons.map(el => el.props["aria-label"])).toEqual([...native ? ["Close floating timer", `${display}. Open Kitestring`] : [], "Pause timer", "Skip to next", ...native ? ["Mute audio"] : []]);
+  for (const button of buttons.filter(el => /Pause timer|Skip to next/.test(el.props["aria-label"] ?? ""))) expect(button.props).toMatchObject({ disabled: true });
   const html = renderToStaticMarkup(<MiniTimer native={native} />);
   expect(html).toContain('title="Hard mode: this block runs to the end"');
   expect(html).not.toContain("End session");

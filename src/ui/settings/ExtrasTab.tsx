@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../../lib/store";
-import { effectiveDefaultTab, floatingGlass, localPreferences, localPreferencesUpdate, settings, settingsUpdate, windowEvents, type Settings, type SettingsTab, type WindowEndAction, type WindowStartAction } from "../../state/settings";
+import { effectiveDefaultTab, floatingGlass, topIsland, localPreferences, localPreferencesUpdate, settings, settingsUpdate, windowEvents, type Settings, type SettingsTab, type WindowEndAction, type WindowStartAction } from "../../state/settings";
 import { Choices, Toggle } from "./SettingsDrawer";
 import { GlobalHotkeysCard } from "./GlobalHotkeysCard";
 import { MENU_BAR_LENGTHS, menuBarText } from "../../state/menuBar";
@@ -11,6 +11,7 @@ export function ExtrasTab() {
   const x = useStore(settings, (s) => s.extras);
   const local = useStore(localPreferences);
   const glass = useStore(floatingGlass);
+  const island = useStore(topIsland);
   const win = useStore(windowEvents);
   const bar = useStore(menuBarText);
   const barText = local.showMenuBar && local.menuBarTime;
@@ -24,6 +25,7 @@ export function ExtrasTab() {
       {window.desktop?.setGlobalHotkeys && !window.desktop.mini && <GlobalHotkeysCard />}
       {window.desktop?.floatTimer && <div className="card">
         <h3>Floating timer & menu bar</h3>
+        {window.desktop.setTopIsland && <Toggle title="Island at the top of the screen" help="While a block or music is live, a small pill under the menu bar shows the time with pause, skip and music, over every app." checked={island.enabled} onChange={enabled => topIsland.set({ enabled })} />}
         <Toggle title="Floating timer" help="Keep a small timer on every desktop." checked={local.floatingTimer} onChange={v => localPreferencesUpdate({ floatingTimer: v })} />
         <Toggle title="Keep floating timer on top" help="Keep the timer above other windows." checked={local.floatingOnTop} onChange={v => localPreferencesUpdate({ floatingOnTop: v })} />
         <label className="opt floating-glass">
