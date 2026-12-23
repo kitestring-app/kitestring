@@ -46,7 +46,7 @@ test('audio relay validates source, shape and ranges without creating audio in m
   h.ipc.emit('desktop:audio-state', 'main', { ...state, playing: 'yes' });
   h.ipc.emit('desktop:audio-request', 'foreign');
   assert.deepEqual(h.calls, []);
-  for (const command of [{ action: 'volume', value: 0 }, { action: 'volume', value: 1 }, { action: 'mute' }, { action: 'toggle' }]) {
+  for (const command of [{ action: 'volume', value: 0 }, { action: 'volume', value: 1 }, { action: 'mute' }, { action: 'toggle' }, { action: 'next' }]) {
     h.ipc.emit('desktop:audio-control', 'mini', command);
     assert.deepEqual(h.calls.at(-1), ['main', 'desktop:audio-action', command]);
   }
@@ -112,4 +112,32 @@ test('tray offers music play/pause named after the track, only once the dashboar
   assert.equal(h.controls.audioMenu()[0].label, 'Play Music');
   h.ipc.emit('desktop:audio-state', 'main', { volume: 0.5, muted: false, playing: false, available: false });
   assert.deepEqual(h.controls.audioMenu(), []);
+});
+
+test('audio state carries the song, colour and cover to the remotes, and rejects anything malformed', () => {
+  const h = fixture();
+  const base = { volume: 0.5, muted: false, playing: true, available: true };
+  const rich = { ...base, label: 'Chillsynth', kind: 'radio', title: 'Resonance', detail: 'HOME \u00b7 Chillsynth', art: 'https://img.example.com/cover.jpg', hue: 266, glyph: 'sparkles', next: true };
+  h.ipc.emit('desktop:audio-state', 'main', rich);
+  assert.deepEqual(h.calls.at(-1), ['mini', 'desktop:audio-state', rich]);
+  const menu = h.controls.audioMenu();
+  assert.deepEqual(menu.map(item => item.label), ['\u266a Resonance \u00b7 HOME \u00b7 Chillsynth', 'Pause Music \u2014 Chillsynth', 'Next Station']);
+  assert.equal(menu[0].enabled, false);
+  menu[2].click();
+  assert.deepEqual(h.calls.at(-1), ['audio', { action: 'next' }]);
+  const before = h.calls.length;
+  for (const bad of [{ kind: 'video' }, { title: '' }, { title: 'x'.repeat(121) }, { detail: 5 }, { art: 'http://img.example.com/a.jpg' }, { art: 'https://user:pw@img.example.com/a.jpg' }, { art: 'javascript:alert(1)' },
+    { hue: 360 }, { hue: 1.5 }, { glyph: 'Bad Glyph' }, { next: false }, { extra: 1 }]) h.ipc.emit('desktop:audio-state', 'main', { ...base, ...bad });
+  const { volume: _volume, ...missing } = base;
+  h.ipc.emit('desktop:audio-state', 'main', missing);
+  assert.equal(h.calls.length, before);
+});
+
+test('audio levels reach the remotes only from the dashboard, as a few bounded integers', () => {
+  const h = fixture();
+  for (const bad of [null, [], [1.5], [101], [-1], ['9'], Array(9).fill(1), { 0: 1 }]) h.ipc.emit('desktop:audio-levels', 'main', bad);
+  h.ipc.emit('desktop:audio-levels', 'mini', [10, 20]);
+  assert.deepEqual(h.calls, []);
+  h.ipc.emit('desktop:audio-levels', 'main', [0, 40, 100, 7]);
+  assert.deepEqual(h.calls.at(-1), ['mini', 'desktop:audio-levels', [0, 40, 100, 7]]);
 });

@@ -4,6 +4,7 @@ import { settings } from "../state/settings";
 import { useTimerView } from "../state/timer";
 import { SEGMENT_LABEL } from "../state/timerEngine";
 import { currentTask, tasks } from "../state/tasks";
+import { RemoteBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import { useLook } from "./Look";
@@ -80,12 +81,18 @@ export function TopIsland() {
         </div>
         {audio.available && <>
           <span className="island-sep" aria-hidden="true" />
-          <div className="island-part island-audio">
-            <button type="button" className="island-btn" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
+          <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
+            <button type="button" className="island-btn island-now" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
               onClick={() => window.desktop?.audioControl?.({ action: "toggle" })}>
-              {audio.playing ? <span className="island-bars" aria-hidden="true"><i /><i /><i /></span> : <Icon.music />}
+              <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
+              {audio.playing ? <RemoteBars className="island-live" count={4} playing /> : <Icon.play />}
             </button>
-            {audio.label && <span className="island-track island-extra">{audio.label}</span>}
+            {(audio.title || audio.label) && <span className="island-track island-extra">
+              <b>{audio.title || audio.label}</b>
+              {audio.detail && <span>{audio.detail}</span>}
+            </span>}
+            {audio.next && <button type="button" className="island-btn island-extra" aria-label="Next radio station" title="Next station"
+              onClick={() => window.desktop?.audioControl?.({ action: "next" })}><Icon.skip /></button>}
           </div>
         </>}
       </div>

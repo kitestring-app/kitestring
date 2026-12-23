@@ -12,13 +12,31 @@ function validPreferences(value) {
 function validAudioCommand(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
     (value.action === 'volume' ? Object.keys(value).length === 2 && Number.isFinite(value.value) && value.value >= 0 && value.value <= 1 :
-      Object.keys(value).length === 1 && ['mute', 'toggle'].includes(value.action));
+      Object.keys(value).length === 1 && ['mute', 'toggle', 'next'].includes(value.action));
 }
+// What may ride along with the four base fields. Each is optional; anything else rejects the whole state.
+const text = max => value => typeof value === 'string' && value.length > 0 && value.length <= max;
+// Cover art is a plain HTTPS address with no credentials; the renderer's CSP decides which hosts may load.
+const artUrl = value => { if (typeof value !== 'string' || value.length > 400) return false; try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; } };
+const AUDIO_EXTRAS = Object.freeze({
+  label: value => typeof value === 'string' && value.length <= 80,
+  kind: value => ['radio', 'mix', 'music'].includes(value),
+  title: text(120), detail: text(120), art: artUrl,
+  hue: value => Number.isInteger(value) && value >= 0 && value < 360,
+  glyph: value => typeof value === 'string' && /^[a-z0-9-]{1,32}$/.test(value),
+  next: value => value === true,
+});
+const AUDIO_BASE = ['volume', 'muted', 'playing', 'available'];
 function validAudioState(value) {
-  const keys = value && typeof value === 'object' ? Object.keys(value).length : 0;
-  return value && typeof value === 'object' && (keys === 4 || (keys === 5 && typeof value.label === 'string' && value.label.length <= 80)) &&
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return AUDIO_BASE.every(key => keys.includes(key)) && keys.every(key => AUDIO_BASE.includes(key) || (Object.hasOwn(AUDIO_EXTRAS, key) && AUDIO_EXTRAS[key](value[key]))) &&
     Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     ['muted', 'playing', 'available'].every(key => typeof value[key] === 'boolean');
+}
+/** A handful of 0-100 band levels for the remotes' bars. */
+function validAudioLevels(value) {
+  return Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(v => Number.isInteger(v) && v >= 0 && v <= 100);
 }
 function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarVisible = () => {}, sendAudio = () => {} }) {
   // Last audio state the dashboard published: lets the tray offer music play/pause without opening the app.
@@ -101,7 +119,10 @@ function createFloatingControls({ floating, tray, notify, stateFile, setMenuBarV
     audioMenu() {
       if (!audio?.available) return [];
       const name = audio.label ? ` — ${audio.label}` : '';
-      return [{ label: `${audio.playing ? 'Pause Music' : 'Play Music'}${name}`.slice(0, 90), click: () => sendAudio({ action: 'toggle' }) }];
+      // The song itself, when the station names it, as a line you can read without opening anything.
+      const song = audio.title ? [{ label: `♪ ${audio.title}${audio.detail ? ` · ${audio.detail}` : ''}`.slice(0, 90), enabled: false }] : [];
+      return [...song, { label: `${audio.playing ? 'Pause Music' : 'Play Music'}${name}`.slice(0, 90), click: () => sendAudio({ action: 'toggle' }) },
+        ...audio.next ? [{ label: 'Next Station', click: () => sendAudio({ action: 'next' }) }] : []];
     },
     setStatus(value) { status = value; refreshTray(); },
     refreshTray,
@@ -118,6 +139,8 @@ function registerFloatingControls(ipc, { trustedMain, floating, controls, sendMa
   ipc.handle('desktop:floating-preferences', (event, value) => trustedMain(event) ? controls.sync(value) : false);
   ipc.on('desktop:audio-control', (event, value) => { if (floating.trusted(event) && validAudioCommand(value)) sendMain('desktop:audio-action', value); });
   ipc.on('desktop:audio-state', (event, value) => { if (trustedMain(event) && validAudioState(value)) { controls.setAudio?.(value); floating.send('desktop:audio-state', value); } });
+  // Levels are a firehose by design (about ten a second): forwarded as they come, never stored.
+  ipc.on('desktop:audio-levels', (event, value) => { if (trustedMain(event) && validAudioLevels(value)) floating.send('desktop:audio-levels', value); });
   ipc.on('desktop:audio-request', event => { if (floating.trusted(event)) sendMain('desktop:audio-request'); });
 }
-module.exports = { DEFAULT_FLOATING_PREFERENCES, validPreferences, validAudioCommand, validAudioState, createFloatingControls, registerFloatingControls };
+module.exports = { DEFAULT_FLOATING_PREFERENCES, validPreferences, validAudioCommand, validAudioState, validAudioLevels, createFloatingControls, registerFloatingControls };

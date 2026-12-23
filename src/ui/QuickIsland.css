@@ -89,3 +89,18 @@
 /* Keep the Mac island inside its window's width cap (560px including padding). */
 .island.top-island { max-width: 540px; }
 .top-island .island-task { max-width: 160px; }
+
+/* What is playing: a tile in the source's colour (cover art when the station has one) beside bars that follow the
+   sound. Hover or focus unfolds the song and who is playing it, and Next for radio. */
+.island-btn.island-now { width: auto; gap: 6px; padding: 0 9px 0 4px; border-radius: 999px; }
+.island-now .tone-tile { border-radius: 50%; }
+.island-now > svg { width: 14px; height: 14px; }
+.island-live { width: 15px; height: 14px; color: var(--tone-ink, var(--state)); }
+.island.is-playing .island-now .tone-tile { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent); }
+.island .island-track { display: inline-flex !important; flex-direction: column; justify-content: center; align-items: stretch; gap: 1px; line-height: 1.15; text-align: left; min-width: 0; }
+.island-track > * { white-space: nowrap; min-width: 0; }
+.island-track b { font-size: 12.5px; font-weight: 600; color: var(--island-ink, var(--fg)); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.island-track span { font-size: 10.5px; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.island-track b:only-child { font-size: 13px; font-weight: 500; color: var(--fg-dim); }
+.island:is(:hover, :focus-within) .island-track.island-extra, .island-solo .island-track.island-extra { max-width: 210px; }
+@media (hover: none) { .island-track.island-extra { max-width: 150px; } }

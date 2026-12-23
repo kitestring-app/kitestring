@@ -15,7 +15,7 @@ beforeEach(async () => {
   await localPreferencesReady;
   localPreferencesUpdate({ muted: false });
   settings.set(DEFAULT_SETTINGS);
-  radioPlayer.state.set({ stationId: null, status: "idle", track: null, error: "" });
+  radioPlayer.state.set({ stationId: null, status: "idle", track: null, info: null, history: [], since: null, error: "" });
   vi.stubGlobal("window", { desktop: {
     publishAudioState: publish,
     onAudioAction: (fn: typeof command) => { command = fn; return unsubscribe; },
@@ -40,7 +40,7 @@ it("changes the shared volume, restores the last audible level, and answers a ne
 });
 it("pauses and resumes the main-window mix and radio together", () => {
   const mix = { playing: true, available: true, toggle: () => { mix.playing = !mix.playing; } };
-  radioPlayer.state.set({ stationId: "nightride", status: "playing", track: null, error: "" });
+  radioPlayer.state.set({ stationId: "nightride", status: "playing", track: null, info: null, history: [], since: null, error: "" });
   const pause = vi.spyOn(radioPlayer, "pause").mockImplementation(() => { radioPlayer.state.set(s => ({ ...s, status: "paused" })); });
   const toggle = vi.spyOn(radioPlayer, "toggle").mockImplementation(() => {});
   useFloatingAudio(mix);
@@ -69,4 +69,21 @@ it("retains mute and the saved master when the audio controller remounts", () =>
   command({ action: "mute" });
   expect(settings.get().sounds.master).toBe(0.42);
   expect(localPreferences.get().muted).toBe(false);
+});
+
+it("describes the radio with its song, colour and Next, and the mix with its layers", async () => {
+  const { audioRemote } = await import("./floatingControls");
+  const next = vi.spyOn(radioPlayer, "next").mockImplementation(() => {});
+  const mix = { playing: true, available: true, label: "Rain + Café", kind: "mix" as const, detail: "2 layers · ambient mix", hue: 196, glyph: "cloud-rain", toggle: vi.fn() };
+  useFloatingAudio(mix);
+  expect(audioRemote.get()).toMatchObject({ kind: "mix", title: "Rain + Café", detail: "2 layers · ambient mix", hue: 196, next: false });
+  expect(publish).toHaveBeenLastCalledWith({ volume: 0.7, muted: false, playing: true, available: true, label: "Rain + Café", kind: "mix", detail: "2 layers · ambient mix", hue: 196, glyph: "cloud-rain" });
+  command({ action: "next" });
+  expect(next).not.toHaveBeenCalled(); // Next only ever changes station
+  radioPlayer.state.set({ stationId: "chillsynth", status: "playing", track: "HOME — Resonance", info: { artist: "HOME", title: "Resonance" }, history: [], since: 1, error: "" });
+  expect(audioRemote.get()).toMatchObject({ kind: "radio", label: "Chillsynth", title: "Resonance", detail: "HOME · Chillsynth", art: "", next: true });
+  expect(publish.mock.lastCall![0]).toMatchObject({ label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", next: true });
+  expect(publish.mock.lastCall![0]).not.toHaveProperty("art");
+  command({ action: "next" });
+  expect(next).toHaveBeenCalledOnce();
 });

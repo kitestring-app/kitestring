@@ -1,5 +1,6 @@
-import { INITIAL_RADIO, RADIO_STATIONS, parseIcecast, parseNightride, radioVolume, restoreRadio, selectRadioStations } from "../data/radio";
-import type { RadioPreferences, RadioStation } from "../data/radio";
+import { INITIAL_RADIO, RADIO_STATIONS, nightrideTrack, polledTrack, radioVolume, restoreRadio, selectRadioStations, trackLabel } from "../data/radio";
+import type { RadioPreferences, RadioStation, RadioTrack } from "../data/radio";
+import { radioGraph, releaseRadioTap, tapRadioElement } from "./levels";
 import { createStore } from "../lib/store";
 import type { Store } from "../lib/store";
 
@@ -22,20 +23,32 @@ export const nowPlaying = liveStore<"radio" | "embed" | null>("nowPlaying", null
 export interface RadioPlayback {
   stationId: string | null;
   status: "idle" | "loading" | "playing" | "paused" | "error";
+  /** "Artist — Title" while the station reports one. */
   track: string | null;
+  /** The same song in parts, with cover art and listener count where the station publishes them. */
+  info: RadioTrack | null;
+  /** Songs heard since this station started, newest first. Kept in memory only. */
+  history: readonly { label: string; at: number }[];
+  /** When the current connection went live (ms), for "on air for…". */
+  since: number | null;
   error: string;
 }
-const INITIAL_PLAYBACK: RadioPlayback = { stationId: null, status: "idle", track: null, error: "" };
+const INITIAL_PLAYBACK: RadioPlayback = { stationId: null, status: "idle", track: null, info: null, history: [], since: null, error: "" };
+const HISTORY = 4;
 
 interface RadioDependencies {
   audio: () => HTMLAudioElement;
   events: (url: string) => EventSource;
   fetch: typeof fetch;
+  /** Routes the element through an analyser for visuals. False means "left untouched". */
+  tap: (audio: HTMLAudioElement) => boolean;
+  now: () => number;
 }
 
 export class RadioPlayer {
   readonly state = liveStore<RadioPlayback>("radioPlayback", INITIAL_PLAYBACK);
   private audio: HTMLAudioElement | null = null;
+  private tapped = false;
   private masterVolume = 1;
   private generation = 0;
   private cleanup = () => {};
@@ -46,7 +59,7 @@ export class RadioPlayer {
   constructor(deps: Partial<RadioDependencies> = {}) {
     this.deps = {
       audio: () => new Audio(), events: (url) => new EventSource(url),
-      fetch: (...args) => fetch(...args), ...deps,
+      fetch: (...args) => fetch(...args), tap: tapRadioElement, now: () => Date.now(), ...deps,
     };
     this.unsubscribeOwner = nowPlaying.subscribe(() => {
       if (nowPlaying.get() !== "radio") this.pause();
@@ -67,14 +80,18 @@ export class RadioPlayer {
     this.stopTransport();
     const generation = this.generation;
     const current = () => generation === this.generation;
-    this.state.set({ stationId: id, status: "loading", track: null, error: "" });
+    this.state.set((s) => ({ stationId: id, status: "loading", track: null, info: null, history: s.stationId === id ? s.history : [], since: null, error: "" }));
     radioStore.set((s) => ({ ...s, lastStation: id }));
     nowPlaying.set("radio");
     try {
+      // A tapped element plays silence for a stream without CORS headers, so such a station gets a fresh one.
+      if (this.audio && this.tapped && !station.cors) { this.audio = null; this.tapped = false; releaseRadioTap(); }
       const audio = this.audio ??= this.deps.audio();
       audio.preload = "none";
       if (station.cors) audio.crossOrigin = "anonymous";
       else audio.removeAttribute("crossorigin");
+      if (station.cors && !this.tapped) this.tapped = this.deps.tap(audio);
+      if (this.tapped) radioGraph(true);
       audio.volume = radioVolume(radioStore.get().volume) * this.masterVolume;
       let metadataCleanup: (() => void) | null = null;
       const update = (patch: Partial<RadioPlayback>) => {
@@ -83,12 +100,20 @@ export class RadioPlayer {
       const playing = () => {
         if (!current()) return;
         clearTimeout(timeout);
+        if (this.state.get().since === null) update({ since: this.deps.now() });
         update({ status: "playing", error: "" });
-        metadataCleanup ??= this.metadata(station, (track) => update({ track }));
+        metadataCleanup ??= this.metadata(station, (info) => {
+          if (!current()) return;
+          const track = trackLabel(info);
+          this.state.set((s) => ({
+            ...s, track, info,
+            history: track && s.track && s.track !== track ? [{ label: s.track, at: this.deps.now() }, ...s.history.filter((h) => h.label !== s.track)].slice(0, HISTORY) : s.history,
+          }));
+        });
       };
       const waiting = () => update({ status: "loading" });
       const failed = () => this.fail(generation);
-      const paused = () => update({ status: "paused", track: null });
+      const paused = () => update({ status: "paused", track: null, info: null, since: null });
       const events: [string, () => void][] = [
         ["playing", playing], ["waiting", waiting], ["stalled", waiting],
         ["pause", paused], ["error", failed], ["ended", failed],
@@ -112,7 +137,7 @@ export class RadioPlayer {
 
   pause() {
     this.stopTransport();
-    this.state.set((s) => ({ ...s, status: s.stationId ? "paused" : "idle", track: null, error: "" }));
+    this.state.set((s) => ({ ...s, status: s.stationId ? "paused" : "idle", track: null, info: null, since: null, error: "" }));
     if (nowPlaying.get() === "radio") nowPlaying.set(null);
   }
 
@@ -133,6 +158,8 @@ export class RadioPlayer {
     this.unsubscribeOwner();
     this.unsubscribeVolume();
     this.audio = null;
+    if (this.tapped) releaseRadioTap();
+    this.tapped = false;
   }
 
   private stopTransport() {
@@ -144,28 +171,39 @@ export class RadioPlayer {
       this.audio.removeAttribute("src");
       this.audio.load(); // release the never-ending connection, resume at the live edge
     }
+    if (this.tapped) radioGraph(false);
   }
 
   private fail(generation: number) {
     if (generation !== this.generation) return;
     this.stopTransport();
     if (nowPlaying.get() === "radio") nowPlaying.set(null);
-    this.state.set((s) => ({ ...s, status: "error", track: null, error: "Station could not play. Check your connection, then retry or choose another station." }));
+    this.state.set((s) => ({ ...s, status: "error", track: null, info: null, since: null, error: "Station could not play. Check your connection, then retry or choose another station." }));
   }
 
-  private metadata(station: RadioStation, update: (value: string | null) => void): () => void {
+  private metadata(station: RadioStation, update: (value: RadioTrack | null) => void): () => void {
     const metadata = station.metadata;
     if (!metadata) return () => {};
     if (metadata.kind === "nightride") {
-      try {
-        const events = this.deps.events(metadata.url);
-        events.onmessage = (event) => {
-          const track = parseNightride(event.data, station.id);
-          if (track) update(track); // updates for other stations must not clear this one
-        };
-        events.onerror = () => { events.close(); update(null); };
-        return () => { events.onmessage = null; events.onerror = null; events.close(); };
-      } catch { return () => {}; }
+      // The feed names every Nightride station's song. A dropped connection keeps the last song on screen and
+      // reconnects (the browser retries by itself; if it gives up, we open a fresh one after a pause).
+      let events: EventSource | null = null, retry: ReturnType<typeof setTimeout> | undefined, closed = false;
+      const open = () => {
+        try {
+          const source = events = this.deps.events(metadata.url);
+          source.onmessage = (event) => {
+            const track = nightrideTrack(event.data, station.id);
+            if (track) update(track); // updates for other stations must not clear this one
+          };
+          source.onerror = () => {
+            if (closed || source.readyState !== 2) return;
+            source.onmessage = null; source.onerror = null;
+            retry = setTimeout(open, 15_000);
+          };
+        } catch { /* no feed: the stream still plays */ }
+      };
+      open();
+      return () => { closed = true; clearTimeout(retry); if (events) { events.onmessage = null; events.onerror = null; events.close(); } };
     }
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -175,7 +213,7 @@ export class RadioPlayer {
       const timeout = setTimeout(() => request?.abort(), 8_000);
       try {
         const response = await this.deps.fetch(metadata.url, { signal: request.signal, credentials: "omit" });
-        const track = response.ok ? parseIcecast(await response.json(), station.stream) : null;
+        const track = response.ok ? polledTrack(station, await response.json()) : null;
         if (!stopped) update(track);
       } catch { if (!stopped) update(null); }
       finally {

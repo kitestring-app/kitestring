@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import "./MiniTimer.css";
 import { quickTimer } from "./quickControls";
 import { audioCommand, audioRemote } from "../audio/floatingControls";
+import { AudioBars, RemoteBars, hueStyle } from "./AudioBars";
 import { PAPER_LOOKS, useLook } from "./Look";
 import { useSystemDark } from "./Background";
 import { floatingIsDark, floatingSurfaceAlpha } from "./floatingScheme";
@@ -55,6 +56,8 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
   const local = useStore(audioRemote);
   const music = native ? audio : local;
   const track = music.available ? music.label ?? "" : "";
+  // The song when the station names it, then who is playing it.
+  const song = music.available ? [music.title, music.detail].filter(Boolean).join(" · ") || track : "";
   const started = v.running || v.elapsed > 0 || !!v.state.boundary;
   const stopwatch = v.mode === "stopwatch";
   const segment = v.state.segment as "focus" | "short" | "long";
@@ -74,7 +77,10 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
         ? <button className="mini-digits" aria-label={`${v.display}. Open Kitestring`} onClick={() => window.desktop?.showMain?.()}>{v.display}</button>
         : <div className="mini-digits">{v.display}</div>)}
       {!v.hiddenTime && <div className="mini-progress" aria-hidden="true"><i style={{ width: `${v.progress * 100}%` }} /></div>}
-      {track && <div className={`mini-track${music.playing ? " is-playing" : ""}`} aria-hidden="true">{track}</div>}
+      {song && <div className={`mini-track has-hue${music.playing ? " is-playing" : ""}`} style={hueStyle(music.hue ?? -1)} aria-hidden="true">
+        {music.playing && (native ? <RemoteBars className="mini-live" count={4} playing /> : <AudioBars className="mini-live" count={4} kind={music.kind ?? null} playing />)}
+        <span>{song}</span>
+      </div>}
       <div className="mini-bar">
       <div className="mini-controls" role="group" aria-label="Timer controls">
         <button className="mini-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? "Hard mode: this block runs to the end" : undefined}
@@ -89,6 +95,10 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
         {music.available && <button className="mini-btn" aria-pressed={music.playing} title={track || undefined} aria-label={`${music.playing ? "Pause" : "Play"} ${track || "music and sounds"}`}
           onClick={() => native ? window.desktop?.audioControl?.({ action: "toggle" }) : audioCommand({ action: "toggle" })}>
           <Icon.music />
+        </button>}
+        {music.available && music.next && <button className="mini-btn mini-next" aria-label="Next radio station" title="Next station"
+          onClick={() => native ? window.desktop?.audioControl?.({ action: "next" }) : audioCommand({ action: "next" })}>
+          <Icon.skip />
         </button>}
       </div>
       {native && <div className="mini-volume" role="group" aria-label="Volume">

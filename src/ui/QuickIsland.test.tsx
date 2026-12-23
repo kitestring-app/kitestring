@@ -60,3 +60,13 @@ it("still lets a Hard-mode stopwatch be finished, as on Focus", () => {
   expect(actions.skip).toHaveBeenCalledOnce();
   view.mode = "pomodoro"; (view as { total: number | null }).total = 1500000;
 });
+
+it("shows the song with who plays it, and offers Next only for radio", () => {
+  store.audio = { playing: true, available: true, label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", art: "", hue: 266, glyph: "sparkles", next: true } as typeof store.audio;
+  expect(labels()).toEqual(expect.arrayContaining(["Pause Chillsynth", "Resonance, HOME · Chillsynth. Open Sounds & music", "Next radio station"]));
+  elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Next radio station")!.props.onClick!();
+  expect(command).toHaveBeenCalledWith({ action: "next" });
+  store.audio = { playing: true, available: true, label: "Rain + Café", kind: "mix", title: "Rain + Café", detail: "2 layers · ambient mix", next: false } as typeof store.audio;
+  expect(labels()).not.toContain("Next radio station");
+  expect(labels()).toContain("Rain + Café, 2 layers · ambient mix. Open Sounds & music");
+});

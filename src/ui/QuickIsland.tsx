@@ -3,6 +3,7 @@ import { audioCommand, audioRemote } from "../audio/floatingControls";
 import { settings, settingsUpdate } from "../state/settings";
 import { useTimerView } from "../state/timer";
 import { SEGMENT_LABEL } from "../state/timerEngine";
+import { AudioBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import { quickTimer } from "./quickControls";
@@ -51,13 +52,17 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
         </button>
       </div>
       {showAudio && <span className="island-sep" aria-hidden="true" />}
-      {showAudio && <div className="island-part island-audio">
-        <button type="button" className="island-btn" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} onClick={() => audioCommand({ action: "toggle" })}>
-          {audio.playing ? <span className="island-bars" aria-hidden="true"><i /><i /><i /></span> : <Icon.music />}
+      {showAudio && <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
+        {/* What is playing, at a glance: its tile (cover art when there is some) and bars that follow the sound. */}
+        <button type="button" className="island-btn island-now" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} onClick={() => audioCommand({ action: "toggle" })}>
+          <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
+          {audio.playing ? <AudioBars className="island-live" count={4} kind={audio.kind ?? null} playing /> : <Icon.play />}
         </button>
-        <button type="button" className="island-track island-extra" onClick={onOpenSounds} aria-label={`${audio.label || "Sounds"}. Open Sounds & music`} title="Open Sounds & music">
-          {audio.label || "Sounds"}
+        <button type="button" className="island-track island-extra" onClick={onOpenSounds} aria-label={`${audio.title || audio.label || "Sounds"}${audio.detail ? `, ${audio.detail}` : ""}. Open Sounds & music`} title="Open Sounds & music">
+          <b>{audio.title || audio.label || "Sounds"}</b>
+          {audio.detail && <span>{audio.detail}</span>}
         </button>
+        {audio.next && <button type="button" className="island-btn island-extra" aria-label="Next radio station" title="Next station" onClick={() => audioCommand({ action: "next" })}><Icon.skip /></button>}
       </div>}
     </div>
   );

@@ -33,3 +33,15 @@ it("locks pause and skip under hard mode, but a stopwatch can still be finished"
   view.total = null;
   expect(find("Skip to next").props.disabled).toBe(false);
 });
+
+it("names the song and adds Next for radio, routed through the bridge", () => {
+  const saved = { ...hooks.audio };
+  Object.assign(hooks.audio, { label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", hue: 266, glyph: "sparkles", next: true });
+  try {
+    const tree = elements(TopIsland());
+    const next = tree.find(el => el.props["aria-label"] === "Next radio station")!;
+    next.props.onClick!();
+    expect(audioControl).toHaveBeenCalledExactlyOnceWith({ action: "next" });
+    expect(tree.some(el => el.type === "b" && el.props.children === "Resonance")).toBe(true);
+  } finally { for (const key of Object.keys(hooks.audio)) delete (hooks.audio as Record<string, unknown>)[key]; Object.assign(hooks.audio, saved); }
+});
