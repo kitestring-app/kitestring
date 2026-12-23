@@ -13,15 +13,11 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://images.unsplash.com https://media.plaza.one https://coderadio-admin-v2.freecodecamp.org; font-src 'self'; connect-src 'self' https://stream.nightride.fm https://stream.radioparadise.com https://media01.gamingnow.net:8010 https://radio.plaza.one https://coderadio-admin-v2.freecodecamp.org https://nightride.fm https://api.plaza.one; media-src 'self' blob: https://stream.nightride.fm https://stream.radioparadise.com https://media01.gamingnow.net:8010 https://radio.plaza.one https://coderadio-admin-v2.freecodecamp.org; frame-src https://www.youtube.com https://open.spotify.com https://embed.music.apple.com https://music.amazon.com https://w.soundcloud.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://images.unsplash.com https://media.plaza.one https://coderadio-admin-v2.freecodecamp.org; font-src 'self'; connect-src 'self' https://stream.nightride.fm https://stream.radioparadise.com https://media01.gamingnow.net:8010 https://radio.plaza.one https://coderadio-admin-v2.freecodecamp.org https://nightride.fm https://api.plaza.one; media-src 'self' blob: https://stream.nightride.fm https://stream.radioparadise.com https://media01.gamingnow.net:8010 https://radio.plaza.one https://coderadio-admin-v2.freecodecamp.org; frame-src https://www.youtube.com https://open.spotify.com https://embed.music.apple.com https://music.amazon.com https://w.soundcloud.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://prax-portfolio-one.vercel.app; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
         },
         {
           "key": "Referrer-Policy",
