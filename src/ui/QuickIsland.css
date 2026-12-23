@@ -104,3 +104,5 @@
 .island-track b:only-child { font-size: 13px; font-weight: 500; color: var(--fg-dim); }
 .island:is(:hover, :focus-within) .island-track.island-extra, .island-solo .island-track.island-extra { max-width: 210px; }
 @media (hover: none) { .island-track.island-extra { max-width: 150px; } }
+.island:is(:hover, :focus-within) .island-track.island-extra, .island-solo .island-track.island-extra { padding: 0 10px 0 5px; }
+@media (hover: none) { .island-track.island-extra { padding: 0 10px 0 5px; } }

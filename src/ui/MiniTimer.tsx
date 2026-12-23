@@ -96,10 +96,6 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
           onClick={() => native ? window.desktop?.audioControl?.({ action: "toggle" }) : audioCommand({ action: "toggle" })}>
           <Icon.music />
         </button>}
-        {music.available && music.next && <button className="mini-btn mini-next" aria-label="Next radio station" title="Next station"
-          onClick={() => native ? window.desktop?.audioControl?.({ action: "next" }) : audioCommand({ action: "next" })}>
-          <Icon.skip />
-        </button>}
       </div>
       {native && <div className="mini-volume" role="group" aria-label="Volume">
         <button className="mini-mute" aria-label={audio.muted ? "Unmute audio" : "Mute audio"} aria-pressed={audio.muted} onClick={() => window.desktop?.audioControl?.({ action: "mute" })}>
