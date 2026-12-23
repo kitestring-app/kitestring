@@ -115,6 +115,32 @@ describe.skipIf(!chromePath || process.env.CALM_BROWSER !== "1")("Calm foundatio
     expect(layout.creditsRight).toBeCloseTo(1418, 0);
   });
 
+  it("focus actions share one column, and Start/Pause stays on the timer's centre line once a block runs", async () => {
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitFor("document.querySelector('.controls.idle .controls-more-toggle')");
+    const measure = `(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const center = selector => { const r = rect(selector); return r.x + r.width / 2 };
+      const rows = ['.next-action-buttons', '.controls', '.tiny-chip'].map(rect);
+      const gaps = rows.slice(1).map((row, i) => Math.round(row.top - rows[i].bottom));
+      const extras = ['.next-action-leave', '.controls-more-toggle'].map(rect);
+      return { axis: center('.time-display'), primary: center('.controls .iconbtn.primary'), widths: rows.map(r => Math.round(r.width)), gaps,
+        extraLeft: extras.map(r => Math.round(r.left)), extraSize: extras.map(r => [Math.round(r.width), Math.round(r.height)].join('x')) };
+    })()`;
+    const idle = await evaluate(measure);
+    expect(Math.abs(idle.primary - idle.axis)).toBeLessThan(1);
+    expect(new Set(idle.widths).size).toBe(1);
+    expect(new Set(idle.gaps).size).toBe(1);
+    expect(new Set(idle.extraLeft).size).toBe(1);
+    expect(new Set(idle.extraSize).size).toBe(1);
+    await evaluate("import('/src/state/timer.ts').then(t => t.timerActions.start())");
+    await waitFor("document.querySelector('.controls:not(.idle) .controls-before .iconbtn')");
+    const running = await evaluate("(() => { const c = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.x + r.width / 2 }; return { axis: c('.time-display'), primary: c('.controls .iconbtn.primary'), before: document.querySelectorAll('.controls-before > *').length, after: document.querySelectorAll('.controls-after > *').length } })()");
+    expect(running.before).not.toBe(running.after);
+    expect(Math.abs(running.primary - running.axis)).toBeLessThan(1);
+    await evaluate("import('/src/state/timer.ts').then(t => t.timerActions.reset())");
+  });
+
   it.each([false, true])("Calm, pin, pause, expiry and reload (native bridge=%s)", async native => {
     await send("Page.navigate", { url: "about:blank" });
     await send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
