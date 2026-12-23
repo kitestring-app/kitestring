@@ -10,7 +10,7 @@ declare global {
   interface DesktopTimerState { segment: "focus" | "short" | "long"; running: boolean; hasProgress: boolean; ringing: boolean; sounding: boolean; hardLocked?: boolean }
   interface FloatingPreferences { floatingTimer: boolean; floatingOnTop: boolean; menuBarTime: boolean; showMenuBar: boolean }
   type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" };
-  interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean }
+  interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean; /** Track, station or mix name; left out when nothing is loaded. */ label?: string }
   interface DesktopAnnouncement {
     phase: "focus" | "break" | "cycle";
     minutes?: number;
@@ -27,6 +27,11 @@ declare global {
     genericSpeech?: boolean;
     /** Custom notification body and spoken reminder for this boundary (one line, max 140 characters). */
     text?: string;
+    /** Notification title and default body, matching the web page notification for this mode. */
+    title?: string;
+    body?: string;
+    /** Generic spoken reminder (custom text or default, then "Next up: task"), used when no timed announcement applies. */
+    spoken?: string;
   }
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
@@ -72,15 +77,19 @@ declare global {
       onFloatTimer?: (callback: (open: boolean) => void) => () => void;
       windowEvent?: (action: "minimise" | "floating" | "restore" | "full") => void;
       showMain?: () => void;
+      /** Top-of-screen island only: asks the main process to fit the window to the pill. */
+      resizeIsland?: (width: number, height: number) => void;
+      /** Mac app: turns the top-of-screen island on or off (device setting). */
+      setTopIsland?: (enabled: boolean) => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
-      onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
+      onTimerRequest?: (callback: (action: DesktopTimerCommand | { cli: string; expires: number }, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */
       speak?: (input: { kind: DesktopAlarm["kind"]; announcement?: DesktopAnnouncement | { phase: "warning"; minutes?: number } }) => Promise<boolean>;
       cancelSpeech?: () => void;
       notificationStatus?: () => Promise<{ supported: boolean; failed: boolean }>;
-      testReminder?: (text?: string) => Promise<{ supported: boolean; failed: boolean; displays: number } | null>;
+      testReminder?: (text?: string, notice?: { title: string; body: string }) => Promise<{ supported: boolean; failed: boolean; displays: number } | null>;
       /** Idle reminder to start a block: a silent native notification that opens the app when clicked. */
       nudge?: (text: string) => Promise<boolean>;
       preventSleep?: (on: boolean) => void;

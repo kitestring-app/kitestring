@@ -116,7 +116,10 @@ export function SoundsPanel({
       layers: s.layers.map((l) => (l.id === id ? { ...l, volume: value } : l)),
     }));
 
+  const mixLabel = data.layers.map((l) => SOUNDS.find((s) => s.id === l.id)?.name).filter(Boolean).slice(0, 2).join(" + ")
+    + (data.layers.length > 2 ? ` +${data.layers.length - 2}` : "");
   useFloatingAudio({
+    label: (player ?? suspendedMusic.current)?.name || mixLabel,
     playing: (playing && data.layers.length > 0) || player !== null,
     available: (engaged && data.layers.length > 0) || player !== null || suspendedMusic.current !== null,
     toggle: () => {

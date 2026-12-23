@@ -117,3 +117,9 @@ it.each([false, true])("PR2 C7: missed completion cancels enabled reminders and 
   expect((await import("../audio/core")).cancelAllChimes).toHaveBeenCalled();
   expect((await import("../audio/boundaryAlert")).boundaryAlert.get().ringing).toBe(false);
 });
+it("web page notification words a Countdown end without a break, like the Mac alarm", async () => {
+  const q = await setup(false);
+  q.s.settings.set({ ...q.s.DEFAULT_SETTINGS, timer: { ...q.s.DEFAULT_SETTINGS.timer, mode: "countdown", countdownRepeat: false, notify: true } });
+  q.timerActions.start(); await vi.advanceTimersByTimeAsync(60_250);
+  expect(q.Notification).toHaveBeenCalledWith("Countdown done", expect.objectContaining({ body: "Nice work. Start another when you're ready." }));
+});

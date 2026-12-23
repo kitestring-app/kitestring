@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   onAudioState: (callback) => subscribe('desktop:audio-state', callback),
   floatTimer: (open) => open === false ? floatTimer(false) : Promise.resolve(false),
   showMain: () => ipcRenderer.send('desktop:show-main'),
+  resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
   timerControl: (action) => { if (validTimerCommand(action) || action === 'endSession') return ipcRenderer.invoke('desktop:timer-control', action); return Promise.resolve({ ok: false, reason: 'invalid-command' }); },
 } : {
   platform: process.platform,
@@ -33,6 +34,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   }),
   getSecureDns: () => ipcRenderer.invoke('desktop:dns-get'),
   setSecureDns: (url) => ipcRenderer.invoke('desktop:dns-set', url),
+  setTopIsland: (enabled) => { if (typeof enabled === 'boolean') ipcRenderer.send('desktop:island-enabled', enabled); },
   setFloatingPreferences: (value) => ipcRenderer.invoke('desktop:floating-preferences', value),
   onFloatingPreferences: (callback) => subscribe('desktop:floating-preferences', callback),
   publishAudioState: (value) => ipcRenderer.send('desktop:audio-state', value),
@@ -75,11 +77,13 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   speak: (input) => ipcRenderer.invoke('desktop:speak', input),
   cancelSpeech: () => ipcRenderer.send('desktop:cancel-speech'),
   notificationStatus: () => ipcRenderer.invoke('desktop:notification-status'),
-  testReminder: (text) => ipcRenderer.invoke('desktop:test-reminder', typeof text === 'string' ? text : undefined),
+  testReminder: (text, notice) => ipcRenderer.invoke('desktop:test-reminder', typeof text === 'string' ? text : undefined,
+    notice && typeof notice === 'object' ? { title: notice.title, body: notice.body } : undefined),
   nudge: (text) => typeof text === 'string' && text.trim() ? ipcRenderer.invoke('desktop:nudge', text.slice(0, 200)) : Promise.resolve(false),
   preventSleep: (on) => { if (typeof on === 'boolean') ipcRenderer.send('desktop:prevent-sleep', on); },
   onTimerRequest: (callback) => subscribe('desktop:timer-request', ({ id, command, origin }) => {
-    if (!validTimerCommand(command) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
+    const cli = command && typeof command.cli === 'string' && Number.isFinite(command.expires);
+    if ((!cli && !validTimerCommand(command)) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
     Promise.resolve().then(() => callback(command, origin)).then(result => ipcRenderer.send('desktop:timer-result', id, result))
       .catch(() => ipcRenderer.send('desktop:timer-result', id, { ok: false, reason: 'stale-segment' }));
   }),

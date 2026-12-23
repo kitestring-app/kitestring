@@ -251,7 +251,8 @@ describe("spoken announcements", () => {
   it("Hidden countdown repeat speaks no block length", () => {
     settings.set({ ...settings.get(), timer: { ...settings.get().timer, display: "hidden", mode: "countdown", countdownRepeat: true, focusDoneSound: "none" } });
     finish(); vi.advanceTimersByTime(0);
-    expect(speak).toHaveBeenLastCalledWith(expect.objectContaining({ text: "Focus session done. Time for a break." }));
+    // A countdown has no break, so its generic reminder says so (same line the Mac voice uses).
+    expect(speak).toHaveBeenLastCalledWith(expect.objectContaining({ text: "Countdown done. Starting again." }));
   });
 
   it("switching to Hidden while speech waits for the chime removes its duration", () => {

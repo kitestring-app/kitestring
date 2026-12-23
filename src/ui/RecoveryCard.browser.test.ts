@@ -1,5 +1,5 @@
 import { reloadReady } from "../../scripts/browser/reload";
-import { chromeArgs, chromeSpawn, guardChromeTree, killChromeTree } from "../../scripts/browser/chrome-args.ts";
+import { chromeArgs, chromeSpawn, guardChromeTree, isNavigationRace, killChromeTree } from "../../scripts/browser/chrome-args.ts";
 import { assertFocusFit } from "./focusLayout.browser";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -32,7 +32,9 @@ describe.skipIf(!chromePath || process.env.RETURN_BROWSER !== "1")("Recovery and
   };
   const waitFor = async (expression: string) => {
     for (let n = 0; n < 100; n++) {
-      if (await evaluate(`Promise.resolve(${expression}).then(Boolean)`)) return;
+      // Page.reload returns before the old document is torn down; a check that lands on it is retried, not failed.
+      try { if (await evaluate(`Promise.resolve(${expression}).then(Boolean)`)) return; }
+      catch (error) { if (!isNavigationRace(error)) throw error; }
       await delay(50);
     }
     throw new Error(`Dashboard did not reach: ${expression}; ${JSON.stringify(errors)}; ${await evaluate("(location.href + document.body.innerText.slice(0, 2000))")}`);

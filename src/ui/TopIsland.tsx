@@ -1,0 +1,94 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useStore } from "../lib/store";
+import { settings } from "../state/settings";
+import { useTimerView } from "../state/timer";
+import { SEGMENT_LABEL } from "../state/timerEngine";
+import { currentTask, tasks } from "../state/tasks";
+import { Glyph, type GlyphName } from "./Glyph";
+import { Icon } from "./icons";
+import { useLook } from "./Look";
+import { useFloatingScheme } from "./MiniTimer";
+import { quickTimer } from "./quickControls";
+import "./QuickIsland.css";
+
+const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "target", short: "coffee", long: "moon" };
+const HARD = "Hard mode: this block runs to the end";
+
+/**
+ * Mac only: the island at the top of the screen, in its own always-on-top window under the menu bar. It is the
+ * in-window island's twin, driven through the floating-timer bridge: time (opens Kitestring), Start/Pause, and on
+ * hover Skip, the task and the track. The main process opens it only while something is live, and sizes the window
+ * to whatever this pill measures.
+ */
+export function TopIsland() {
+  const v = useTimerView();
+  const mode = useStore(settings, s => s.timer.mode);
+  const reduceMotion = useStore(settings, s => s.extras.reduceMotion);
+  const task = useStore(tasks, all => currentTask(all)?.title ?? "");
+  const [audio, setAudio] = useState<FloatingAudioState>({ volume: 0.7, muted: false, playing: false, available: false });
+  const pill = useRef<HTMLDivElement>(null);
+  useLook();
+  useFloatingScheme(true, 0.9);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("native-mini", "native-island");
+    return () => root.classList.remove("native-mini", "native-island");
+  }, []);
+  useEffect(() => { document.documentElement.classList.toggle("reduce-motion", reduceMotion); }, [reduceMotion]);
+  useEffect(() => {
+    const off = window.desktop?.onAudioState?.(setAudio);
+    window.desktop?.requestAudioState?.();
+    return off;
+  }, []);
+  // The window follows the pill: report its size whenever it grows or shrinks (hover, a longer track name).
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const report = () => { const r = el.getBoundingClientRect(); window.desktop?.resizeIsland?.(r.width + 16, r.height + 12); };
+    const observer = new ResizeObserver(report);
+    observer.observe(el); report();
+    return () => observer.disconnect();
+  }, []);
+
+  const segment = v.state.segment as "focus" | "short" | "long";
+  const started = v.running || v.elapsed > 0 || !!v.state.boundary;
+  const label = mode === "animedoro" && segment === "long" ? "Watch time" : mode === "stopwatch" && segment === "focus" ? "Stopwatch" : SEGMENT_LABEL[segment];
+  const time = v.hiddenTime ? (v.running ? "Running" : started ? "Paused" : "Ready") : v.display;
+  const locked = v.hardLocked && v.total !== null;
+  const open = () => window.desktop?.showMain?.();
+  return (
+    <main className="top-island-root">
+      <div ref={pill} className={`island top-island is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Kitestring island">
+        <div className="island-part island-timer">
+          <button type="button" className="island-time" onClick={open} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Kitestring`}>
+            <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
+            <span className="island-digits">{time}</span>
+            {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: String(v.progress) }} />}
+          </button>
+          <button type="button" className="island-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? HARD : undefined}
+            aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", true)}>
+            {v.running ? <Icon.pause /> : <Icon.play />}
+          </button>
+          {started && <button type="button" className="island-btn island-extra" disabled={locked} title={locked ? HARD : undefined}
+            aria-label={mode === "stopwatch" ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", true)}>
+            {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
+          </button>}
+          {task && <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={open}
+            aria-label={`${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Kitestring`}>
+            {segment === "focus" ? task : `Next: ${task}`}
+          </button>}
+        </div>
+        {audio.available && <>
+          <span className="island-sep" aria-hidden="true" />
+          <div className="island-part island-audio">
+            <button type="button" className="island-btn" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
+              onClick={() => window.desktop?.audioControl?.({ action: "toggle" })}>
+              {audio.playing ? <span className="island-bars" aria-hidden="true"><i /><i /><i /></span> : <Icon.music />}
+            </button>
+            {audio.label && <span className="island-track island-extra">{audio.label}</span>}
+          </div>
+        </>}
+      </div>
+    </main>
+  );
+}

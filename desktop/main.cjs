@@ -9,6 +9,7 @@ const { createNativeServices } = require('./native-services.cjs');
 const { createParking } = require('./parking.cjs');
 const { createGlobalHotkeys, registerGlobalHotkeys } = require('./global-hotkeys.cjs');
 const { createFloating } = require('./floating.cjs');
+const { createIsland, islandWanted } = require('./island.cjs');
 const { createFloatingControls, registerFloatingControls } = require('./floating-controls.cjs');
 const { applicationMenu, registerMenuCommands, validMenuCommand, timerMenuItems, validTimerState } = require('./menu.cjs');
 const { createQuitGuard } = require('./quit.cjs');
@@ -61,6 +62,8 @@ function updateTimerState(value) {
   }
   if (!value.sounding && globalStopRegistered) { globalShortcut.unregister('Command+.'); globalStopRegistered = false; }
   floating?.send('desktop:timer-state', timerMenuState);
+  island?.send('desktop:timer-state', timerMenuState);
+  refreshIsland();
   if (changed && floatingControls) rebuildApplicationMenu();
 }
 const smokeTest = app.commandLine.hasSwitch('smoke-test');
@@ -70,6 +73,9 @@ let banners;
 let attentionLog;
 let floating;
 let floatingControls;
+let island;
+let islandAudio = null;
+const refreshIsland = () => island?.setWanted(islandWanted(timerMenuState, islandAudio));
 let parking;
 let hotkeys;
 let native;
@@ -274,6 +280,7 @@ function rebuildTrayMenu() {
   const enabled = login.status === undefined ? login.openAtLogin : login.status === 'enabled';
   return Menu.buildFromTemplate([
     ...timerMenuItems(timerMenuState, menuCommand),
+    ...floatingControls.audioMenu(),
     { label: 'Show Kitestring', click: showWindow },
     ...floatingControls.menu(),
     { type: 'separator' },
@@ -296,7 +303,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow);
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release');
-    floating?.close(); parking?.dispose(); native?.releasePower();
+    floating?.close(); island?.close(); parking?.dispose(); native?.releasePower();
     quitGuard.beforeQuit(event);
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); });
@@ -364,11 +371,17 @@ if (!app.requestSingleInstanceLock()) {
         floatingControls?.opened(open);
         if (window && !window.isDestroyed()) window.webContents.send('desktop:floating-state', open);
       } });
+    island = createIsland({ BrowserWindow, screen, smokeTest });
+    // The floating timer and the top-of-screen island are both remotes: same bridge, same trust, same state feed.
+    const remotes = { trusted: event => floating.trusted(event) || island.trusted(event), send: (channel, value) => { floating.send(channel, value); island.send(channel, value); } };
     const sendMain = (channel, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); };
     floatingControls = createFloatingControls({ floating, tray: () => tray, notify: value => sendMain('desktop:floating-preferences', value),
-      stateFile: path.join(app.getPath('userData'), 'menu-bar.json'), setMenuBarVisible });
+      stateFile: path.join(app.getPath('userData'), 'menu-bar.json'), setMenuBarVisible, sendAudio: value => sendMain('desktop:audio-action', value) });
     registerMenuCommands(ipcMain, trustedSender, menuCommand);
-    registerFloatingControls(ipcMain, { trustedMain: trustedSender, floating, controls: floatingControls, sendMain });
+    registerFloatingControls(ipcMain, { trustedMain: trustedSender, floating: remotes, controls: floatingControls, sendMain });
+    ipcMain.on('desktop:audio-state', (event, value) => { if (trustedSender(event) && value && typeof value === 'object') { islandAudio = { available: value.available === true }; refreshIsland(); } });
+    ipcMain.on('desktop:island-enabled', (event, value) => { if (trustedSender(event)) island.setEnabled(value); });
+    ipcMain.on('desktop:island-size', (event, value) => { if (island.trusted(event)) island.resize(value); });
     registerWindowEvents(ipcMain, { trustedMain: trustedSender, events: createWindowEvents({
       mainWindow: () => window, floatingControls: () => floatingControls, fullscreen: () => fullscreen, showWorkspaces }) });
     parking = createParking({ BrowserWindow, screen, globalShortcut, deliver: text => {
@@ -423,17 +436,21 @@ if (!app.requestSingleInstanceLock()) {
       if (typeof enabled !== 'boolean' || !(trustedSender(event) || (enabled === false && floating.trusted(event)))) return false;
       return floatingControls.change({ floatingTimer: enabled });
     });
-    ipcMain.on('desktop:show-main', (event) => { if (floating.trusted(event)) { showWindow(); app.focus({ steal: true }); window.moveTop(); } });
+    ipcMain.on('desktop:show-main', (event) => { if (remotes.trusted(event)) { showWindow(); app.focus({ steal: true }); window.moveTop(); } });
     ipcMain.handle('desktop:timer-control', (event, action) => {
-      if (!floating.trusted(event) || !(validTimerCommand(action) || action === 'endSession')) return { ok: false, reason: 'invalid-command' };
+      if (!remotes.trusted(event) || !(validTimerCommand(action) || action === 'endSession')) return { ok: false, reason: 'invalid-command' };
       return menuCommand(action);
     });
+    if (process.versions.electron) {
+      const timerServer = require('./timer-http.cjs').desktopServer(timerCommands);
+      app.once('will-quit', () => timerServer.close());
+    }
     ipcMain.on('desktop:timer-result', (event, id, result) => { if (trustedSender(event)) timerCommands.reply(id, result); });
     ipcMain.on('desktop:timer-state', (event, value) => {
       if (trustedSender(event) && validTimerState(value)) updateTimerState(value);
     });
     ipcMain.on('desktop:timer-state-request', event => {
-      if (floating.trusted(event)) floating.send('desktop:timer-state', timerMenuState);
+      if (remotes.trusted(event)) remotes.send('desktop:timer-state', timerMenuState);
     });
     ipcMain.on('desktop:flushed', (event, id) => { if (trustedSender(event)) quitGuard.acknowledge(id); });
     ipcMain.on('desktop:banner-open', (event, action) => { void banners.open(event, action); });
@@ -453,11 +470,11 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Settings > Alerts: fire the real notification and panels, then let go after 6 s.
     let testRelease = null;
-    ipcMain.handle('desktop:test-reminder', (event, text) => {
+    ipcMain.handle('desktop:test-reminder', (event, text, notice) => {
       if (!trustedSender(event)) return null;
       // Its own path: no alarm, no attention state, no rate limit, so it can never swallow or release a real reminder.
       const status = native.notificationStatus();
-      native.testReminder('focus-done', text); // native-services validates the custom text
+      native.testReminder('focus-done', text, notice); // native-services validates the custom text and the mode's notice
       const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
       if (attention.releaseAt === null) {
         banners?.start('focus-done', display.id, { allDisplays: true });

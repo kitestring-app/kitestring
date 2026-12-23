@@ -1,0 +1,58 @@
+import { useEffect, useRef } from "react";
+import { useStore } from "../lib/store";
+import { audioCommand, audioRemote } from "../audio/floatingControls";
+import { timer, timerActions, useTimerView } from "../state/timer";
+import { SEGMENT_LABEL } from "../state/timerEngine";
+
+/**
+ * Media keys, headphone buttons and the system's Now Playing (macOS Control Center, Chrome's media hub).
+ * Play/pause acts on the music when something is loaded, otherwise on the timer; Next skips the timer block.
+ * Browsers only surface a media session while audio is actually playing, so with nothing loaded it stays quiet.
+ * Hard mode is honoured: a locked block refuses pause and skip in timerActions itself, and Next is not offered.
+ */
+/** A leaf so the per-second timer view re-renders only this, never the dashboard. */
+export function MediaSessionSync() { useMediaSession(); return null; }
+
+export function useMediaSession() {
+  const v = useTimerView();
+  const audio = useStore(audioRemote);
+  const latest = useRef({ audio, hardLocked: v.hardLocked });
+  latest.current = { audio, hardLocked: v.hardLocked };
+  const session = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+  const segment = SEGMENT_LABEL[v.state.segment as "focus" | "short" | "long"] ?? "Focus";
+  const time = v.hiddenTime ? (v.running ? "Running" : "Paused") : v.display;
+
+  useEffect(() => {
+    if (!session) return;
+    const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => { try { session.setActionHandler(action, handler); } catch { /* unsupported action */ } };
+    // Play and pause ask for a state, not a toggle: a second Pause from headphones must never resume.
+    const request = (play: boolean) => () => {
+      const audio = latest.current.audio;
+      if (audio.available) { if (audio.playing !== play) audioCommand({ action: "toggle" }); return; }
+      const running = timer.get().startedAt !== null;
+      if (play && !running) timerActions.start();
+      else if (!play && running) timerActions.pause();
+    };
+    set("play", request(true));
+    set("pause", request(false));
+    return () => { set("play", null); set("pause", null); set("nexttrack", null); };
+  }, [session]);
+
+  useEffect(() => {
+    if (!session) return;
+    try {
+      session.setActionHandler("nexttrack", v.hardLocked && v.total !== null ? null : () => {
+        const t = timer.get();
+        if (t.segment !== "focus" || t.startedAt !== null || t.elapsedBefore > 0) timerActions.skip();
+      });
+    } catch { /* unsupported action */ }
+  }, [session, v.hardLocked, v.total]);
+
+  useEffect(() => {
+    if (!session || typeof MediaMetadata === "undefined") return;
+    const title = audio.available && audio.label ? audio.label : `${segment} · ${time}`;
+    const artist = audio.available && audio.label ? `${segment} · ${time}` : "Kitestring";
+    session.metadata = new MediaMetadata({ title, artist, album: "Kitestring" });
+    session.playbackState = audio.available ? (audio.playing ? "playing" : "paused") : v.running ? "playing" : "paused";
+  }, [session, audio.available, audio.label, audio.playing, segment, time, v.running]);
+}

@@ -1,4 +1,4 @@
-import { localPreferences, localPreferencesReady, localPreferencesUpdate } from "../state/settings";
+import { localPreferences, localPreferencesReady, localPreferencesUpdate, topIsland } from "../state/settings";
 
 let liveOpen: boolean | null = null;
 /** Whether the Mac floating timer window is open right now, or null before the app has said.
@@ -24,5 +24,10 @@ export async function connectFloatingSettings() {
   };
   const unsubscribe = localPreferences.subscribe(sync);
   sync();
-  return () => { off?.(); offLive?.(); unsubscribe(); liveOpen = null; };
+  // The top-of-screen island setting lives in its own device store; the main process only needs on or off.
+  await topIsland.ready;
+  const island = () => bridge.setTopIsland?.(topIsland.get().enabled);
+  const offIsland = topIsland.subscribe(island);
+  island();
+  return () => { off?.(); offLive?.(); unsubscribe(); offIsland(); liveOpen = null; };
 }
