@@ -6,13 +6,15 @@ const actions = vi.hoisted(() => ({ toggle: vi.fn(), skip: vi.fn() }));
 const command = vi.hoisted(() => vi.fn());
 vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: actions }));
 vi.mock("../audio/floatingControls", () => ({ audioRemote: { get: () => store.audio }, audioCommand: command }));
-vi.mock("../lib/store", () => ({ useStore: (s: { get?: () => unknown }, select?: (v: unknown) => unknown) => s && "get" in s && !select ? s.get!() : select!({ dash: store.dash, timer: { mode: view.mode } }) }));
+vi.mock("../lib/store", () => ({ useStore: (s: { get?: () => unknown }, select?: (v: unknown) => unknown) => s && "get" in s && !select ? s.get!() : select!({ dash: store.dash, timer: { mode: view.mode }, sounds: { master: 0.7 }, muted: false }) }));
 const task = vi.hoisted(() => ({ title: "" }));
 vi.mock("../state/tasks", () => ({ tasks: {}, currentTask: () => task.title ? { title: task.title } : undefined }));
-vi.mock("../state/settings", () => ({ settings: {}, settingsUpdate: vi.fn() }));
+vi.mock("../state/settings", () => ({ settings: {}, localPreferences: {}, settingsUpdate: vi.fn() }));
 import { QuickIsland } from "./QuickIsland";
 type Props = { children?: ReactNode; className?: string; "aria-label"?: string; disabled?: boolean; onClick?: () => void };
-const elements = (node: ReactNode): ReactElement<Props>[] => Children.toArray(node).flatMap(c => isValidElement<Props>(c) ? [c, ...elements(c.props.children)] : []);
+const OPEN = new Set(["WebPlayer", "IslandPlayer"]);
+const elements = (node: ReactNode): ReactElement<Props>[] => Children.toArray(node).flatMap(c => !isValidElement<Props>(c) ? [] :
+  typeof c.type === "function" && OPEN.has(c.type.name) ? elements((c.type as (p: Props) => ReactNode)(c.props)) : [c, ...elements(c.props.children)]);
 const labels = () => elements(QuickIsland({ onOpenSounds: vi.fn() })).filter(el => el.type === "button").map(el => el.props["aria-label"]);
 beforeEach(() => { task.title = ""; store.dash = "home"; store.audio = { playing: false, available: false, label: "" }; view.running = true; view.hardLocked = false; vi.clearAllMocks(); });
 afterEach(() => vi.unstubAllGlobals());
@@ -27,7 +29,8 @@ it("adds music play/pause with the track name, and keeps the timer on Focus too"
   store.audio = { playing: true, available: true, label: "Rain + Café" };
   expect(labels()).toContain("Pause Rain + Café");
   store.dash = "focus";
-  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N", "Choose a task. Open Tasks", "Pause Rain + Café", "Rain + Café. Open Sounds & music"]);
+  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N", "Choose a task. Open Tasks",
+    "Now playing: Rain + Café. Show player", "Pause Rain + Café", "Rain + Café. Open Sounds & music", "Mute", "Pause Rain + Café"]);
   elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Pause Rain + Café")!.props.onClick!();
   expect(command).toHaveBeenCalledWith({ action: "toggle" });
 });
@@ -69,4 +72,24 @@ it("shows the song with who plays it, and offers Next only for radio", () => {
   store.audio = { playing: true, available: true, label: "Rain + Café", kind: "mix", title: "Rain + Café", detail: "2 layers · ambient mix", next: false } as typeof store.audio;
   expect(labels()).not.toContain("Next radio station");
   expect(labels()).toContain("Rain + Café, 2 layers · ambient mix. Open Sounds & music");
+});
+
+it("opens a real player: mute, volume, the music's own play/pause, and how long it has been on", () => {
+  store.audio = { playing: true, available: true, label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", art: "", hue: 266, glyph: "sparkles", next: true, since: 1 } as typeof store.audio;
+  const onOpenSounds = vi.fn();
+  const tree = elements(QuickIsland({ onOpenSounds }));
+  const find = (label: string) => tree.filter(el => el.props["aria-label"] === label);
+  expect(find("Pause Chillsynth")).toHaveLength(2);
+  find("Mute")[0].props.onClick!();
+  (find("Volume")[0].props as unknown as { onChange: (e: unknown) => void }).onChange({ currentTarget: { value: "40" } });
+  find("Resonance, HOME · Chillsynth. Open Sounds & music")[0].props.onClick!();
+  expect(command.mock.calls).toEqual([[{ action: "mute" }], [{ action: "volume", value: 0.4 }]]);
+  expect(onOpenSounds).toHaveBeenCalledOnce();
+  // Radio has no length: it says Live and counts up, and never draws a position.
+  expect(tree.some(el => el.props.className === "ip-state" && el.props.children === "Live")).toBe(true);
+  expect(tree.some(el => (el.props as { since?: number }).since === 1)).toBe(true);
+  store.audio = { ...store.audio, playing: false, since: 0 } as typeof store.audio;
+  const paused = elements(QuickIsland({ onOpenSounds }));
+  expect(paused.some(el => el.props.className === "ip-state" && el.props.children === "Paused")).toBe(true);
+  expect(paused.some(el => (el.props as { since?: number }).since !== undefined)).toBe(false);
 });

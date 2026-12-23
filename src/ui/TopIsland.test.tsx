@@ -12,18 +12,21 @@ vi.mock("./Look", () => ({ useLook: () => {} }));
 vi.mock("./MiniTimer", () => ({ useFloatingScheme: () => 0.9 }));
 import { TopIsland } from "./TopIsland";
 type Props = { children?: ReactNode; className?: string; "aria-label"?: string; disabled?: boolean; onClick?: () => void };
-const elements = (node: ReactNode): ReactElement<Props>[] => Children.toArray(node).flatMap(c => isValidElement<Props>(c) ? [c, ...elements(c.props.children)] : []);
+const OPEN = new Set(["WebPlayer", "IslandPlayer"]);
+const elements = (node: ReactNode): ReactElement<Props>[] => Children.toArray(node).flatMap(c => !isValidElement<Props>(c) ? [] :
+  typeof c.type === "function" && OPEN.has(c.type.name) ? elements((c.type as (p: Props) => ReactNode)(c.props)) : [c, ...elements(c.props.children)]);
 const timerControl = vi.fn(), audioControl = vi.fn(), showMain = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); view.hardLocked = false; view.total = 1500000; vi.stubGlobal("window", { desktop: { timerControl, audioControl, showMain } }); });
 afterEach(() => vi.unstubAllGlobals());
 
 it("drives the timer and music through the bridge and opens Kitestring from the time and task", () => {
   const buttons = elements(TopIsland()).filter(el => el.type === "button");
-  expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Kitestring", "Pause timer", "Skip to next", "Current task: Write the report. Open Kitestring", "Pause Rain"]);
+  expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Kitestring", "Pause timer", "Skip to next", "Current task: Write the report. Open Kitestring",
+    "Now playing: Rain. Open Kitestring", "Pause Rain", "Rain. Open Kitestring", "Mute", "Pause Rain"]);
   for (const b of buttons) b.props.onClick!();
   expect(timerControl.mock.calls).toEqual([["toggle"], ["skip"]]);
-  expect(audioControl).toHaveBeenCalledExactlyOnceWith({ action: "toggle" });
-  expect(showMain).toHaveBeenCalledTimes(2);
+  expect(audioControl.mock.calls).toEqual([[{ action: "toggle" }], [{ action: "mute" }], [{ action: "toggle" }]]);
+  expect(showMain).toHaveBeenCalledTimes(4);
 });
 it("locks pause and skip under hard mode, but a stopwatch can still be finished", () => {
   view.hardLocked = true;

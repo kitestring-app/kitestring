@@ -25,8 +25,9 @@ export interface AudioRemoteState {
   /** Identity colour 0-359, or -1 for the look's own accent. */ hue: number;
   glyph: string;
   /** True when Next changes station. */ next: boolean;
+  /** When this started sounding (ms since epoch), for "on air" time; 0 while nothing plays. */ since: number;
 }
-const IDLE: AudioRemoteState = { playing: false, available: false, label: "", kind: null, title: "", detail: "", art: "", hue: -1, glyph: "", next: false };
+const IDLE: AudioRemoteState = { playing: false, available: false, label: "", kind: null, title: "", detail: "", art: "", hue: -1, glyph: "", next: false, since: 0 };
 function liveStore<T>(key: string, initial: T): Store<T> {
   let value = initial;
   const listeners = new Set<() => void>();
@@ -42,7 +43,7 @@ export const audioRemote = liveStore<AudioRemoteState>("audioRemote", IDLE);
 let runCommand: ((value: FloatingAudioCommand) => void) | null = null;
 export function audioCommand(value: FloatingAudioCommand) { runCommand?.(value); }
 
-function describe(mix: MixControls): AudioRemoteState {
+function describe(mix: MixControls, prev: AudioRemoteState = IDLE, now = Date.now()): AudioRemoteState {
   const radio = radioPlayer.state.get();
   const radioPlaying = radio.status === "playing" || radio.status === "loading";
   const station = radio.stationId ? RADIO_STATIONS.find(s => s.id === radio.stationId) : undefined;
@@ -57,10 +58,13 @@ function describe(mix: MixControls): AudioRemoteState {
       playing, available, kind: "radio", label: station.name, title: info?.title || station.name,
       detail: info ? [info.artist, station.name].filter(Boolean).join(" · ") : radio.status === "loading" ? "Connecting…" : `${station.description} · ${station.network}`,
       art: info?.art ?? "", hue: station.hue, glyph: station.glyph, next: true,
+      // A station counts from when its sound arrived, so the clock survives song changes.
+      since: radioPlaying ? radio.since ?? 0 : 0,
     };
   }
   const label = mix.label ?? "";
-  return { playing, available, kind: mix.kind ?? "mix", label, title: label, detail: mix.detail ?? "", art: "", hue: mix.hue ?? -1, glyph: mix.glyph ?? "", next: false };
+  return { playing, available, kind: mix.kind ?? "mix", label, title: label, detail: mix.detail ?? "", art: "", hue: mix.hue ?? -1, glyph: mix.glyph ?? "", next: false,
+    since: !playing ? 0 : prev.playing && prev.kind !== "radio" && prev.label === label && prev.since ? prev.since : now };
 }
 const same = (a: AudioRemoteState, b: AudioRemoteState) => (Object.keys(a) as (keyof AudioRemoteState)[]).every(key => a[key] === b[key]);
 /** The bridge payload: the four base fields always, everything else only when it says something. */
@@ -76,11 +80,12 @@ function payload(state: AudioRemoteState): FloatingAudioState {
       ...state.hue >= 0 ? { hue: Math.round(state.hue) % 360 } : {},
       ...state.glyph ? { glyph: state.glyph } : {},
       ...state.next ? { next: true } : {},
+      ...state.since > 0 ? { since: Math.round(state.since) } : {},
     } : {},
   };
 }
 function publishState(mix: MixControls) {
-  const next = describe(mix);
+  const next = describe(mix, audioRemote.get());
   if (!same(audioRemote.get(), next)) audioRemote.set(next);
   window.desktop?.publishAudioState?.(payload(next));
 }

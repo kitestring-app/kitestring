@@ -17,7 +17,8 @@ declare global {
     /** Cover art (HTTPS, from the station's own host). */ art?: string;
     /** Identity colour, 0-359. */ hue?: number;
     /** Line icon name for the source. */ glyph?: string;
-    /** Present when Next changes station. */ next?: true }
+    /** Present when Next changes station. */ next?: true;
+    /** When this started sounding, ms since epoch. */ since?: number }
   interface DesktopAnnouncement {
     phase: "focus" | "break" | "cycle";
     minutes?: number;

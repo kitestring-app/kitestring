@@ -77,12 +77,13 @@ it("describes the radio with its song, colour and Next, and the mix with its lay
   const mix = { playing: true, available: true, label: "Rain + Café", kind: "mix" as const, detail: "2 layers · ambient mix", hue: 196, glyph: "cloud-rain", toggle: vi.fn() };
   useFloatingAudio(mix);
   expect(audioRemote.get()).toMatchObject({ kind: "mix", title: "Rain + Café", detail: "2 layers · ambient mix", hue: 196, next: false });
-  expect(publish).toHaveBeenLastCalledWith({ volume: 0.7, muted: false, playing: true, available: true, label: "Rain + Café", kind: "mix", detail: "2 layers · ambient mix", hue: 196, glyph: "cloud-rain" });
+  expect(publish).toHaveBeenLastCalledWith({ volume: 0.7, muted: false, playing: true, available: true, label: "Rain + Café", kind: "mix", detail: "2 layers · ambient mix", hue: 196, glyph: "cloud-rain", since: expect.any(Number) });
   command({ action: "next" });
   expect(next).not.toHaveBeenCalled(); // Next only ever changes station
   radioPlayer.state.set({ stationId: "chillsynth", status: "playing", track: "HOME — Resonance", info: { artist: "HOME", title: "Resonance" }, history: [], since: 1, error: "" });
   expect(audioRemote.get()).toMatchObject({ kind: "radio", label: "Chillsynth", title: "Resonance", detail: "HOME · Chillsynth", art: "", next: true });
-  expect(publish.mock.lastCall![0]).toMatchObject({ label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", next: true });
+  expect(publish.mock.lastCall![0]).toMatchObject({ label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", next: true, since: 1 });
+  expect(audioRemote.get().since).toBe(1);
   expect(publish.mock.lastCall![0]).not.toHaveProperty("art");
   command({ action: "next" });
   expect(next).toHaveBeenCalledOnce();

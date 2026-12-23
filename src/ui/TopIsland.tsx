@@ -7,6 +7,7 @@ import { currentTask, tasks } from "../state/tasks";
 import { RemoteBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
+import { IslandPlayer } from "./IslandPlayer";
 import { useLook } from "./Look";
 import { useFloatingScheme } from "./MiniTimer";
 import { quickTimer } from "./quickControls";
@@ -17,8 +18,8 @@ const HARD = "Hard mode: this block runs to the end";
 
 /**
  * Mac only: the island at the top of the screen, in its own always-on-top window under the menu bar. It is the
- * in-window island's twin, driven through the floating-timer bridge: time (opens Kitestring), Start/Pause, and on
- * hover Skip, the task and the track. The main process opens it only while something is live, and sizes the window
+ * in-window island's twin, driven through the floating-timer bridge: time (opens Kitestring), Start/Pause, the music's own play/pause, and on
+ * hover Skip, the task and the full player. The main process opens it only while something is live, and sizes the window
  * to whatever this pill measures.
  */
 export function TopIsland() {
@@ -28,6 +29,7 @@ export function TopIsland() {
   const task = useStore(tasks, all => currentTask(all)?.title ?? "");
   const [audio, setAudio] = useState<FloatingAudioState>({ volume: 0.7, muted: false, playing: false, available: false });
   const pill = useRef<HTMLDivElement>(null);
+  const player = useRef<HTMLDivElement>(null);
   useLook();
   useFloatingScheme(true, 0.9);
   useEffect(() => {
@@ -45,11 +47,16 @@ export function TopIsland() {
   useLayoutEffect(() => {
     const el = pill.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const report = () => { const r = el.getBoundingClientRect(); window.desktop?.resizeIsland?.(r.width + 16, r.height + 12); };
+    // The opened player hangs under the pill; while it shows, the window covers both.
+    const report = () => {
+      const r = el.getBoundingClientRect(), p = player.current?.getBoundingClientRect();
+      const open = !!p && p.width > 0 && p.height > 0;
+      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? p.bottom - r.top : r.height) + 12);
+    };
     const observer = new ResizeObserver(report);
-    observer.observe(el); report();
+    observer.observe(el); if (player.current) observer.observe(player.current); report();
     return () => observer.disconnect();
-  }, []);
+  }, [audio.available]);
 
   const segment = v.state.segment as "focus" | "short" | "long";
   const started = v.running || v.elapsed > 0 || !!v.state.boundary;
@@ -82,17 +89,19 @@ export function TopIsland() {
         {audio.available && <>
           <span className="island-sep" aria-hidden="true" />
           <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
-            <button type="button" className="island-btn island-now" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
-              onClick={() => window.desktop?.audioControl?.({ action: "toggle" })}>
+            <button type="button" className="island-btn island-now" aria-label={`Now playing: ${audio.title || audio.label || "music and sounds"}. Open Kitestring`} onClick={open}>
               <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
-              {audio.playing ? <RemoteBars className="island-live" count={4} playing /> : <Icon.play />}
+              <RemoteBars className="island-live" count={4} playing={audio.playing} />
             </button>
-            {(audio.title || audio.label) && <span className="island-track island-extra">
-              <b>{audio.title || audio.label}</b>
-              {audio.detail && <span>{audio.detail}</span>}
-            </span>}
-            {audio.next && <button type="button" className="island-btn island-extra" aria-label="Next radio station" title="Next station"
-              onClick={() => window.desktop?.audioControl?.({ action: "next" })}><Icon.skip /></button>}
+            <button type="button" className="island-btn island-music" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
+              onClick={() => window.desktop?.audioControl?.({ action: "toggle" })}>
+              {audio.playing ? <Icon.pause /> : <Icon.play />}
+            </button>
+            <div ref={player} className="island-player-host">
+              <IslandPlayer sound={audio} volume={audio.volume} muted={audio.muted} openLabel="Open Kitestring" bars={<RemoteBars count={9} playing={audio.playing} />}
+                onToggle={() => window.desktop?.audioControl?.({ action: "toggle" })} onNext={() => window.desktop?.audioControl?.({ action: "next" })}
+                onMute={() => window.desktop?.audioControl?.({ action: "mute" })} onVolume={value => window.desktop?.audioControl?.({ action: "volume", value })} onOpen={open} />
+            </div>
           </div>
         </>}
       </div>

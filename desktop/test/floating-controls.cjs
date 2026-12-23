@@ -117,7 +117,7 @@ test('tray offers music play/pause named after the track, only once the dashboar
 test('audio state carries the song, colour and cover to the remotes, and rejects anything malformed', () => {
   const h = fixture();
   const base = { volume: 0.5, muted: false, playing: true, available: true };
-  const rich = { ...base, label: 'Chillsynth', kind: 'radio', title: 'Resonance', detail: 'HOME \u00b7 Chillsynth', art: 'https://img.example.com/cover.jpg', hue: 266, glyph: 'sparkles', next: true };
+  const rich = { ...base, label: 'Chillsynth', kind: 'radio', title: 'Resonance', detail: 'HOME \u00b7 Chillsynth', art: 'https://img.example.com/cover.jpg', hue: 266, glyph: 'sparkles', next: true, since: 1766500000000 };
   h.ipc.emit('desktop:audio-state', 'main', rich);
   assert.deepEqual(h.calls.at(-1), ['mini', 'desktop:audio-state', rich]);
   const menu = h.controls.audioMenu();
@@ -127,7 +127,7 @@ test('audio state carries the song, colour and cover to the remotes, and rejects
   assert.deepEqual(h.calls.at(-1), ['audio', { action: 'next' }]);
   const before = h.calls.length;
   for (const bad of [{ kind: 'video' }, { title: '' }, { title: 'x'.repeat(121) }, { detail: 5 }, { art: 'http://img.example.com/a.jpg' }, { art: 'https://user:pw@img.example.com/a.jpg' }, { art: 'javascript:alert(1)' },
-    { hue: 360 }, { hue: 1.5 }, { glyph: 'Bad Glyph' }, { next: false }, { extra: 1 }]) h.ipc.emit('desktop:audio-state', 'main', { ...base, ...bad });
+    { hue: 360 }, { hue: 1.5 }, { since: 0 }, { since: 1.5 }, { since: '1' }, { glyph: 'Bad Glyph' }, { next: false }, { extra: 1 }]) h.ipc.emit('desktop:audio-state', 'main', { ...base, ...bad });
   const { volume: _volume, ...missing } = base;
   h.ipc.emit('desktop:audio-state', 'main', missing);
   assert.equal(h.calls.length, before);

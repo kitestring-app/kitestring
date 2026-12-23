@@ -25,6 +25,7 @@ const AUDIO_EXTRAS = Object.freeze({
   hue: value => Number.isInteger(value) && value >= 0 && value < 360,
   glyph: value => typeof value === 'string' && /^[a-z0-9-]{1,32}$/.test(value),
   next: value => value === true,
+  since: value => Number.isSafeInteger(value) && value > 0,
 });
 const AUDIO_BASE = ['volume', 'muted', 'playing', 'available'];
 function validAudioState(value) {
