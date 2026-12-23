@@ -49,7 +49,7 @@ function describe(mix: MixControls): AudioRemoteState {
   const playing = mix.playing || radioPlaying;
   const available = mix.available || radio.stationId !== null;
   // Name what is (or would resume) playing: the radio while it plays, else the mix or embed, else the paused station.
-  const useRadio = !!station && (radioPlaying || !mix.label);
+  const useRadio = !!station && (radioPlaying || !mix.available || !mix.label);
   if (!available) return IDLE;
   if (useRadio) {
     const info = radioPlaying ? radio.info : null;

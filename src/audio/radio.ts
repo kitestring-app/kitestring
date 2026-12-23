@@ -100,6 +100,7 @@ export class RadioPlayer {
       const playing = () => {
         if (!current()) return;
         clearTimeout(timeout);
+        if (this.tapped) radioGraph(true); // a tapped element is only audible while its graph runs
         if (this.state.get().since === null) update({ since: this.deps.now() });
         update({ status: "playing", error: "" });
         metadataCleanup ??= this.metadata(station, (info) => {
