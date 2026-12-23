@@ -1,5 +1,5 @@
-export type RadioGenre = "Synth" | "Chill" | "Eclectic" | "Games";
-export const RADIO_GENRES: readonly RadioGenre[] = ["Synth", "Chill", "Eclectic", "Games"];
+export type RadioGenre = "Synth" | "Chill" | "Ambient" | "Eclectic" | "Games";
+export const RADIO_GENRES: readonly RadioGenre[] = ["Synth", "Chill", "Ambient", "Eclectic", "Games"];
 export type RadioMetadataKind = "nightride" | "icecast" | "paradise" | "plaza" | "azuracast";
 
 export interface RadioStation {
@@ -26,9 +26,14 @@ export interface RadioStation {
 /** One song as the station reports it. Only what the station publishes; nothing is guessed. */
 export interface RadioTrack { artist: string; title: string; album?: string; art?: string; listeners?: number }
 
-// Stream GETs verified as 200 audio/* with localhost Origin and CORS, 2026-10-24.
+// Every stream and now-playing address here was fetched on 2026-12-23 with a browser Origin: 200, audio/*,
+// CORS headers present, served from the listed HTTPS host with no redirect. `node scripts/check-radio.mjs` repeats
+// that check (the "Radio streams" workflow runs it whenever this file changes).
 // Sources: https://nightride.fm, https://radioparadise.com/listen/stream-links,
-// https://gamingnow.net/radio/ (player's streamurl + icecastmountpoint).
+// https://gamingnow.net/radio/ (player's streamurl + icecastmountpoint), https://plaza.one (public status API),
+// https://coderadio.freecodecamp.org (freeCodeCamp publishes the stream for other players).
+// Left out on purpose: SomaFM (asks not to be linked and closed its API to third parties), Radio Swiss
+// Classic/Jazz (the HTTPS address redirects to plain HTTP, which a secure page cannot play), Rainwave (no CORS).
 const nightride = (id: string, name: string, description: string, hue: number, glyph: RadioStation["glyph"], genre: RadioGenre = "Synth"): RadioStation => ({
   id, name, description, network: "Nightride FM", genre, hue, glyph, quality: "MP3 320k",
   stream: `https://stream.nightride.fm/${id}.mp3`,
@@ -41,8 +46,9 @@ const paradise = (id: string, chan: number, mount: string, slug: string, name: s
   id, name: `Radio Paradise · ${name}`, description, network: "Radio Paradise", genre, hue, glyph, quality: "AAC 320k",
   stream: `https://stream.radioparadise.com/${mount}`,
   site: `https://radioparadise.com/listen/channels/${slug}`, cors: true,
-  // Radio Paradise's now_playing?chan=N API returned no Access-Control-Allow-Origin when last checked
-  // (2026-10-24). Do not issue blocked requests or proxy it: the track line stays honest instead.
+  // Radio Paradise's now_playing?chan=N API answers but sends no Access-Control-Allow-Origin (rechecked
+  // 2026-12-23), so a browser may not read it. Do not issue blocked requests or proxy it: the card says the
+  // station does not publish song names here, which is the honest state.
   ...PARADISE_API_CORS ? { metadata: { kind: "paradise" as const, url: `https://api.radioparadise.com/api/now_playing?chan=${chan}` }, artHosts: ["img.radioparadise.com"] } : {},
 });
 
@@ -58,6 +64,17 @@ export const RADIO_STATIONS: readonly RadioStation[] = [
   paradise("paradise-mellow", 1, "mellow-320", "mellow-mix", "Mellow Mix", "A softer, slower mix", 172, "leaf", "Chill"),
   paradise("paradise-rock", 2, "rock-320", "rock-mix", "Rock Mix", "Guitars, turned up", 4, "flame"),
   paradise("paradise-global", 3, "global-320", "global-mix", "Global Mix", "Music from everywhere", 42, "globe"),
+  { ...paradise("paradise-serenity", 42, "serenity", "serenity", "Serenity", "Ambient, slow and wordless", 232, "sunrise", "Ambient"), quality: "AAC 64k", site: "https://radioparadise.com/" },
+  {
+    id: "plaza", name: "Nightwave Plaza", description: "Vaporwave & future funk", network: "plaza.one", genre: "Chill", hue: 322, glyph: "sunrise", quality: "MP3 128k",
+    stream: "https://radio.plaza.one/mp3", site: "https://plaza.one/", cors: true,
+    metadata: { kind: "plaza", url: "https://api.plaza.one/status" }, artHosts: ["media.plaza.one"],
+  },
+  {
+    id: "coderadio", name: "Code Radio", description: "Beats to code to", network: "freeCodeCamp", genre: "Chill", hue: 128, glyph: "keyboard-music", quality: "MP3 128k",
+    stream: "https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3", site: "https://coderadio.freecodecamp.org/", cors: true,
+    metadata: { kind: "azuracast", url: "https://coderadio-admin-v2.freecodecamp.org/api/nowplaying_static/coderadio.json" }, artHosts: ["coderadio-admin-v2.freecodecamp.org"],
+  },
   {
     id: "eve", name: "EVE Radio", description: "Music for gamers", network: "GamingNow", genre: "Games", hue: 204, glyph: "rocket", quality: "MP3",
     stream: "https://media01.gamingnow.net:8010/erweb.mp3",

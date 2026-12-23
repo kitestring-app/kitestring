@@ -8,9 +8,9 @@
 
 /* Station list: each row carries its own colour and icon; the one on air shows bars and the song. */
 .radio-stations { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.radio-station { position: relative; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); min-width: 0; overflow: hidden;
+.radio-station { position: relative; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); min-width: 0;
   transition: border-color 160ms ease, background 160ms ease; }
-.radio-station.selected { border-color: color-mix(in srgb, var(--tone) 70%, var(--line)); background: color-mix(in srgb, var(--tone) 13%, var(--panel-2)); }
+.radio-tab .radio-station.selected { border-color: color-mix(in srgb, var(--tone) 70%, var(--line)); background: color-mix(in srgb, var(--tone) 13%, var(--panel-2)); }
 .radio-station-play { flex: 1; display: flex; gap: 12px; align-items: center; text-align: left; padding: 9px 6px 9px 9px; min-width: 0; border-radius: 14px; }
 @media (hover: hover) { .radio-station-play:hover:not(:disabled) { background: color-mix(in srgb, var(--tone) 9%, transparent); } }
 .radio-station-tile { position: relative; flex: none; display: grid; }

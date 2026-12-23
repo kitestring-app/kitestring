@@ -5,6 +5,8 @@ name: Radio streams
 # never depend on third-party stations being reachable.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays: catch a station that moved or closed
   pull_request:
     paths:
       - src/data/radio.ts
