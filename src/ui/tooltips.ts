@@ -41,7 +41,7 @@ export function installTooltips(doc: Document = document): () => void {
     tip.hidden = true;
     anchor = null;
   };
-  const usable = (control: HTMLElement) => control.isConnected && !control.closest('[hidden], [inert], .app.idle .chrome') && control.getClientRects().length > 0;
+  const usable = (control: HTMLElement) => control.isConnected && !control.closest('[hidden], [inert], .app.idle .chrome, .island-player') && control.getClientRects().length > 0;
   const show = () => {
     pending = undefined;
     if (win.matchMedia?.("(pointer: coarse)").matches || !anchor || !usable(anchor)) return hide();

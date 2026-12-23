@@ -46,7 +46,7 @@ test('audio relay validates source, shape and ranges without creating audio in m
   h.ipc.emit('desktop:audio-state', 'main', { ...state, playing: 'yes' });
   h.ipc.emit('desktop:audio-request', 'foreign');
   assert.deepEqual(h.calls, []);
-  for (const command of [{ action: 'volume', value: 0 }, { action: 'volume', value: 1 }, { action: 'mute' }, { action: 'toggle' }, { action: 'next' }]) {
+  for (const command of [{ action: 'volume', value: 0 }, { action: 'volume', value: 1 }, { action: 'mute' }, { action: 'toggle' }, { action: 'next' }, { action: 'prev' }]) {
     h.ipc.emit('desktop:audio-control', 'mini', command);
     assert.deepEqual(h.calls.at(-1), ['main', 'desktop:audio-action', command]);
   }

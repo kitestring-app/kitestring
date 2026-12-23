@@ -46,11 +46,12 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
           {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
         </button>}
-        {/* The task is one tap away too. On a break it stays visible as what comes next. */}
-        <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
+        {/* The task is one tap away too. On a break it stays visible as what comes next. With music on and no task
+            chosen, the prompt steps aside so the song has the room. */}
+        {(task || !showAudio) && <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
           aria-label={task ? `${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">
           {task ? `${segment === "focus" ? "" : "Next: "}${task}` : "Choose a task"}
-        </button>
+        </button>}
       </div>
       {showAudio && <span className="island-sep" aria-hidden="true" />}
       {showAudio && <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
@@ -58,6 +59,7 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
         <button type="button" className="island-btn island-now" aria-haspopup="true" aria-label={`Now playing: ${audio.title || audio.label || "sounds"}. Show player`} title="Show player" onClick={event => togglePin(event.currentTarget)}>
           <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
           <AudioBars className="island-live" count={4} kind={audio.kind ?? null} playing={audio.playing} />
+          <span className="island-song">{audio.title || audio.label || "Sounds"}</span>
         </button>
         <button type="button" className="island-btn island-music" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} title={audio.playing ? "Pause music" : "Play music"} onClick={() => audioCommand({ action: "toggle" })}>
           {audio.playing ? <Icon.pause /> : <Icon.play />}
@@ -77,7 +79,7 @@ function WebPlayer({ onOpenSounds }: { onOpenSounds: () => void }) {
     <PinGuard />
     <IslandPlayer sound={audio} volume={volume} muted={muted} openLabel="Open Sounds & music"
       bars={<AudioBars count={9} kind={audio.kind} playing={audio.playing} />}
-      onToggle={() => audioCommand({ action: "toggle" })} onNext={() => audioCommand({ action: "next" })}
+      onToggle={() => audioCommand({ action: "toggle" })} onNext={() => audioCommand({ action: "next" })} onPrev={() => audioCommand({ action: "prev" })}
       onMute={() => audioCommand({ action: "mute" })} onVolume={value => audioCommand({ action: "volume", value })} onOpen={onOpenSounds} />
   </>;
 }

@@ -148,10 +148,11 @@ export class RadioPlayer {
     else void this.play(id);
   }
 
-  next() {
+  /** Steps through the stations in list order (pinned first), wrapping at either end. */
+  next(step: 1 | -1 = 1) {
     const stations = selectRadioStations("", radioStore.get().pinned);
     const id = this.state.get().stationId ?? radioStore.get().lastStation;
-    void this.play(stations[(stations.findIndex((s) => s.id === id) + 1) % stations.length].id);
+    void this.play(stations[(stations.findIndex((s) => s.id === id) + step + stations.length) % stations.length].id);
   }
 
   dispose() {

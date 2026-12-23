@@ -1,7 +1,7 @@
 const path = require('node:path');
 const { APP_ORIGIN } = require('./security.cjs');
 const ISLAND_URL = `${APP_ORIGIN}/?mini=1&island=1`;
-const LIMITS = Object.freeze({ minWidth: 120, maxWidth: 560, minHeight: 36, maxHeight: 280 });
+const LIMITS = Object.freeze({ minWidth: 120, maxWidth: 560, minHeight: 36, maxHeight: 300 });
 const validSize = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
   Number.isFinite(value.width) && Number.isFinite(value.height) && value.width > 0 && value.height > 0;
 /** A pill wider or taller than the limits still gets a window, just a capped one, never a stale size. */

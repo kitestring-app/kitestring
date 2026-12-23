@@ -12,7 +12,7 @@ function validPreferences(value) {
 function validAudioCommand(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
     (value.action === 'volume' ? Object.keys(value).length === 2 && Number.isFinite(value.value) && value.value >= 0 && value.value <= 1 :
-      Object.keys(value).length === 1 && ['mute', 'toggle', 'next'].includes(value.action));
+      Object.keys(value).length === 1 && ['mute', 'toggle', 'next', 'prev'].includes(value.action));
 }
 // What may ride along with the four base fields. Each is optional; anything else rejects the whole state.
 const text = max => value => typeof value === 'string' && value.length > 0 && value.length <= max;

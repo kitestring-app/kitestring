@@ -22,10 +22,10 @@ afterEach(() => vi.unstubAllGlobals());
 it("drives the timer and music through the bridge and opens Kitestring from the time and task", () => {
   const buttons = elements(TopIsland()).filter(el => el.type === "button");
   expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Kitestring", "Pause timer", "Skip to next", "Current task: Write the report. Open Kitestring",
-    "Now playing: Rain. Open Kitestring", "Pause Rain", "Rain. Open Kitestring", "Mute", "Pause Rain"]);
+    "Now playing: Rain. Open Kitestring", "Pause Rain", "Rain. Open Kitestring", "Pause Rain", "Mute"]);
   for (const b of buttons) b.props.onClick!();
   expect(timerControl.mock.calls).toEqual([["toggle"], ["skip"]]);
-  expect(audioControl.mock.calls).toEqual([[{ action: "toggle" }], [{ action: "mute" }], [{ action: "toggle" }]]);
+  expect(audioControl.mock.calls).toEqual([[{ action: "toggle" }], [{ action: "toggle" }], [{ action: "mute" }]]);
   expect(showMain).toHaveBeenCalledTimes(4);
 });
 it("locks pause and skip under hard mode, but a stopwatch can still be finished", () => {

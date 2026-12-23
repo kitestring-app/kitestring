@@ -92,20 +92,24 @@
 
 /* What is playing, at rest: a tile in the source's colour (cover art when the station has one), bars that follow
    the sound, and the music's own play/pause, tinted so it never reads as the timer's. */
-.island-btn.island-now { width: auto; gap: 6px; padding: 0 6px 0 4px; border-radius: 999px; }
+.island-btn.island-now { width: auto; gap: 6px; padding: 0 4px 0 4px; border-radius: 999px; min-width: 0; }
+.island-song { max-width: 132px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; padding-left: 1px; }
 .island-now .tone-tile { border-radius: 50%; }
 .island-live { width: 15px; height: 14px; color: var(--tone-ink, var(--state)); }
 .island.is-playing .island-now .tone-tile { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent); }
-.island-btn.island-music, .island-btn.island-music[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 30%, transparent); color: var(--island-ink, var(--fg)); }
+/* The music side is one tinted capsule in the source's colour, and its pause is a bare glyph inside it: the only
+   solid round button in the pill is the timer's. */
+.island-audio { padding: 0 2px 0 0; border-radius: 999px; background: color-mix(in srgb, var(--tone) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 34%, transparent); }
+.island-btn.island-music, .island-btn.island-music[aria-pressed="true"] { width: 30px; background: transparent; color: var(--tone-ink); }
 .island-music svg, .ip-play svg { fill: currentColor; stroke-width: 2.6; }
-@media (hover: hover) { .island .island-btn.island-music:hover { background: color-mix(in srgb, var(--tone) 48%, transparent); } }
+@media (hover: hover) { .island .island-btn:is(.island-music, .island-now):hover { background: color-mix(in srgb, var(--tone) 30%, transparent); } }
 
 /* The player: opens under the pill on hover, keyboard focus, or a tap on the artwork (which pins it). One panel
    that breaks from the pill shape on purpose, built from the look's own surface, ink and the source's colour. */
 .island:is(:hover, [data-pinned]), .island:has(.island-audio :focus-visible) { z-index: var(--z-popover); }
 .island-player {
   position: absolute; top: calc(100% + 8px); left: 50%; width: 336px; max-width: calc(100vw - 24px); box-sizing: border-box;
-  display: grid; gap: 12px; padding: 14px 16px 14px; border-radius: 22px; text-align: left; cursor: default;
+  display: grid; gap: 12px; padding: 14px 16px 12px; border-radius: 22px; text-align: left; cursor: default;
   background: var(--island-bg, var(--surface-solid, var(--surface))); color: var(--island-ink, var(--fg)); border: 1px solid var(--border); box-shadow: var(--shadow-lg, var(--shadow));
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -6px) scale(.97); transform-origin: top center;
@@ -139,17 +143,22 @@
 .is-on .ip-state::before { opacity: 1; }
 .is-on.is-radio .ip-state::before { background: #ff4d5e; box-shadow: 0 0 0 3px rgb(255 77 94 / .22); animation: ip-live 1.8s ease-in-out infinite; }
 @keyframes ip-live { 50% { box-shadow: 0 0 0 5px rgb(255 77 94 / 0); } }
-.ip-rail { position: relative; height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--island-ink, var(--fg)) 14%, transparent); }
-.is-on .ip-rail { background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 22%, transparent), var(--tone)); }
-.is-on .ip-rail::after { content: ""; position: absolute; right: -1px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 10px var(--tone); }
+/* A hairline, not a bar: nothing here can be dragged, because a live stream has no position. */
+.ip-rule { height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--island-ink, var(--fg)) 22%, transparent), transparent); }
+
+
 .ip-clock { min-width: 34px; text-align: right; }
 
 /* Transport: the music's play/pause is the biggest thing here, dead centre; volume to its left, Next to its right. */
-.ip-transport { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
-.ip-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.ip-end { justify-content: flex-end; }
-.island .ip-btn { width: 36px; height: 36px; border-radius: 50%; flex: none; }
-.ip-btn svg { width: 20px; height: 20px; stroke-width: 2.1; }
+.ip-transport { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.ip-btn[aria-label^="Previous"] svg { transform: scaleX(-1); }
+.ip-sound { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--island-ink, var(--fg)) 10%, transparent); }
+.island .ip-btn.ip-mute { width: 28px; height: 28px; margin-left: -4px; }
+.ip-mute svg { width: 17px; height: 17px; }
+.ip-level { min-width: 22px; text-align: right; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--island-ink, var(--fg)) 62%, transparent); }
+
+.island .ip-btn { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.ip-btn svg { width: 22px; height: 22px; stroke-width: 2.1; }
 .island .ip-btn.ip-play { width: 52px; height: 52px; background: var(--island-ink, var(--fg)); color: var(--island-bg, var(--surface-solid, var(--bg, #111))); }
 .ip-play svg { width: 24px; height: 24px; }
 @media (hover: hover) {
@@ -159,7 +168,7 @@
 }
 .island .ip-play { transition: transform 140ms ease; }
 .island .ip-play:active { transform: scale(.95); }
-.ip-volume { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; max-width: 84px; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+.ip-volume { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 16px; margin: 0; background: transparent; cursor: pointer; }
 .ip-volume::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--island-ink, var(--fg)) var(--v, 0%), color-mix(in srgb, var(--island-ink, var(--fg)) 18%, transparent) var(--v, 0%)); }
 .ip-volume::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--island-ink, var(--fg)) var(--v, 0%), color-mix(in srgb, var(--island-ink, var(--fg)) 18%, transparent) var(--v, 0%)); }
 .ip-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; border: 0; background: var(--island-ink, var(--fg)); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }

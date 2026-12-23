@@ -50,12 +50,11 @@ export function PinGuard() {
 /**
  * The island's player: what opens under the pill on hover, keyboard focus or a tap on the artwork. Artwork with the
  * source's badge, the song over who plays it, bars that follow the sound, an honest status line (radio is live, so
- * there is no progress bar to fake, only how long it has been on), and a transport with the music's own play/pause
- * in the middle. The timer stays in the pill right above it.
+ * there is no progress bar to fake, only how long it has been on), a centred transport, and volume on its own row. The timer stays in the pill right above it.
  */
-export function IslandPlayer({ sound, volume, muted, bars, openLabel, onToggle, onNext, onMute, onVolume, onOpen }: {
+export function IslandPlayer({ sound, volume, muted, bars, openLabel, onToggle, onNext, onPrev, onMute, onVolume, onOpen }: {
   sound: IslandSound; volume: number; muted: boolean; bars: ReactNode; openLabel: string;
-  onToggle: () => void; onNext: () => void; onMute: () => void; onVolume: (value: number) => void; onOpen: () => void;
+  onToggle: () => void; onNext: () => void; onPrev: () => void; onMute: () => void; onVolume: (value: number) => void; onOpen: () => void;
 }) {
   const kind = sound.kind ?? "mix";
   const title = sound.title || sound.label || "Sounds";
@@ -77,23 +76,24 @@ export function IslandPlayer({ sound, volume, muted, bars, openLabel, onToggle, 
       </div>
       <div className="ip-line">
         <span className="ip-state">{sound.playing ? STATE[kind] : "Paused"}</span>
-        <span className="ip-rail" aria-hidden="true" />
+        <span className="ip-rule" aria-hidden="true" />
         {sound.playing && sound.since ? <OnAir since={sound.since} /> : null}
       </div>
+      {/* Radio steps between stations, so play/pause sits between Previous and Next; a mix or an embed has one control. */}
       <div className="ip-transport">
-        <div className="ip-side">
-          <button type="button" className="ip-btn" aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"} onClick={onMute}>
-            {muted ? <Icon.muted /> : <Icon.volume />}
-          </button>
-          <input type="range" className="ip-volume" min={0} max={100} step={1} value={level} aria-label="Volume" style={{ ["--v" as string]: `${level}%` }}
-            onChange={event => onVolume(Number(event.currentTarget.value) / 100)} />
-        </div>
+        {sound.next && <button type="button" className="ip-btn" aria-label="Previous radio station" onClick={onPrev}><Icon.skip /></button>}
         <button type="button" className="ip-btn ip-play" aria-pressed={sound.playing} aria-label={sound.playing ? `Pause ${name}` : `Play ${name}`} onClick={onToggle}>
           {sound.playing ? <Icon.pause /> : <Icon.play />}
         </button>
-        <div className="ip-side ip-end">
-          {sound.next && <button type="button" className="ip-btn" aria-label="Next radio station" title="Next station" onClick={onNext}><Icon.skip /></button>}
-        </div>
+        {sound.next && <button type="button" className="ip-btn" aria-label="Next radio station" onClick={onNext}><Icon.skip /></button>}
+      </div>
+      <div className="ip-sound">
+        <button type="button" className="ip-btn ip-mute" aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"} onClick={onMute}>
+          {muted ? <Icon.muted /> : <Icon.volume />}
+        </button>
+        <input type="range" className="ip-volume" min={0} max={100} step={1} value={level} aria-label="Volume" style={{ ["--v" as string]: `${level}%` }}
+          onChange={event => onVolume(Number(event.currentTarget.value) / 100)} />
+        <span className="ip-level" aria-hidden="true">{level}</span>
       </div>
     </div>
   );

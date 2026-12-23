@@ -92,6 +92,7 @@ export function TopIsland() {
             <button type="button" className="island-btn island-now" aria-label={`Now playing: ${audio.title || audio.label || "music and sounds"}. Open Kitestring`} onClick={open}>
               <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
               <RemoteBars className="island-live" count={4} playing={audio.playing} />
+              <span className="island-song">{audio.title || audio.label || "Sounds"}</span>
             </button>
             <button type="button" className="island-btn island-music" aria-pressed={audio.playing} aria-label={`${audio.playing ? "Pause" : "Play"} ${audio.label || "music and sounds"}`}
               onClick={() => window.desktop?.audioControl?.({ action: "toggle" })}>
@@ -99,7 +100,7 @@ export function TopIsland() {
             </button>
             <div ref={player} className="island-player-host">
               <IslandPlayer sound={audio} volume={audio.volume} muted={audio.muted} openLabel="Open Kitestring" bars={<RemoteBars count={9} playing={audio.playing} />}
-                onToggle={() => window.desktop?.audioControl?.({ action: "toggle" })} onNext={() => window.desktop?.audioControl?.({ action: "next" })}
+                onToggle={() => window.desktop?.audioControl?.({ action: "toggle" })} onNext={() => window.desktop?.audioControl?.({ action: "next" })} onPrev={() => window.desktop?.audioControl?.({ action: "prev" })}
                 onMute={() => window.desktop?.audioControl?.({ action: "mute" })} onVolume={value => window.desktop?.audioControl?.({ action: "volume", value })} onOpen={open} />
             </div>
           </div>

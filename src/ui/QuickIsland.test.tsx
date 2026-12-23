@@ -28,9 +28,12 @@ it("pauses and skips the running timer from Home in one tap", () => {
 it("adds music play/pause with the track name, and keeps the timer on Focus too", () => {
   store.audio = { playing: true, available: true, label: "Rain + Café" };
   expect(labels()).toContain("Pause Rain + Café");
+  expect(labels()).not.toContain("Choose a task. Open Tasks"); // with music on and no task, the song gets the room
   store.dash = "focus";
-  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N", "Choose a task. Open Tasks",
-    "Now playing: Rain + Café. Show player", "Pause Rain + Café", "Rain + Café. Open Sounds & music", "Mute", "Pause Rain + Café"]);
+  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N",
+    "Now playing: Rain + Café. Show player", "Pause Rain + Café", "Rain + Café. Open Sounds & music", "Pause Rain + Café", "Mute"]);
+  task.title = "Write the report";
+  expect(labels()).toContain("Current task: Write the report. Open Tasks");
   elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Pause Rain + Café")!.props.onClick!();
   expect(command).toHaveBeenCalledWith({ action: "toggle" });
 });
@@ -66,11 +69,14 @@ it("still lets a Hard-mode stopwatch be finished, as on Focus", () => {
 
 it("shows the song with who plays it, and offers Next only for radio", () => {
   store.audio = { playing: true, available: true, label: "Chillsynth", kind: "radio", title: "Resonance", detail: "HOME · Chillsynth", art: "", hue: 266, glyph: "sparkles", next: true } as typeof store.audio;
-  expect(labels()).toEqual(expect.arrayContaining(["Pause Chillsynth", "Resonance, HOME · Chillsynth. Open Sounds & music", "Next radio station"]));
+  expect(labels()).toEqual(expect.arrayContaining(["Pause Chillsynth", "Resonance, HOME · Chillsynth. Open Sounds & music", "Previous radio station", "Next radio station"]));
+  elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Previous radio station")!.props.onClick!();
+  expect(command).toHaveBeenLastCalledWith({ action: "prev" });
   elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Next radio station")!.props.onClick!();
   expect(command).toHaveBeenCalledWith({ action: "next" });
   store.audio = { playing: true, available: true, label: "Rain + Café", kind: "mix", title: "Rain + Café", detail: "2 layers · ambient mix", next: false } as typeof store.audio;
   expect(labels()).not.toContain("Next radio station");
+  expect(labels()).not.toContain("Previous radio station");
   expect(labels()).toContain("Rain + Café, 2 layers · ambient mix. Open Sounds & music");
 });
 

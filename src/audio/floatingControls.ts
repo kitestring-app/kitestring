@@ -105,7 +105,7 @@ export function useFloatingAudio(mix: MixControls) {
     const command = (value: FloatingAudioCommand) => {
       if (value.action === "volume") { settingsUpdate("sounds", { master: value.value }); localPreferencesUpdate({ muted: false }); }
       else if (value.action === "mute") localPreferencesUpdate({ muted: !localPreferences.get().muted });
-      else if (value.action === "next") { if (audioRemote.get().next) radioPlayer.next(); }
+      else if (value.action === "next" || value.action === "prev") { if (audioRemote.get().next) radioPlayer.next(value.action === "next" ? 1 : -1); }
       else {
         const radio = radioPlayer.state.get();
         const radioPlaying = radio.status === "playing" || radio.status === "loading";

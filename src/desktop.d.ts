@@ -9,7 +9,7 @@ declare global {
   type DesktopTimerResult = import("./state/timer").TimerCommandResult | { ok: false; reason: "unavailable" | "invalid-command" };
   interface DesktopTimerState { segment: "focus" | "short" | "long"; running: boolean; hasProgress: boolean; ringing: boolean; sounding: boolean; hardLocked?: boolean }
   interface FloatingPreferences { floatingTimer: boolean; floatingOnTop: boolean; menuBarTime: boolean; showMenuBar: boolean }
-  type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" | "next" };
+  type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" | "next" | "prev" };
   interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean; /** Track, station or mix name; left out when nothing is loaded. */ label?: string;
     /** What is loaded: internet radio, the ambient mix, or a provider's player. */ kind?: "radio" | "mix" | "music";
     /** The song title when it differs from the label. */ title?: string;

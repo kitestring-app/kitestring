@@ -175,6 +175,13 @@ describe("shared radio transport", () => {
     h.player.next();
     await Promise.resolve();
     expect(h.player.state.get().stationId).toBe("nightride");
+    // Previous steps back, wrapping from the first station to the last.
+    h.player.next(-1);
+    await Promise.resolve();
+    expect(h.player.state.get().stationId).toBe(RADIO_STATIONS.at(-1)!.id);
+    h.player.next(-1);
+    await Promise.resolve();
+    expect(h.player.state.get().stationId).toBe(RADIO_STATIONS.at(-2)!.id);
   });
 
   it("persists preferences without saving transport ownership or playing state", async () => {
