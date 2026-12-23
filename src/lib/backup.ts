@@ -40,6 +40,7 @@ export const STORE_CLASS = {
   intent: { class: "content", section: "focus" },
   devicePreferences: { class: "device", section: "device" },
   floatingGlass: { class: "device", section: "device" },
+  topIsland: { class: "device", section: "device" },
   globalHotkeys: { class: "device", section: "device" },
   idleNudge: { class: "device", section: "device" },
   windowEvents: { class: "device", section: "device" },
@@ -107,6 +108,7 @@ const checks: Record<BackupKey, (v: unknown) => string | null> = {
   stopOutcomes: v => validStopOutcomes(v) ? null : 'stop labels',
   devicePreferences: value => isObj(value) && Object.values(value).every(v => typeof v === "boolean") ? null : "device preferences",
   floatingGlass: value => isObj(value) && isNum(value.opacity, 0, 1) ? null : "floating timer opacity",
+  topIsland: value => isObj(value) && Object.keys(value).length === 1 && typeof value.enabled === "boolean" ? null : "top-of-screen island",
   globalHotkeys: value => validHotkeys(value) ? null : "global shortcuts",
   idleNudge: value => isIdleNudge(value) ? null : "idle reminder",
   windowEvents: value => isObj(value) && ["nothing", "minimise", "floating"].includes(value.onStart as string) &&

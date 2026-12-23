@@ -1,0 +1,83 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { createIsland, islandBounds, islandWanted, validSize, ISLAND_URL } = require('../island.cjs');
+
+function fixture() {
+  const windows = [];
+  class FakeWindow extends EventEmitter {
+    constructor(options) {
+      super(); this.options = options; this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height };
+      this.destroyed = false; this.level = null; this.spaces = null; this.loaded = null; windows.push(this);
+      this.webContents = Object.assign(new EventEmitter(), { sent: [], send: (...args) => this.webContents.sent.push(args), setWindowOpenHandler() {}, mainFrame: { url: ISLAND_URL } });
+    }
+    setAlwaysOnTop(on, level) { this.level = [on, level]; }
+    setVisibleOnAllWorkspaces(on, options) { this.spaces = [on, options]; }
+    setBounds(b) { this.bounds = b; }
+    getBounds() { return this.bounds; }
+    isVisible() { return true; }
+    isDestroyed() { return this.destroyed; }
+    destroy() { this.destroyed = true; this.emit('closed'); }
+    loadURL(url) { this.loaded = url; return Promise.resolve(); }
+  }
+  const display = { id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } };
+  const screen = Object.assign(new EventEmitter(), { getPrimaryDisplay: () => display, getAllDisplays: () => [display] });
+  const island = createIsland({ BrowserWindow: FakeWindow, screen, platform: 'darwin' });
+  return { island, windows, screen };
+}
+
+test('opens only while live and enabled, never focusable, over every Space and full-screen app', () => {
+  const h = fixture();
+  h.island.setWanted(false);
+  assert.equal(h.windows.length, 0);
+  h.island.setWanted(true);
+  assert.equal(h.windows.length, 1);
+  const [w] = h.windows;
+  assert.equal(w.loaded, ISLAND_URL);
+  assert.equal(w.options.focusable, false);
+  assert.equal(w.options.transparent, true);
+  assert.deepEqual(w.level, [true, 'status']);
+  assert.deepEqual(w.spaces, [true, { visibleOnFullScreen: true, skipTransformProcessType: true }]);
+  assert.ok(w.options.webPreferences.additionalArguments.includes('--mini-timer'));
+  assert.equal(w.options.webPreferences.sandbox, true);
+  h.island.setEnabled(false);
+  assert.equal(w.destroyed, true);
+  h.island.setEnabled(true);
+  assert.equal(h.windows.length, 2);
+  h.island.setWanted(false);
+  assert.equal(h.windows[1].destroyed, true);
+});
+
+test('centres under the menu bar and follows the pill size within limits', () => {
+  const h = fixture();
+  h.island.setWanted(true);
+  const [w] = h.windows;
+  assert.deepEqual(w.bounds, { width: 240, height: 44, x: 636, y: 31 });
+  assert.equal(h.island.resize({ width: 400, height: 50 }), true);
+  assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
+  for (const bad of [null, {}, { width: 9999, height: 50 }, { width: 400, height: 5 }, { width: NaN, height: 50 }, { width: 400, height: 50, x: 0 }]) assert.equal(h.island.resize(bad), false);
+  assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
+  assert.equal(validSize({ width: 120, height: 36 }), true);
+  assert.deepEqual(islandBounds({ width: 2000, height: 50 }, { workArea: { x: 0, y: 0, width: 800, height: 600 } }), { width: 800, height: 50, x: 0, y: 6 });
+});
+
+test('trusts only its own main frame at the island URL', () => {
+  const h = fixture();
+  assert.equal(h.island.trusted({ sender: {}, senderFrame: {} }), false);
+  h.island.setWanted(true);
+  const [w] = h.windows;
+  const frame = w.webContents.mainFrame;
+  assert.equal(h.island.trusted({ sender: w.webContents, senderFrame: frame }), true);
+  assert.equal(h.island.trusted({ sender: w.webContents, senderFrame: { url: ISLAND_URL } }), false);
+  frame.url = 'app://custom-pomodoro/?mini=1';
+  assert.equal(h.island.trusted({ sender: w.webContents, senderFrame: frame }), false);
+  h.island.send('desktop:timer-state', { running: true });
+  assert.deepEqual(w.webContents.sent, [['desktop:timer-state', { running: true }]]);
+});
+
+test('is live while a block runs or is part-way, or audio is loaded', () => {
+  assert.equal(islandWanted({ running: false, hasProgress: false }, null), false);
+  assert.equal(islandWanted({ running: true, hasProgress: false }, null), true);
+  assert.equal(islandWanted({ running: false, hasProgress: true }, null), true);
+  assert.equal(islandWanted({ running: false, hasProgress: false }, { available: true }), true);
+});

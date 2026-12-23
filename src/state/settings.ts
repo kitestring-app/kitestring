@@ -320,6 +320,8 @@ export const floatingGlass = createStore("floatingGlass", { opacity: 0.12 }, (st
   const v = Number((stored as { opacity?: unknown } | null)?.opacity);
   return { opacity: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.12 };
 });
+/** Mac app only: the top-of-screen island (timer and music under the menu bar while something is live). On by default. Never synced. */
+export const topIsland = createStore("topIsland", { enabled: true }, (stored) => ({ enabled: (stored as { enabled?: unknown } | null)?.enabled !== false }));
 /** Mac app only: what the dashboard window does when focus starts or ends. Device-local, opt-in. */
 export type WindowStartAction = "nothing" | "minimise" | "floating";
 export type WindowEndAction = "nothing" | "restore" | "full";

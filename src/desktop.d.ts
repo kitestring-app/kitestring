@@ -72,6 +72,10 @@ declare global {
       onFloatTimer?: (callback: (open: boolean) => void) => () => void;
       windowEvent?: (action: "minimise" | "floating" | "restore" | "full") => void;
       showMain?: () => void;
+      /** Top-of-screen island only: asks the main process to fit the window to the pill. */
+      resizeIsland?: (width: number, height: number) => void;
+      /** Mac app: turns the top-of-screen island on or off (device setting). */
+      setTopIsland?: (enabled: boolean) => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;
       onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;

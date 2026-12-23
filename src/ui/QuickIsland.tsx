@@ -15,24 +15,22 @@ const HARD = "Hard mode: this block runs to the end";
 /**
  * The quick-controls island at the top of every dashboard: the running timer and whatever is playing, each one tap
  * from pause, without opening Focus or the Sounds panel. It grows from a small pill (time + play/pause) to show skip
- * and the track name on hover or keyboard focus. On Focus the big controls are already on screen, so only audio shows.
+ * and the task on hover or keyboard focus. It shows on every dashboard, Focus included.
  */
 export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSounds: () => void; onOpenTasks?: () => void }) {
   const v = useTimerView();
-  const dash = useStore(settings, s => s.dash);
   const mode = useStore(settings, s => s.timer.mode);
+  const onFocus = useStore(settings, s => s.dash === "focus");
   const audio = useStore(audioRemote);
   const task = useStore(tasks, all => currentTask(all)?.title ?? "");
   const segment = v.state.segment as "focus" | "short" | "long";
   const started = v.running || v.state.elapsedBefore > 0 || !!v.state.boundary;
-  const showTimer = dash !== "focus";
   const showAudio = audio.available;
-  if (!showTimer && !showAudio) return null;
   const label = mode === "animedoro" && segment === "long" ? "Watch time" : mode === "stopwatch" && segment === "focus" ? "Stopwatch" : SEGMENT_LABEL[segment];
   const time = v.hiddenTime ? (v.running ? "Running" : started ? "Paused" : "Ready") : v.display;
   return (
-    <div className={`island${showTimer ? "" : " island-solo"} is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Quick controls">
-      {showTimer && <div className="island-part island-timer">
+    <div className={`island${onFocus ? " island-on-focus" : ""} is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Quick controls">
+      <div className="island-part island-timer">
         <button type="button" className="island-time" onClick={() => settingsUpdate("dash", "focus")} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Focus`} title="Open Focus">
           <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
           <span className="island-digits">{time}</span>
@@ -51,8 +49,8 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           aria-label={task ? `${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">
           {task ? `${segment === "focus" ? "" : "Next: "}${task}` : "Choose a task"}
         </button>
-      </div>}
-      {showTimer && showAudio && <span className="island-sep" aria-hidden="true" />}
+      </div>
+      {showAudio && <span className="island-sep" aria-hidden="true" />}
       {showAudio && <div className="island-part island-audio">
         <button type="button" className="island-btn" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} onClick={() => audioCommand({ action: "toggle" })}>
           {audio.playing ? <span className="island-bars" aria-hidden="true"><i /><i /><i /></span> : <Icon.music />}

@@ -111,7 +111,7 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
  * it sits on the Mac's glass, which follows the OS appearance. Auto and System match that glass; Light and Dark
  * are honoured and the surface is raised until the text passes WCAG AA on the opposite glass.
  */
-function useFloatingScheme(native: boolean, chosen: number): number {
+export function useFloatingScheme(native: boolean, chosen: number): number {
   const scheme = useStore(settings, s => s.appearance.scheme);
   const look = useStore(settings, s => s.appearance.look);
   const osDark = useSystemDark(native);

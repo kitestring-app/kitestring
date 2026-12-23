@@ -23,17 +23,17 @@ it("pauses and skips the running timer from Home in one tap", () => {
   buttons[1].props.onClick!(); buttons[2].props.onClick!();
   expect(actions.toggle).toHaveBeenCalledOnce(); expect(actions.skip).toHaveBeenCalledOnce();
 });
-it("adds music play/pause with the track name, and shows only audio on Focus", () => {
+it("adds music play/pause with the track name, and keeps the timer on Focus too", () => {
   store.audio = { playing: true, available: true, label: "Rain + Café" };
   expect(labels()).toContain("Pause Rain + Café");
   store.dash = "focus";
-  expect(labels()).toEqual(["Pause Rain + Café", "Rain + Café. Open Sounds & music"]);
+  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N", "Choose a task. Open Tasks", "Pause Rain + Café", "Rain + Café. Open Sounds & music"]);
   elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Pause Rain + Café")!.props.onClick!();
   expect(command).toHaveBeenCalledWith({ action: "toggle" });
 });
-it("disappears on Focus with nothing playing, and honours hard mode", () => {
+it("shows on Focus with nothing playing, and honours hard mode", () => {
   store.dash = "focus";
-  expect(QuickIsland({ onOpenSounds: vi.fn() })).toBeNull();
+  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N", "Choose a task. Open Tasks"]);
   store.dash = "home"; view.hardLocked = true;
   const buttons = elements(QuickIsland({ onOpenSounds: vi.fn() })).filter(el => el.type === "button");
   expect(buttons.filter(el => /Pause timer|Skip/.test(el.props["aria-label"] ?? "")).map(el => el.props.disabled)).toEqual([true, true]);
