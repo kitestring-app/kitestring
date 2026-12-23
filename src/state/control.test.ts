@@ -230,3 +230,21 @@ it("rejects extra fields and leaves quit accounting to the normal departure guar
   await prepareTimerDeparture();
   expect(focusMs()).toBe(2 * MIN);
 });
+
+it("plain start is refused while an ended block waits for its answer; a block with a length still starts", async () => {
+  const { run, timer, timerActions } = await setup({ takeover: false, autoRun: "off" });
+  timerActions.start();
+  await vi.advanceTimersByTimeAsync(25 * MIN + 500);
+  expect(timer.get().boundary).toBeTruthy();
+  const reply = await run({ command: "start" });
+  expect(reply).toMatchObject({ ok: false, reason: "unavailable" });
+  expect(timer.get().startedAt).toBeNull();
+  expect(await run({ command: "start", kind: "break", minutes: 5 })).toMatchObject({ ok: true, session: { kind: "break", state: "running", totalMs: 5 * MIN } });
+});
+
+it("reads and sets lengths when a saved length holds part of a minute", async () => {
+  const { run, settings } = await setup();
+  settings.set({ ...settings.get(), timer: { ...settings.get().timer, lengths: { ...settings.get().timer.lengths, short: 7.5 } } });
+  expect(await run({ command: "lengths" })).toMatchObject({ ok: true, lengths: { focus: 25, break: 7.5 } });
+  expect(await run({ command: "set-lengths", focus: 30 })).toMatchObject({ ok: true, lengths: { focus: 30, break: 7.5 } });
+});

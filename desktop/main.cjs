@@ -198,8 +198,9 @@ function createWindow() {
     createdWindow.destroy();
     if (!quitting) createWindow();
   });
-  window.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => {
-    if (isMainFrame) { native?.releasePower(); if (!inPlace) { hotkeys?.dispose(); setControlSession(null); } }
+  window.webContents.on('did-start-navigation', (event, url, inPlace, isMainFrame) => {
+    // A navigation away from the app is cancelled below and the page stays, so its session stays too.
+    if (isMainFrame) { native?.releasePower(); if (!inPlace) { hotkeys?.dispose(); if (isAppURL(event.url ?? url)) setControlSession(null); } }
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (!isAppURL(event.url ?? url)) event.preventDefault();

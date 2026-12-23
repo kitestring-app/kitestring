@@ -106,6 +106,8 @@ async function execute(command: DesktopControlCommand): Promise<DesktopControlOu
     case "start":
       if (command.kind !== undefined && command.minutes !== undefined) return startOutsideBlock(command.kind, command.minutes, command);
       if (s.startedAt !== null) return refuse("already-running", "The timer is already running.");
+      // An ended block still waiting for its answer: the Start button there means "continue focus", not the break the session shows.
+      if (s.boundary) return refuse("unavailable", "The last block is waiting for an answer in Kitestring. Choose there, or start a block with a length.");
       await timerActions.start();
       return timer.get().startedAt !== null ? { ok: true } : refuse("stale-segment", "The block just changed. Try again.");
     case "resume":

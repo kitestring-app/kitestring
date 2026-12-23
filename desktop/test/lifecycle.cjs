@@ -211,13 +211,29 @@ test('repeated Dock activation retains exactly the existing main window', () => 
   app.emit('activate'); app.emit('activate');
   assert.equal(window, original);
 });
-test('the control session is taken only from the main page and only when well formed', () => {
+test('the control session is taken only from the main page, only when well formed, and survives a cancelled navigation', async () => {
+  const status = () => new Promise((resolve, reject) => {
+    const socket = require('node:net').connect(path.join(userData, 'control.sock'));
+    let text = '';
+    socket.on('error', reject);
+    socket.on('data', chunk => { text += chunk; if (text.includes('\n')) { socket.destroy(); resolve(JSON.parse(text).session); } });
+    socket.write('{"command":"status"}\n');
+  });
   const stranger = { sender: window.webContents, senderFrame: { url: window.url } };
   const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null };
   ipc.emit('desktop:control-session', stranger, session);
   ipc.emit('desktop:control-session', event(), { ...session, extra: 1 });
+  assert.equal(await status(), null);
   ipc.emit('desktop:control-session', event(), session);
   ipc.emit('desktop:control-result', stranger, 1, { ok: true, session });
+  assert.equal((await status()).segId, 's');
+  // A link that tries to leave the app is cancelled and the page stays, so the idle session must stay too.
+  window.webContents.emit('did-start-navigation', {}, 'https://example.com/', false, true);
+  assert.equal((await status()).segId, 's');
+  window.webContents.emit('did-start-navigation', {}, 'app://custom-pomodoro/#section', true, true);
+  assert.equal((await status()).segId, 's');
+  window.webContents.emit('did-start-navigation', {}, 'app://custom-pomodoro/', false, true);
+  assert.equal(await status(), null);
 });
 test('standard menu restores a hidden main window and sends validated commands', () => {
   window.hide();

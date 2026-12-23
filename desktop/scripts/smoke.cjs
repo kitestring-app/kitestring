@@ -137,7 +137,7 @@ async function main() {
       'onControlRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenChange', 'onFullScreenTransition',
       'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus',
       'platform', 'preventSleep', 'publishAudioState', 'publishControlSession', 'publishTimerState', 'release',
-      'setFloatingPreferences', 'setGlobalHotkeys', 'setSecureDns', 'setStatus', 'speak', 'testReminder',
+      'setFloatingPreferences', 'setGlobalHotkeys', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder',
       'toggleFullScreen', 'windowEvent']);
     assert.equal(info.frozen, true);
     assert.equal(info.node, 'undefined');

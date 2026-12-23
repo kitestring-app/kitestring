@@ -159,4 +159,8 @@ test('only well-formed desktop requests and allowlisted settings can cross the s
     { lengths: { focus: 0, break: 1, longBreak: 1, rounds: 1 } }, { extra: true }]) {
     assert.equal(validControlResult({ ok: true, session: SESSION, ...bad }), false);
   }
+  // Saved lengths may hold part of a minute (an imported backup); the reply still goes out.
+  assert.equal(validControlResult({ ok: true, session: SESSION, lengths: { focus: 30, break: 7.5, longBreak: 15, rounds: 4 } }), true);
+  for (const lengths of [{ focus: 30, break: 601, longBreak: 15, rounds: 4 }, { focus: 30, break: 7.5, longBreak: 15, rounds: 4.5 }, { focus: '30', break: 5, longBreak: 15, rounds: 4 }])
+    assert.equal(validControlResult({ ok: true, session: SESSION, lengths }), false);
 });
