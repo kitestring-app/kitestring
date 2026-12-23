@@ -62,6 +62,10 @@ test('centres under the menu bar and follows the pill size within limits', () =>
   assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
   assert.equal(h.island.resize({ width: 616, height: 54 }), true, 'an over-wide pill is capped, not ignored');
   assert.deepEqual(w.bounds, { width: 560, height: 54, x: 476, y: 31 });
+  assert.equal(h.island.resize({ width: 352, height: 284 }), true, 'the opened player fits under the pill');
+  assert.deepEqual(w.bounds, { width: 352, height: 284, x: 580, y: 31 });
+  assert.equal(h.island.resize({ width: 352, height: 900 }), true);
+  assert.equal(w.bounds.height, 300);
   assert.equal(validSize({ width: 120, height: 36 }), true);
   assert.deepEqual(islandBounds({ width: 2000, height: 50 }, { workArea: { x: 0, y: 0, width: 800, height: 600 } }), { width: 800, height: 50, x: 0, y: 6 });
 });

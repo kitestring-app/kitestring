@@ -74,5 +74,7 @@ html:not(.theme-light).native-mini .mini-timer :is(.mini-digits, .mini-state, .m
 @media (max-height: 200px) { .mini-bar { margin-top: 2px; } }
 /* What is playing, one quiet line; it hides when the window is too short for it. */
 .mini-track { max-width: 90%; font-size: 11px; line-height: 14px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mini-track.is-playing::before { content: "\266A  "; color: var(--state); }
+.mini-track { display: flex; align-items: center; gap: 6px; }
+.mini-track > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mini-live { width: 14px; height: 11px; color: var(--tone-ink, var(--state)); flex: none; }
 @media (max-height: 179px) { .mini-track { display: none; } }

@@ -1,9 +1,11 @@
 import { useStore } from "../lib/store";
 import { audioCommand, audioRemote } from "../audio/floatingControls";
-import { settings, settingsUpdate } from "../state/settings";
+import { localPreferences, settings, settingsUpdate } from "../state/settings";
 import { useTimerView } from "../state/timer";
 import { SEGMENT_LABEL } from "../state/timerEngine";
+import { AudioBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
+import { IslandPlayer, PinGuard, togglePin } from "./IslandPlayer";
 import { Icon } from "./icons";
 import { quickTimer } from "./quickControls";
 import { currentTask, tasks } from "../state/tasks";
@@ -14,8 +16,8 @@ const HARD = "Hard mode: this block runs to the end";
 
 /**
  * The quick-controls island at the top of every dashboard: the running timer and whatever is playing, each one tap
- * from pause, without opening Focus or the Sounds panel. It grows from a small pill (time + play/pause) to show skip
- * and the task on hover or keyboard focus. It shows on every dashboard, Focus included.
+ * from pause, without opening Focus or the Sounds panel. It grows from a small pill (time + play/pause, artwork + bars + music
+ * play/pause) to show skip and the task on hover or keyboard focus, and opens a full player under the music side. It shows on every dashboard, Focus included.
  */
 export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSounds: () => void; onOpenTasks?: () => void }) {
   const v = useTimerView();
@@ -44,21 +46,40 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
           {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
         </button>}
-        {/* The task is one tap away too. On a break it stays visible as what comes next. */}
-        <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
+        {/* The task is one tap away too. On a break it stays visible as what comes next. With music on and no task
+            chosen, the prompt steps aside so the song has the room. */}
+        {(task || !showAudio) && <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
           aria-label={task ? `${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">
           {task ? `${segment === "focus" ? "" : "Next: "}${task}` : "Choose a task"}
-        </button>
+        </button>}
       </div>
       {showAudio && <span className="island-sep" aria-hidden="true" />}
-      {showAudio && <div className="island-part island-audio">
-        <button type="button" className="island-btn" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} onClick={() => audioCommand({ action: "toggle" })}>
-          {audio.playing ? <span className="island-bars" aria-hidden="true"><i /><i /><i /></span> : <Icon.music />}
+      {showAudio && <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
+        {/* At rest: what is playing (its tile, and bars that follow the sound) and the music's own play/pause. */}
+        <button type="button" className="island-btn island-now" aria-haspopup="true" aria-label={`Now playing: ${audio.title || audio.label || "sounds"}. Show player`} title="Show player" onClick={event => togglePin(event.currentTarget)}>
+          <SourceTile glyph={audio.glyph ?? "music"} art={audio.art} size={24} />
+          <AudioBars className="island-live" count={4} kind={audio.kind ?? null} playing={audio.playing} />
+          <span className="island-song">{audio.title || audio.label || "Sounds"}</span>
         </button>
-        <button type="button" className="island-track island-extra" onClick={onOpenSounds} aria-label={`${audio.label || "Sounds"}. Open Sounds & music`} title="Open Sounds & music">
-          {audio.label || "Sounds"}
+        <button type="button" className="island-btn island-music" aria-pressed={audio.playing} aria-label={audio.playing ? `Pause ${audio.label || "sounds"}` : `Play ${audio.label || "sounds"}`} title={audio.playing ? "Pause music" : "Play music"} onClick={() => audioCommand({ action: "toggle" })}>
+          {audio.playing ? <Icon.pause /> : <Icon.play />}
         </button>
+        <WebPlayer onOpenSounds={onOpenSounds} />
       </div>}
     </div>
   );
+}
+
+/** The opened player, wired to this window's own audio. */
+function WebPlayer({ onOpenSounds }: { onOpenSounds: () => void }) {
+  const audio = useStore(audioRemote);
+  const volume = useStore(settings, s => s.sounds.master);
+  const muted = useStore(localPreferences, p => p.muted);
+  return <>
+    <PinGuard />
+    <IslandPlayer sound={audio} volume={volume} muted={muted} openLabel="Open Sounds & music"
+      bars={<AudioBars count={9} kind={audio.kind} playing={audio.playing} />}
+      onToggle={() => audioCommand({ action: "toggle" })} onNext={() => audioCommand({ action: "next" })} onPrev={() => audioCommand({ action: "prev" })}
+      onMute={() => audioCommand({ action: "mute" })} onVolume={value => audioCommand({ action: "volume", value })} onOpen={onOpenSounds} />
+  </>;
 }

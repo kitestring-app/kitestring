@@ -50,9 +50,11 @@ export function useMediaSession() {
 
   useEffect(() => {
     if (!session || typeof MediaMetadata === "undefined") return;
-    const title = audio.available && audio.label ? audio.label : `${segment} · ${time}`;
-    const artist = audio.available && audio.label ? `${segment} · ${time}` : "Kitestring";
-    session.metadata = new MediaMetadata({ title, artist, album: "Kitestring" });
+    const named = audio.available && !!audio.label;
+    const title = named ? audio.title || audio.label : `${segment} · ${time}`;
+    // The system's Now Playing shows the song, who plays it, and the cover when the station publishes one.
+    const artist = named ? [audio.detail, `${segment} · ${time}`].filter(Boolean).join(" · ") : "Kitestring";
+    session.metadata = new MediaMetadata({ title, artist, album: "Kitestring", ...named && audio.art ? { artwork: [{ src: audio.art }] } : {} });
     session.playbackState = audio.available ? (audio.playing ? "playing" : "paused") : v.running ? "playing" : "paused";
-  }, [session, audio.available, audio.label, audio.playing, segment, time, v.running]);
+  }, [session, audio.available, audio.label, audio.title, audio.detail, audio.art, audio.playing, segment, time, v.running]);
 }
