@@ -193,3 +193,5 @@
 @media (prefers-reduced-motion: reduce) { .island-player, .island .ip-play { transition: none; } .is-on.is-radio .ip-state::before { animation: none; } }
 .reduce-motion :is(.island-player, .ip-play) { transition: none; }
 .reduce-motion .is-on.is-radio .ip-state::before { animation: none; }
+/* Phones: the pill keeps to tile, bars and pause; the name is in the player. */
+@media (max-width: 600px) { .island-song { display: none; } }
