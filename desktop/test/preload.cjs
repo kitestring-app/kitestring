@@ -33,7 +33,7 @@ test('main bridge is frozen and routes the supported native methods', async () =
   const { bridge, sent, invoked } = loadBridge();
   assert.deepEqual(Object.keys(bridge).sort(), [
     'armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm', 'floatTimer',
-    'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioState', 'publishTimerState', 'release',
+    'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioLevels', 'publishAudioState', 'publishTimerState', 'release',
     'platform', 'getFullScreen', 'onFullScreenChange', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder', 'toggleFullScreen', 'windowEvent',
     'publishControlSession', 'onControlRequest',
   ].sort());
@@ -129,7 +129,7 @@ test('failed persistence does not acknowledge a flush', async () => {
 test('mini bridge exposes only restricted timer controls and cannot open windows', async () => {
   const { bridge, globals, sent, invoked, events } = loadBridge(['--mini-timer']);
   assert.deepEqual(Object.keys(globals), ['desktop']);
-  assert.deepEqual(Object.keys(bridge).sort(), ['audioControl', 'floatTimer', 'mini', 'onAudioState', 'onTimerState', 'requestAudioState', 'requestTimerState', 'resizeIsland', 'showMain', 'timerControl']);
+  assert.deepEqual(Object.keys(bridge).sort(), ['audioControl', 'floatTimer', 'mini', 'onAudioLevels', 'onAudioState', 'onTimerState', 'requestAudioState', 'requestTimerState', 'resizeIsland', 'showMain', 'timerControl']);
   assert.equal(Object.isFrozen(bridge), true);
   assert.equal(bridge.mini, true);
   for (const forbidden of ['setStatus', 'armAlarm', 'attention', 'release', 'speak', 'preventSleep', 'onFlush', 'onTimerAction']) {

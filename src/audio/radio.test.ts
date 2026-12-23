@@ -25,9 +25,10 @@ function harness() {
   const events = { onmessage: null as ((event: MessageEvent) => void) | null, onerror: null as (() => void) | null, close: vi.fn() };
   const source = vi.fn(() => events as unknown as EventSource);
   const request = vi.fn<typeof fetch>();
-  const player = new RadioPlayer({ audio: factory, events: source, fetch: request });
+  const tap = vi.fn(() => true);
+  const player = new RadioPlayer({ audio: factory, events: source, fetch: request, tap, now: () => 1_000 });
   players.push(player);
-  return { audio, factory, events, source, request, player };
+  return { audio, factory, events, source, request, player, tap };
 }
 
 beforeEach(async () => {
@@ -165,7 +166,7 @@ describe("shared radio transport", () => {
     const h = harness();
     pinRadio("eve"); pinRadio("missing");
     expect(radioStore.get().pinned).toEqual(["eve"]);
-    await h.player.play("paradise-mellow");
+    await h.player.play(RADIO_STATIONS.filter((s) => s.id !== "eve").at(-1)!.id);
     h.player.next();
     await Promise.resolve();
     expect(h.player.state.get().stationId).toBe("eve");
@@ -174,6 +175,13 @@ describe("shared radio transport", () => {
     h.player.next();
     await Promise.resolve();
     expect(h.player.state.get().stationId).toBe("nightride");
+    // Previous steps back, wrapping from the first station to the last.
+    h.player.next(-1);
+    await Promise.resolve();
+    expect(h.player.state.get().stationId).toBe(RADIO_STATIONS.at(-1)!.id);
+    h.player.next(-1);
+    await Promise.resolve();
+    expect(h.player.state.get().stationId).toBe(RADIO_STATIONS.at(-2)!.id);
   });
 
   it("persists preferences without saving transport ownership or playing state", async () => {
@@ -208,13 +216,54 @@ describe("radio metadata lifecycle", () => {
     message({ data: '[{"station":"nightride","artist":"Artist","title":"Track"}]' } as MessageEvent);
     message({ data: '[{"station":"chillsynth","artist":"Other","title":"Track"}]' } as MessageEvent);
     expect(h.player.state.get().track).toBe("Artist — Track");
+    // A dropped feed keeps the last song on screen: the browser reconnects by itself.
     h.events.onerror!();
-    expect(h.player.state.get().track).toBeNull();
+    expect(h.player.state.get().track).toBe("Artist — Track");
     expect(h.player.state.get().status).toBe("playing");
+    expect(h.source).toHaveBeenCalledOnce();
     h.player.pause();
     message({ data: '[{"station":"nightride","artist":"Late","title":"Update"}]' } as MessageEvent);
     expect(h.player.state.get().track).toBeNull();
     expect(h.events.onmessage).toBeNull();
+  });
+
+  it("reopens a feed the browser gave up on, and never after pause", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    (h.events as { readyState?: number }).readyState = 2;
+    h.events.onerror!();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(h.source).toHaveBeenCalledTimes(2);
+    h.events.onerror!();
+    h.player.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.source).toHaveBeenCalledTimes(2);
+    expect(h.events.close).toHaveBeenCalled();
+  });
+
+  it("keeps the song in parts, a short history of what just played, and when it went on air", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    expect(h.player.state.get().since).toBe(1_000);
+    const say = (artist: string, title: string) => h.events.onmessage!({ data: JSON.stringify([{ station: "nightride", artist, title }]) } as MessageEvent);
+    say("A", "One"); say("A", "One"); say("B", "Two"); say("C", "Three");
+    expect(h.player.state.get().info).toEqual({ artist: "C", title: "Three" });
+    expect(h.player.state.get().history.map((x) => x.label)).toEqual(["B — Two", "A — One"]);
+    for (const n of ["4", "5", "6", "7"]) say("D", n);
+    expect(h.player.state.get().history).toHaveLength(4);
+    h.player.pause();
+    expect(h.player.state.get()).toMatchObject({ info: null, since: null });
+    expect(h.player.state.get().history).toHaveLength(4); // same station: the list survives a pause
+    await h.player.play("chillsynth");
+    expect(h.player.state.get().history).toEqual([]);
+  });
+
+  it("taps a CORS stream for visuals once, and never an element whose stream has no CORS headers", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    await h.player.play("chillsynth");
+    expect(h.tap).toHaveBeenCalledOnce();
+    expect(h.tap).toHaveBeenCalledWith(h.audio);
   });
 
   it("plays Paradise without attempting a metadata API blocked by CORS", async () => {

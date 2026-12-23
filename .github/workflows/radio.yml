@@ -1,0 +1,28 @@
+name: Radio streams
+
+# Live network check of the internet radio catalogue. Runs only when the
+# catalogue or this check changes, or on demand, so ordinary pull requests
+# never depend on third-party stations being reachable.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays: catch a station that moved or closed
+  pull_request:
+    paths:
+      - src/data/radio.ts
+      - scripts/check-radio.mjs
+      - .github/workflows/radio.yml
+
+permissions:
+  contents: read
+
+jobs:
+  streams:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+      - run: node scripts/check-radio.mjs

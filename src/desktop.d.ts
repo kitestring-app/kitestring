@@ -9,8 +9,16 @@ declare global {
   type DesktopTimerResult = import("./state/timer").TimerCommandResult | { ok: false; reason: "unavailable" | "invalid-command" };
   interface DesktopTimerState { segment: "focus" | "short" | "long"; running: boolean; hasProgress: boolean; ringing: boolean; sounding: boolean; hardLocked?: boolean }
   interface FloatingPreferences { floatingTimer: boolean; floatingOnTop: boolean; menuBarTime: boolean; showMenuBar: boolean }
-  type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" };
-  interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean; /** Track, station or mix name; left out when nothing is loaded. */ label?: string }
+  type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" | "next" | "prev" };
+  interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean; /** Track, station or mix name; left out when nothing is loaded. */ label?: string;
+    /** What is loaded: internet radio, the ambient mix, or a provider's player. */ kind?: "radio" | "mix" | "music";
+    /** The song title when it differs from the label. */ title?: string;
+    /** Artist and station, provider, or layer count. */ detail?: string;
+    /** Cover art (HTTPS, from the station's own host). */ art?: string;
+    /** Identity colour, 0-359. */ hue?: number;
+    /** Line icon name for the source. */ glyph?: string;
+    /** Present when Next changes station. */ next?: true;
+    /** When this started sounding, ms since epoch. */ since?: number }
   interface DesktopAnnouncement {
     phase: "focus" | "break" | "cycle";
     minutes?: number;
@@ -106,6 +114,9 @@ declare global {
       requestAudioState?: () => void;
       onAudioState?: (callback: (value: FloatingAudioState) => void) => () => void;
       publishAudioState?: (value: FloatingAudioState) => void;
+      /** Mac only: a few 0-100 band levels for the top pill and floating timer, about ten times a second while audio plays. */
+      publishAudioLevels?: (value: number[]) => void;
+      onAudioLevels?: (callback: (value: number[]) => void) => () => void;
       onAudioAction?: (callback: (value: FloatingAudioCommand) => void) => () => void;
       onAudioRequest?: (callback: () => void) => () => void;
       publishTimerState?: (state: DesktopTimerState) => void;

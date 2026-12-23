@@ -2,6 +2,8 @@
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let limiterOut: AudioNode | null = null;
+let analyser: AnalyserNode | null = null;
 
 export function getCtx(): AudioContext {
   if (!ctx) {
@@ -19,6 +21,7 @@ export function getCtx(): AudioContext {
     limiter.attack.value = 0.003;
     limiter.release.value = 0.25;
     master.connect(makeup).connect(limiter).connect(ctx.destination);
+    limiterOut = limiter;
   }
   if (ctx.state === "suspended") void ctx.resume().catch(() => { /* Autoplay can remain unavailable. */ });
   return ctx;
@@ -28,6 +31,25 @@ export function getCtx(): AudioContext {
 export function masterOut(): GainNode {
   getCtx();
   return master!;
+}
+
+/**
+ * A read-only tap on the ambient bus (after the limiter) for visuals. Created on first use; it feeds a silent
+ * gain so the graph keeps pulling it, and it never changes what you hear.
+ */
+export function mixAnalyser(): AnalyserNode | null {
+  try {
+    const c = getCtx();
+    if (!analyser && limiterOut) {
+      analyser = c.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.78;
+      const sink = c.createGain();
+      sink.gain.value = 0;
+      limiterOut.connect(analyser).connect(sink).connect(c.destination);
+    }
+    return analyser;
+  } catch { return null; }
 }
 
 export function setMasterVolume(v: number) {

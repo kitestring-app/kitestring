@@ -5,6 +5,7 @@ export const STATIONS = [
     glyph: "radio" as const,
     channel: "UCV03SRZXJEz-hchIAogeJOg",
     description: "A soundtrack for focused work",
+    hue: 22,
   },
   {
     id: "lofi",
@@ -15,6 +16,7 @@ export const STATIONS = [
     // pin the long-running "lofi hip hop radio" stream instead
     video: "rFZHOHl-L8A",
     description: "lofi hip hop radio, beats to relax/study to",
+    hue: 262,
   },
   {
     id: "chillhop",
@@ -23,6 +25,7 @@ export const STATIONS = [
     channel: "UCOxqgCwgOqC2lMqC5PYz_Dg",
     video: "5yx6BWlEVcY", // "Chillhop Radio - jazzy & lofi hip hop beats"
     description: "Jazzy & lofi hip hop radio",
+    hue: 150,
   },
 ] as const;
 

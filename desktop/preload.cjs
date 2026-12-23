@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   audioControl: (value) => ipcRenderer.send('desktop:audio-control', value),
   requestAudioState: () => ipcRenderer.send('desktop:audio-request'),
   onAudioState: (callback) => subscribe('desktop:audio-state', callback),
+  onAudioLevels: (callback) => subscribe('desktop:audio-levels', callback),
   floatTimer: (open) => open === false ? floatTimer(false) : Promise.resolve(false),
   showMain: () => ipcRenderer.send('desktop:show-main'),
   resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
@@ -52,6 +53,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   setFloatingPreferences: (value) => ipcRenderer.invoke('desktop:floating-preferences', value),
   onFloatingPreferences: (callback) => subscribe('desktop:floating-preferences', callback),
   publishAudioState: (value) => ipcRenderer.send('desktop:audio-state', value),
+  publishAudioLevels: (value) => ipcRenderer.send('desktop:audio-levels', value),
   onAudioAction: (callback) => subscribe('desktop:audio-action', callback),
   onAudioRequest: (callback) => subscribe('desktop:audio-request', callback),
   onMenuCommand: (callback) => subscribe('desktop:menu-command', value => {

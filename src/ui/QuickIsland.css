@@ -89,3 +89,109 @@
 /* Keep the Mac island inside its window's width cap (560px including padding). */
 .island.top-island { max-width: 540px; }
 .top-island .island-task { max-width: 160px; }
+
+/* What is playing, at rest: a tile in the source's colour (cover art when the station has one), bars that follow
+   the sound, and the music's own play/pause, tinted so it never reads as the timer's. */
+.island-btn.island-now { width: auto; gap: 6px; padding: 0 4px 0 4px; border-radius: 999px; min-width: 0; }
+.island-song { max-width: 132px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; padding-left: 1px; }
+.island-now .tone-tile { border-radius: 50%; }
+.island-live { width: 15px; height: 14px; color: var(--tone-ink, var(--state)); }
+.island.is-playing .island-now .tone-tile { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent); }
+/* The music side is one tinted capsule in the source's colour, and its pause is a bare glyph inside it: the only
+   solid round button in the pill is the timer's. */
+.island-audio { padding: 0 2px 0 0; border-radius: 999px; background: color-mix(in srgb, var(--tone) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 34%, transparent); }
+.island-btn.island-music, .island-btn.island-music[aria-pressed="true"] { width: 30px; background: transparent; color: var(--tone-ink); }
+.island-music svg, .ip-play svg { fill: currentColor; stroke-width: 2.6; }
+@media (hover: hover) { .island .island-btn:is(.island-music, .island-now):hover { background: color-mix(in srgb, var(--tone) 30%, transparent); } }
+
+/* The player: opens under the pill on hover, keyboard focus, or a tap on the artwork (which pins it). One panel
+   that breaks from the pill shape on purpose, built from the look's own surface, ink and the source's colour. */
+.island:is(:hover, [data-pinned]), .island:has(.island-audio :focus-visible) { z-index: var(--z-popover); }
+.island-player {
+  position: absolute; top: calc(100% + 8px); left: 50%; width: 336px; max-width: calc(100vw - 24px); box-sizing: border-box;
+  display: grid; gap: 12px; padding: 14px 16px 12px; border-radius: 22px; text-align: left; cursor: default;
+  background: var(--island-bg, var(--surface-solid, var(--surface))); color: var(--island-ink, var(--fg)); border: 1px solid var(--border); box-shadow: var(--shadow-lg, var(--shadow));
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -6px) scale(.97); transform-origin: top center;
+  transition: opacity 140ms ease 120ms, transform 200ms cubic-bezier(.2, .8, .2, 1) 120ms, visibility 0s linear 260ms;
+}
+/* Bridges the gap to the pill so the pointer can travel down without the player closing. */
+.island-player::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+.island:hover .island-player, .island[data-pinned] .island-player, .island-audio:has(:focus-visible) .island-player {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1);
+  transition: opacity 140ms ease, transform 220ms cubic-bezier(.2, .8, .2, 1), visibility 0s;
+}
+.ip-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.island .ip-art { position: relative; flex: none; border-radius: 13px; padding: 0; }
+.ip-art .tone-tile { border-radius: 13px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 6px 16px -8px var(--tone); }
+.ip-badge { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff;
+  background: linear-gradient(140deg, var(--tone), var(--tone-2)); box-shadow: 0 0 0 2px var(--island-bg, var(--surface-solid, var(--surface))); }
+.ip-text { display: grid; gap: 2px; min-width: 0; }
+.ip-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ip-text b { font-size: 15px; font-weight: 700; letter-spacing: -.005em; line-height: 1.25; }
+.ip-text span { font-size: 13px; line-height: 1.3; color: color-mix(in srgb, var(--island-ink, var(--fg)) 68%, transparent); }
+.ip-wave { display: inline-flex; align-items: center; }
+.ip-wave .audio-bars { width: 44px; height: 24px; gap: 2.5px; align-items: center; color: var(--tone-ink); }
+.ip-wave .audio-bars i { border-radius: 2px; transform-origin: center; }
+
+/* Status line. Radio is live: a full rail with a glowing head and how long it has been on, never a made-up position. */
+.ip-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--island-ink, var(--fg)) 66%, transparent); }
+.ip-state { display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
+.ip-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .5; }
+.is-on .ip-state { color: var(--tone-ink); }
+.is-on .ip-state::before { opacity: 1; }
+.is-on.is-radio .ip-state::before { background: #ff4d5e; box-shadow: 0 0 0 3px rgb(255 77 94 / .22); animation: ip-live 1.8s ease-in-out infinite; }
+@keyframes ip-live { 50% { box-shadow: 0 0 0 5px rgb(255 77 94 / 0); } }
+/* A hairline, not a bar: nothing here can be dragged, because a live stream has no position. */
+.ip-rule { height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--island-ink, var(--fg)) 22%, transparent), transparent); }
+
+
+.ip-clock { min-width: 34px; text-align: right; }
+
+/* Transport: the music's play/pause is the biggest thing here, dead centre; volume to its left, Next to its right. */
+.ip-transport { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.ip-btn[aria-label^="Previous"] svg { transform: scaleX(-1); }
+.ip-sound { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--island-ink, var(--fg)) 10%, transparent); }
+.island .ip-btn.ip-mute { width: 28px; height: 28px; margin-left: -4px; }
+.ip-mute svg { width: 17px; height: 17px; }
+.ip-level { min-width: 22px; text-align: right; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--island-ink, var(--fg)) 62%, transparent); }
+
+.island .ip-btn { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.ip-btn svg { width: 22px; height: 22px; stroke-width: 2.1; }
+.island .ip-btn.ip-play { width: 52px; height: 52px; background: var(--island-ink, var(--fg)); color: var(--island-bg, var(--surface-solid, var(--bg, #111))); }
+.ip-play svg { width: 24px; height: 24px; }
+@media (hover: hover) {
+  .island .ip-btn:not(.ip-play):hover { background: color-mix(in srgb, var(--island-ink, var(--fg)) 12%, transparent); }
+  .island .ip-play:hover { transform: scale(1.05); }
+  .island .ip-art:hover { filter: brightness(1.08); }
+}
+.island .ip-play { transition: transform 140ms ease; }
+.island .ip-play:active { transform: scale(.95); }
+.ip-volume { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+.ip-volume::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--island-ink, var(--fg)) var(--v, 0%), color-mix(in srgb, var(--island-ink, var(--fg)) 18%, transparent) var(--v, 0%)); }
+.ip-volume::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--island-ink, var(--fg)) var(--v, 0%), color-mix(in srgb, var(--island-ink, var(--fg)) 18%, transparent) var(--v, 0%)); }
+.ip-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; border: 0; background: var(--island-ink, var(--fg)); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.ip-volume::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 0; background: var(--island-ink, var(--fg)); }
+.ip-volume:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 6px; }
+
+/* Narrow windows: the island sits in the bar's flow, sometimes at its right end, so a closed player takes no
+   room at all (it would otherwise widen the page). Open, the pill has grown onto its own centred row. */
+@media (max-width: 760px) {
+  .island-player { display: none; }
+  .island:hover .island-player, .island[data-pinned] .island-player, .island-audio:has(:focus-visible) .island-player { display: grid; }
+}
+
+/* Mac pill: the window is sized to what shows, so the player takes no room until it opens. */
+.island.top-island { position: relative; left: auto; top: auto; }
+.island-player-host { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; display: none; }
+.top-island:hover .island-player-host { display: block; }
+.island-player-host::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.island.top-island .island-player.island-player { position: static; opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: none; box-shadow: none; }
+.top-island .ip-art { cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) { .island-player, .island .ip-play { transition: none; } .is-on.is-radio .ip-state::before { animation: none; } }
+.reduce-motion :is(.island-player, .ip-play) { transition: none; }
+.reduce-motion .is-on.is-radio .ip-state::before { animation: none; }
+/* Phones: the pill keeps to tile, bars and pause; the name is in the player. */
+@media (max-width: 600px) { .island-song { display: none; } }

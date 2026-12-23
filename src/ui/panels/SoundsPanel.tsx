@@ -17,10 +17,14 @@ import { uid, useStore } from "../../lib/store";
 import { localPreferences, localPreferencesReady, localPreferencesUpdate, settings, settingsUpdate } from "../../state/settings";
 import { Icon } from "../icons";
 import { RadioTab } from "./RadioTab";
+import { NowPlayingBar } from "./NowPlayingBar";
+import { AudioBars, hueStyle } from "../AudioBars";
 import "./SoundsPanel.css";
 
 type Tab = "Sounds" | "My Music" | "Stations" | "Radio";
-type Player = MusicEmbed & { name: string };
+type Player = MusicEmbed & { name: string; /** Built-in live stations carry their own icon and colour. */ glyph?: GlyphName; hue?: number; live?: boolean };
+/** A recognisable colour per provider, for the now-playing strip and the island. */
+const PROVIDER_HUE: Record<MusicEmbed["provider"], number> = { YouTube: 2, Spotify: 141, "Apple Music": 348, "Amazon Music": 192, SoundCloud: 24 };
 
 export function SoundsPanel({
   open,
@@ -118,8 +122,14 @@ export function SoundsPanel({
 
   const mixLabel = data.layers.map((l) => SOUNDS.find((s) => s.id === l.id)?.name).filter(Boolean).slice(0, 2).join(" + ")
     + (data.layers.length > 2 ? ` +${data.layers.length - 2}` : "");
+  const music = player ?? suspendedMusic.current;
+  const firstSound = SOUNDS.find((s) => s.id === data.layers[0]?.id);
   useFloatingAudio({
-    label: (player ?? suspendedMusic.current)?.name || mixLabel,
+    kind: music ? "music" : "mix",
+    detail: music ? `${music.provider}${music.live ? " · live station" : ""}` : data.layers.length ? `${data.layers.length} ${data.layers.length === 1 ? "layer" : "layers"} · ambient mix` : "",
+    hue: music ? music.hue ?? PROVIDER_HUE[music.provider] : 196,
+    glyph: music ? music.glyph ?? "music" : firstSound?.glyph ?? "waves",
+    label: music?.name || mixLabel,
     playing: (playing && data.layers.length > 0) || player !== null,
     available: (engaged && data.layers.length > 0) || player !== null || suspendedMusic.current !== null,
     toggle: () => {
@@ -177,6 +187,7 @@ export function SoundsPanel({
             </button>
           ))}
         </nav>
+        {!(tab === "Radio") && <NowPlayingBar onOpen={(kind) => setTab(kind === "radio" ? "Radio" : kind === "mix" ? "Sounds" : player?.live ? "Stations" : "My Music")} />}
         {tab === "Sounds" && (
           <p className="muted small sounds-guide">
             Layer a few sounds, or keep silence. Tiles with a headphone mark need headphones.{" "}
@@ -212,30 +223,29 @@ export function SoundsPanel({
                   Choose a live station. Only one music player runs at a time.
                 </p>
                 <div className="sounds-stations">
-                  {STATIONS.map((s) => (
-                    <button
-                      className="sounds-station"
-                      key={s.id}
-                      aria-pressed={player?.url === stationEmbed(s)}
-                      onClick={() => {
-                        playMusic({
-                          provider: "YouTube",
-                          name: s.name,
-                          url: stationEmbed(s),
-                        });
-                        setStatus("");
-                      }}
-                    >
-                      <Glyph name={s.glyph} size={22} />
-                      <b>{s.name}</b>
-                      <span className="muted small">{s.description}</span>
-                      <span className="small">
-                        {player?.url === stationEmbed(s)
-                          ? "Selected"
-                          : "Play station"}
-                      </span>
-                    </button>
-                  ))}
+                  {STATIONS.map((s) => {
+                    const on = player?.url === stationEmbed(s);
+                    return (
+                      <button
+                        className={`sounds-station has-hue${on ? " on-air" : ""}`}
+                        style={hueStyle(s.hue)}
+                        key={s.id}
+                        aria-pressed={on}
+                        onClick={() => {
+                          playMusic({ provider: "YouTube", name: s.name, url: stationEmbed(s), glyph: s.glyph, hue: s.hue, live: true });
+                          setStatus("");
+                        }}
+                      >
+                        <span className="sounds-station-top">
+                          <span className="tone-tile" aria-hidden="true"><Glyph name={s.glyph} size={22} /></span>
+                          {on ? <AudioBars className="sounds-station-bars" count={5} kind="music" playing /> : <span className="sounds-station-live small">Live</span>}
+                        </span>
+                        <b>{s.name}</b>
+                        <span className="muted small">{s.description}</span>
+                        <span className="small sounds-station-cta">{on ? "Playing below" : "Play station"}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <h3 className="sounds-subhead">Focus noise presets</h3>
                 <div className="sounds-wrap">
@@ -642,7 +652,7 @@ function MyMusic({
               onClick={() => {
                 const embed = toEmbedUrl(f.url);
                 if (embed) {
-                  onPlay({ ...embed, name: f.name });
+                  onPlay({ ...embed, name: f.name, glyph: glyphFor(f.emoji) ?? "music" });
                   setInput(f.url);
                   setName(f.name);
                   setEmoji(glyphFor(f.emoji) ?? "music");

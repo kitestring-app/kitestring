@@ -15,8 +15,8 @@ function checkCSP(csp) {
   for (const [name, hosts] of [
     ['script-src', ["'self'"]],
     ['frame-src', ['https://www.youtube.com', 'https://open.spotify.com', 'https://embed.music.apple.com', 'https://music.amazon.com']],
-    ['media-src', ["'self'", 'blob:', 'https://stream.nightride.fm', 'https://stream.radioparadise.com', 'https://media01.gamingnow.net:8010']],
-    ['connect-src', ["'self'", 'https://stream.nightride.fm', 'https://stream.radioparadise.com', 'https://media01.gamingnow.net:8010', 'https://nightride.fm', 'https://api.radioparadise.com']],
+    ['media-src', ["'self'", 'blob:', 'https://stream.nightride.fm', 'https://stream.radioparadise.com', 'https://media01.gamingnow.net:8010', 'https://radio.plaza.one', 'https://coderadio-admin-v2.freecodecamp.org']],
+    ['connect-src', ["'self'", 'https://stream.nightride.fm', 'https://stream.radioparadise.com', 'https://media01.gamingnow.net:8010', 'https://nightride.fm', 'https://api.plaza.one', 'https://coderadio-admin-v2.freecodecamp.org']],
   ]) {
     for (const host of hosts) assert.ok(directives.get(name)?.includes(host), `The packaged CSP must allow ${host} in ${name}`);
   }
