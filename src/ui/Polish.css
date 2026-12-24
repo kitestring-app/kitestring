@@ -236,6 +236,8 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
   :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
   /* While a block runs it stands beside Park, on Pause's own line. */
   :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 92px); }
+  /* A stopwatch and hard mode keep two buttons on that side, Reset and Finish or Skip, so it stands one place further out. */
+  :root:root .focus-center.is-running:has(.headline.prompt):has(.controls-before > :nth-child(2)):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 138px); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }
@@ -660,7 +662,14 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
    layer: the whole background was dropped. The same rules twice, for the system setting and for the root class index.css knows. */
 @media (prefers-reduced-transparency: reduce) {
   :root:root:root:root:root[data-look="glass"] { --lg-blur: none; --lg-blur-strong: none; --lg-tint: var(--surface-solid); --lg-tint-hover: var(--surface-solid); --lg-tint-strong: var(--surface-solid); }
-  :root:root:root:root:root[data-look="glass"] :is(.panel, .dock, .topbar > .row, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root:root:root:root:root[data-look="glass"] :is(.panel, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 :root.reduce-transparency:root:root:root:root[data-look="glass"] { --lg-blur: none; --lg-blur-strong: none; --lg-tint: var(--surface-solid); --lg-tint-hover: var(--surface-solid); --lg-tint-strong: var(--surface-solid); }
-:root.reduce-transparency:root:root:root:root[data-look="glass"] :is(.panel, .dock, .topbar > .row, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root.reduce-transparency:root:root:root:root[data-look="glass"] :is(.panel, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The two tool capsules exist only from 701px; below that their buttons stand alone. */
+@media (min-width: 701px) and (prefers-reduced-transparency: reduce) {
+  :root:root:root:root:root[data-look="glass"] :is(.dock, .topbar > .row) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (min-width: 701px) {
+  :root.reduce-transparency:root:root:root:root[data-look="glass"] :is(.dock, .topbar > .row) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -4,7 +4,7 @@ import { QUIET_AFTER_MS, installQuietRun } from "./quietRun";
 const idle = () => false;
 
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it("goes quiet only after the wait, and any pointer or key brings the screen back and restarts the wait", () => {
   const root = { dataset: {} as Record<string, string | undefined> };
@@ -64,7 +64,8 @@ it("drops the click of a finger that lands on something faded, once, and never a
   const root = { dataset: {} as Record<string, string | undefined> };
   // A target that says it is inside a faded group, or not.
   const target = Object.assign(new EventTarget(), { closest: () => (faded ? {} : null) });
-  let faded = true;
+  let faded = true, opacity = "0";
+  vi.stubGlobal("getComputedStyle", () => ({ opacity }));
   const stop = installQuietRun(root, target, 100, "focusQuiet", idle);
   const press = (pointerType: string) => {
     target.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerType }));
@@ -75,6 +76,19 @@ it("drops the click of a finger that lands on something faded, once, and never a
   expect(press("touch"), "the screen is back, so this one counts").toBe(true);
   vi.advanceTimersByTime(100);
   expect(press("mouse")).toBe(true);
+  vi.advanceTimersByTime(100);
+  opacity = "1";
+  expect(press("touch"), "marked, but still in view: a footer link on a tablet").toBe(true);
+  opacity = "0";
+  vi.advanceTimersByTime(100);
+  target.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerType: "touch" }));
+  target.dispatchEvent(new Event("pointercancel"));
+  expect(target.dispatchEvent(new Event("click", { cancelable: true })), "a scroll does not take a later click").toBe(true);
+  vi.advanceTimersByTime(100);
+  target.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerType: "touch" }));
+  target.dispatchEvent(new Event("pointerup"));
+  vi.advanceTimersByTime(500);
+  expect(target.dispatchEvent(new Event("click", { cancelable: true })), "nor does a touch that never clicked").toBe(true);
   vi.advanceTimersByTime(100);
   faded = false;
   expect(press("touch"), "Pause and the time are not faded").toBe(true);

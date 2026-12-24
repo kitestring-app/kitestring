@@ -186,6 +186,33 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 60000);
 
+  it("keeps every running control clear of the others in stopwatch, hard mode and the default timer", async () => {
+    for (const patch of ["{}", "{ mode: 'stopwatch' }", "{ hardMode: true }"]) for (const width of [1280, 760]) {
+      await size(width, 820);
+      await chrome.evaluate(`Promise.all([import('/src/state/settings.ts'), import('/src/state/timer.ts')]).then(([s, t]) => {
+        t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, hardLocked: false, reentry: undefined, boundary: undefined });
+        s.settingsUpdate('timer', { mode: 'pomodoro', hardMode: false, ...${patch} });
+      })`);
+      for (let n = 0; n < 5 && !(await running()); n++) { await chrome.evaluate("import('/src/state/timer.ts').then(t => t.timerActions.start())"); await pause(300); }
+      const covered = await chrome.evaluate(`[...document.querySelectorAll('.focus-center .controls button, .next-action-leave')].filter(b => {
+        const r = b.getBoundingClientRect(); if (!r.width) return false;
+        return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }).map(b => b.getAttribute('aria-label'))`);
+      expect(await chrome.evaluate("!!document.querySelector('.next-action-leave')")).toBe(true);
+      expect(covered, JSON.stringify({ patch, width })).toEqual([]);
+    }
+  }, 40000);
+
+  it("opens a footer link with the first tap on a tablet, where the footer never fades", async () => {
+    await chrome.evaluate("import('/src/state/timer.ts').then(t => t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false }))");
+    await chrome.send("Emulation.setEmulatedMedia", { features: [{ name: "hover", value: "none" }] });
+    await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await size(1024, 768, true);
+    await chrome.waitFor("document.documentElement.dataset.startQuiet === 'true'");
+    await tap('.credits a[href="./research.html"]');
+    await chrome.waitFor("document.querySelector('dialog.evidence-reader[open]')");
+  }, 30000);
+
   it("tucks Reset and Skip under More while a block runs, and puts them back when it is paused", async () => {
     const beside = () => chrome.evaluate("[...document.querySelectorAll('.controls-before button')].map(b => b.getAttribute('aria-label'))");
     expect(await beside()).toEqual(["Park a thought · P"]);
