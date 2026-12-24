@@ -79,7 +79,7 @@ export interface Settings {
    *  scheme: which ink and chrome Classic and Glass use. "auto" follows the wallpaper's brightness,
    *  "system" follows the OS appearance, "light"/"dark" force one. Paper looks keep light paper on "auto" and
    *  turn to night paper on "dark" (or "system" while the OS is dark). The floating timer follows the OS on "auto". */
-  appearance: { lookBackdrop: boolean; look: LookId; fx: WallpaperFx; fxStrength: number; reminderGlass: "clear" | "frosted"; scheme: Scheme };
+  appearance: { lookBackdrop: boolean; artIn: Record<DashMode, boolean>; look: LookId; fx: WallpaperFx; fxStrength: number; reminderGlass: "clear" | "frosted"; scheme: Scheme };
   dash: DashMode;
   lastTab: SettingsTab;
 }
@@ -161,7 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
     reduceMotion: false,
   },
   sounds: { master: 0.7 },
-  appearance: { lookBackdrop: true, look: "glass", fx: "none", fxStrength: 0.5, reminderGlass: "frosted", scheme: "auto" },
+  appearance: { lookBackdrop: true, artIn: { home: false, focus: false, ambient: false }, look: "glass", fx: "none", fxStrength: 0.5, reminderGlass: "frosted", scheme: "auto" },
   dash: "focus",
   lastTab: "timer",
 };
@@ -193,6 +193,18 @@ function sanitizeTheme(r: ThemeRef, fallback: ThemeRef): ThemeRef {
   if (r.kind === "color") return HEX.test(r.id) ? r : fallback;
   if (r.kind === "library" || r.kind === "custom") return SAFE_ID.test(r.id) ? r : fallback;
   return fallback;
+}
+
+/**
+ * Whether this mode shows the look's own artwork. `lookBackdrop` is the switch for all three and the only one older
+ * versions know. Once it is off, `artIn` lists the modes that kept the artwork because nobody picked a wallpaper there.
+ */
+export const showsLookArt = (a: Pick<Settings["appearance"], "lookBackdrop" | "artIn">, mode: DashMode) => a.lookBackdrop || a.artIn[mode];
+/** The appearance after turning the artwork on or off in one mode and leaving the other two as they are. */
+export function withLookArt(a: Settings["appearance"], mode: DashMode, on: boolean): Settings["appearance"] {
+  const artIn = { home: showsLookArt(a, "home"), focus: showsLookArt(a, "focus"), ambient: showsLookArt(a, "ambient"), [mode]: on };
+  const all = artIn.home && artIn.focus && artIn.ambient;
+  return { ...a, lookBackdrop: all, artIn: all ? DEFAULT_SETTINGS.appearance.artIn : artIn };
 }
 
 /** Shape (via mergeDefaults), ranges and allowed values. Runs on every load and on imported backups. */

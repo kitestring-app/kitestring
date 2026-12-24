@@ -1,10 +1,22 @@
 import { useEffect, useState } from "react";
 import { dbGet } from "../lib/db";
 import { useStore } from "../lib/store";
-import { settings, type LookId, type Scheme, type ThemeRef, type WallpaperFx } from "../state/settings";
+import { settings, showsLookArt, type LookId, type Scheme, type ThemeRef, type WallpaperFx } from "../state/settings";
 import { findTheme, THEMES } from "../data/themes";
 import { useBackgroundMotion } from "./BackgroundMotion";
-import { LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
+import { useTimerView } from "../state/timer";
+import { DeskLamp, drawsLookArt, LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
+
+/** Tells the backdrops how far the focus block is (`--session`, 0 to 1), so a look's light can move with it. It changes in
+ *  whole percents, never as a running animation, and stays at 0 in breaks and while the time is hidden. */
+function SessionLight() {
+  const v = useTimerView();
+  const on = v.state.segment === "focus" && !v.hiddenTime && v.total !== null;
+  const step = on ? Math.round(Math.max(0, Math.min(1, v.progress || 0)) * 100) / 100 : 0;
+  useEffect(() => { document.documentElement.style.setProperty("--session", String(step)); }, [step]);
+  useEffect(() => () => { document.documentElement.style.removeProperty("--session"); }, []);
+  return null;
+}
 
 /** Custom uploads are stored as Blobs in IndexedDB under `custom-bg:<id>`. */
 function useCustomUrl(ref: ThemeRef) {
@@ -68,7 +80,7 @@ const PAPER: Partial<Record<LookId, { paper: string; ink: string }>> = {
   sketch: { paper: "#faf5ea", ink: "#33302b" }, companion: { paper: "#f9f2e9", ink: "#35201a" }, sunrise: { paper: "#fff4e4", ink: "#2a2014" }, chessboard: { paper: "#e9efe3", ink: "#1f3a2a" }, "sweet-tape": { paper: "#F6EFDE", ink: "#2F2F2F" },
 };
 /** The night paper each paper look draws under html.paper-dark (see Look.css). */
-const NIGHT_PAPER: Partial<Record<LookId, string>> = { sketch: "#1f1d1a", companion: "#1e1714", sunrise: "#24180f", chessboard: "#1a2418", "sweet-tape": "#0E1A10" };
+const NIGHT_PAPER: Partial<Record<LookId, string>> = { sketch: "#1f1d1a", companion: "#1e1714", sunrise: "#22130f", chessboard: "#1a2418", "sweet-tape": "#1D1722" };
 const LIGHT_INK = "#f4f2fb", DARK_INK = "#1a1726", PAPER_LIGHT_INK = "#fbf7ef";
 
 /**
@@ -133,9 +145,11 @@ export function Background() {
   const ref = s.themes[s.dash];
   const url = useCustomUrl(ref);
   const { style, cls } = themeStyle(ref, url, s.extras.disableAnimated);
-  const { look, fx, fxStrength, lookBackdrop, scheme } = s.appearance;
+  const { look, fx, fxStrength, scheme } = s.appearance;
+  const lookBackdrop = showsLookArt(s.appearance, s.dash);
   const paper = PAPER_LOOKS.includes(look);
   const builtin = paper && lookBackdrop;
+  const art = drawsLookArt(look, ref, lookBackdrop);
   const photo = paper && !lookBackdrop && isPhotoTheme(ref);
   const systemDark = useSystemDark(scheme === "system");
   const nightPaper = paper && paperIsDark(scheme, systemDark);
@@ -161,7 +175,9 @@ export function Background() {
   }, [light, forced, paperDimmed, nightPaper, paper, lookBackdrop, photo, look, builtin, darkInk]);
   return (
     <>
-      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} style={style} />}
+      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${art ? "" : cls}`} data-dash={s.dash} data-theme-id={ref.kind === "library" ? ref.id : undefined} data-look-art={art || undefined} style={style} />}
+      {look === "classic" && art && <DeskLamp />}
+      <SessionLight />
       <WallpaperEffect fx={fx} strength={fxStrength} />
       <div className="scrim" />
     </>

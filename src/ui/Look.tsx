@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { useStore } from "../lib/store";
-import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type WallpaperFx } from "../state/settings";
+import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type ThemeRef, type WallpaperFx } from "../state/settings";
 import "./Look.css";
 import "./LiquidGlass.css";
+import "./Polish.css";
+import "./Scenes.css";
 import { installLiquidLens } from "./liquidLens";
 import { installFullscreenTransition } from "./fullscreenTransition";
 
@@ -67,31 +69,70 @@ export function InkFilters() {
   );
 }
 
+/** What a new install has on Home and Focus, and on Ambient, before anybody picks a wallpaper. */
+const STOCK_WALLPAPERS: readonly string[] = ["dusk-glass", "aurora"];
+/** Classic and Glass draw their own artwork in place of the stock wallpaper, and only there: once somebody picks a
+ *  wallpaper (`lookBackdrop` turns off), what they picked is drawn as it is, the stock ones included. */
+export function drawsLookArt(look: LookId, ref: ThemeRef, lookBackdrop: boolean): boolean {
+  return lookBackdrop && (look === "classic" || look === "glass") && ref.kind === "library" && STOCK_WALLPAPERS.includes(ref.id);
+}
+
+/** Classic's own light: a lamp hanging over the page. The beam narrows as the focus block runs (`--session`). */
+export function DeskLamp() {
+  return (
+    <svg className="desk-lamp" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="lamp-beam" x1="0" y1="0" x2="0" y2="1">
+          <stop className="lamp-near" offset="0" /><stop className="lamp-mid" offset=".45" /><stop className="lamp-far" offset="1" />
+        </linearGradient>
+      </defs>
+      <path className="lamp-beam" d="M690 120 L910 120 L1560 1040 H40Z" fill="url(#lamp-beam)" />
+      <ellipse className="lamp-glow" cx="800" cy="146" rx="120" ry="44" />
+      <path className="lamp-cord" d="M800 -60V84" fill="none" />
+      <ellipse className="lamp-bulb" cx="800" cy="138" rx="46" ry="13" />
+      <path className="lamp-shade" d="M786 82 H814 L820 94 C860 98 882 116 888 138 H712 C718 116 740 98 780 94Z" />
+      <path className="lamp-rim" d="M714 137 H886" fill="none" />
+    </svg>
+  );
+}
+
 /** The built-in backdrop for the paper looks. Pure CSS and inline SVG, nothing loads. */
 export function LookBackdrop({ look }: { look: LookId }) {
   if (look === "sketch") return <div className="look-bg look-bg-sketch" aria-hidden="true" />;
   if (look === "companion") {
+    // A valley in cut paper: each layer drops a shadow on the one behind. The sun sets behind the hills as the block runs.
     return (
-      <svg className="look-bg look-bg-companion" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect className="pb-paper" width="1200" height="800" fill="#f9f2e9" />
-        <circle className="pb-sun" cx="1130" cy="330" r="210" fill="#f2e3d4" />
-        <path d="M0 690 C220 640 380 720 600 680 S980 640 1200 690 V800 H0Z" className="pb-hill" fill="#ece0d0" />
-        <path d="M0 735 C260 705 420 765 700 735 S1020 705 1200 740 V800 H0Z" className="pb-meadow" fill="#dfe9e0" />
+      <svg className="look-bg look-bg-companion" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="valley-sky" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--v-sky-top)" /><stop offset=".8" stopColor="var(--v-sky-low)" /></linearGradient>
+          <filter id="valley-cut" x="-5%" y="-20%" width="110%" height="140%"><feDropShadow dx="0" dy="-3" stdDeviation="7" floodColor="var(--v-shade)" /></filter>
+        </defs>
+        <rect width="1200" height="800" fill="url(#valley-sky)" />
+        <g className="valley-sun">
+          <circle cx="1040" cy="270" r="118" opacity=".22" /><circle cx="1040" cy="270" r="86" opacity=".38" /><circle cx="1040" cy="270" r="56" />
+        </g>
+        <path filter="url(#valley-cut)" d="M-20 560 C90 500 190 520 300 585 C420 650 560 660 700 630 C840 600 930 500 1060 520 C1130 530 1180 560 1220 550 V820 H-20Z" fill="var(--v-far)" />
+        <g className="valley-house">
+          <path d="M196 612 V578 H244 V612Z" fill="var(--v-wall)" /><path d="M188 581 L220 555 L252 581Z" fill="var(--v-roof)" />
+          <path d="M213 612 V595 H227 V612Z" fill="var(--v-window)" />
+        </g>
+        <g fill="var(--v-tree)">
+          <path d="M160 616 C140 590 150 556 163 548 C176 556 186 590 166 616Z" /><path d="M1012 600 C988 568 1000 526 1016 516 C1032 526 1044 568 1020 600Z" />
+          <path d="M1056 604 C1038 580 1046 550 1059 542 C1072 550 1080 580 1062 604Z" />
+        </g>
+        <path filter="url(#valley-cut)" d="M-20 640 C120 580 260 610 400 660 C560 712 720 690 860 632 C980 584 1110 600 1220 640 V820 H-20Z" fill="var(--v-mid)" />
+        <path filter="url(#valley-cut)" d="M-20 668 C150 640 330 706 600 700 C860 694 1040 640 1220 664 V820 H-20Z" fill="var(--v-near)" />
       </svg>
     );
   }
   if (look === "sunrise") {
+    // The sun comes up out of the water as the block runs. The water is one plain colour, so the quote stays readable on it.
     return (
-      <svg className="look-bg look-bg-sunrise" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect className="pb-paper" width="1200" height="800" fill="#fff4e4" />
-        <g className="sun">
-          <circle className="pb-ring1" cx="600" cy="990" r="350" fill="#ffeacf" />
-          <circle className="pb-ring2" cx="600" cy="990" r="255" fill="#ffdcb4" />
-          <circle className="pb-ring3" cx="600" cy="990" r="165" fill="#ffc998" />
-        </g>
-        <circle className="pb-cloud" cx="150" cy="150" r="74" fill="#ffe9c9" opacity="0.6" />
-        <circle className="pb-cloud" cx="1080" cy="250" r="46" fill="#ffe9c9" opacity="0.6" />
-      </svg>
+      <div className="look-bg look-bg-sunrise" aria-hidden="true">
+        <span className="sr-place"><span className="sr-sun" /></span>
+        <span className="sr-sea" />
+        <span className="sr-place sr-glints"><i /><i /><i /></span>
+      </div>
     );
   }
   if (look === "chessboard") return (
@@ -101,10 +142,8 @@ export function LookBackdrop({ look }: { look: LookId }) {
   );
   if (look === "sweet-tape") return (
     <div className="look-bg look-bg-sweet-tape" aria-hidden="true">
-      <svg className="tape-roll-corner" viewBox="0 0 54 54" aria-hidden="true" focusable="false">
-        <circle cx="27" cy="27" r="24" fill="var(--tape-coral)" opacity="0.9" />
-        <circle cx="27" cy="27" r="9" fill="var(--bg)" />
-      </svg>
+      <span className="washi washi-sky"><i /></span><span className="washi washi-yellow"><i /></span>
+      <span className="washi washi-pink"><i /></span><span className="washi washi-lime"><i /></span>
     </div>
   );
   return null;

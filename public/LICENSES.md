@@ -1,6 +1,8 @@
 
 # Themes and quotes
 
+The Sketchbook numerals (`fonts/sketch-digits.woff2`) are original, drawn in this project by `scripts/gen-sketch-digits.py`.
+
 CSS backgrounds are original, generated in this project. No photographs are bundled.
 
 Photo themes hotlink images under the [Unsplash License](https://unsplash.com/license). Source and photographer metadata were checked on Unsplash; each exact CDN URL returned HTTP 200 via curl on 2026-10-24. The Unsplash License permits free use, including commercial use; it does not permit selling unmodified images or compiling a competing image service.

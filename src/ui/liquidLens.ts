@@ -8,7 +8,7 @@
  */
 
 /** Controls that sit straight on the wallpaper. Anything inside a panel has no wallpaper behind it to bend. */
-export const LENS_SELECTOR = ".topbar .seg, .island:not(.top-island), :is(.topbar, .bottombar) .iconbtn";
+export const LENS_SELECTOR = ".topbar .seg, .island:not(.top-island), .topbar > .row, .dock";
 const MAX_FILTERS = 48;
 
 /**

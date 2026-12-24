@@ -17,6 +17,7 @@ import { openPip } from "./pip";
 import "./FocusView.css";
 import "./FocusAlign.css";
 import { QuoteLine } from "./QuoteLine";
+import { installQuietRun } from "./quietRun";
 
 import { parked } from "../state/parked";
 import { ParkCapture } from "./ParkCapture";
@@ -53,12 +54,16 @@ function tallyGlyph(id: TallyId, i: number): GlyphName | null {
 
 export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = () => {}, onRecall, closeOutVisible = true }: { closeOutVisible?: boolean; onRecall?: () => void; onChooseTask?: () => void; captureOpen: boolean; onPark: () => void; onCaptureClose: () => void }) {
   const fit = useDashboardFit();
+  useQuietRun();
   const reminder = useSyncExternalStore(reminderStatus.subscribe, reminderStatus.get);
   const count = useStore(parked, all => all.filter(item => item.status === "open").length);
   const v = useTimerView();
   const started = v.running || !!v.state.frozen || v.state.elapsedBefore > 0 || !!v.state.boundary;
-  const [pipMsg, setPipMsg] = useState("");
   const t = useStore(settings, (s) => s.timer);
+  // While a block runs, reset and skip wait under More, so Pause has one quiet control each side. They come back when it
+  // is paused. Hard mode keeps them in view (locked), and a stopwatch keeps Finish, because that is how it ends.
+  const tucked = v.running && !v.hardLocked && t.mode !== "stopwatch";
+  const [pipMsg, setPipMsg] = useState("");
   const look = useStore(settings, (s) => s.appearance.look);
   const size = useStore(settings, (s) => s.clock.size);
   const showQuote = useStore(settings, (s) => s.quotes.inFocus);
@@ -79,7 +84,7 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   const filled = v.state.segment === "focus" ? v.state.round : v.state.segment === "long" ? n : v.state.round;
 
   return (
-    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}`} aria-label="Focus timer">
+    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}${v.running ? " is-running" : ""}`} aria-label="Focus timer">
       <h1 className={`headline ${task?.title ? "task" : "prompt"}`}>
         {task?.title ? (
           <>
@@ -134,7 +139,8 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
       {/* Three columns: Start/Pause stays on the timer's centre line however many controls sit either side of it. */}
       <div className={`controls chrome ${started ? "" : "idle"}`}>
         <div className="controls-side controls-before">
-          {started && <>
+          {tucked && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
+          {started && !tucked && <>
             <button className="iconbtn" disabled={v.hardLocked} title={v.hardLocked ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.reset()} aria-label="Reset this session · R">
               <Icon.reset />
             </button>
@@ -149,8 +155,8 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
           {!started && !v.running && <span className="start-word" aria-hidden="true">Start</span>}
         </button>
         <div className="controls-side controls-after">
-          {v.running && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
-          <MoreControls park={v.running ? undefined : onPark} onPipError={setPipMsg} />
+          {v.running && !tucked && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
+          <MoreControls park={v.running ? undefined : onPark} blockControls={tucked} onPipError={setPipMsg} />
           {!v.hardLocked && <EndSessionControl />}
         </div>
       </div>
@@ -167,8 +173,14 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   );
 }
 
+/** After a few untouched seconds a running block steps back to the time; before a block, only the quote and footer do (see quietRun.ts). */
+function useQuietRun() {
+  const running = useTimerView().running;
+  useEffect(() => installQuietRun(document.documentElement, window, undefined, running ? "focusQuiet" : "startQuiet"), [running]);
+}
+
 /** The rarely used focus controls, one tap away. A disclosure, so Tab order and screen readers stay simple. */
-function MoreControls({ park, onPipError }: { park?: () => void; onPipError: (message: string) => void }) {
+function MoreControls({ park, blockControls = false, onPipError }: { park?: () => void; blockControls?: boolean; onPipError: (message: string) => void }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -179,6 +191,7 @@ function MoreControls({ park, onPipError }: { park?: () => void; onPipError: (me
     document.addEventListener("pointerdown", away); document.addEventListener("keydown", key);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
   }, [open]);
+  const act = (run: () => unknown) => { setOpen(false); wrap.current?.querySelector<HTMLButtonElement>(".controls-more-toggle")?.focus(); run(); };
   const pipUnavailable = typeof window !== "undefined" && !window.desktop?.floatTimer && !window.documentPictureInPicture;
   return (
     <div className="controls-more-wrap" ref={wrap}>
@@ -192,6 +205,14 @@ function MoreControls({ park, onPipError }: { park?: () => void; onPipError: (me
         {park && <button type="button" className="controls-more-item" aria-label="Park a thought · P" onClick={() => { setOpen(false); park(); }}>
           <Icon.park /><span aria-hidden="true">Park a thought</span><kbd aria-hidden="true">P</kbd>
         </button>}
+        {blockControls && <>
+          <button type="button" className="controls-more-item" aria-label="Reset this session · R" onClick={() => act(timerActions.reset)}>
+            <Icon.reset /><span aria-hidden="true">Reset this session</span><kbd aria-hidden="true">R</kbd>
+          </button>
+          <button type="button" className="controls-more-item" aria-label="Skip to next · N" onClick={() => act(timerActions.skip)}>
+            <Icon.skip /><span aria-hidden="true">Skip to next</span><kbd aria-hidden="true">N</kbd>
+          </button>
+        </>}
       </div>}
     </div>
   );

@@ -128,9 +128,30 @@ export class Chrome {
   assertHealthy() {
     if (this.errors.length) throw new Error(`Browser errors: ${JSON.stringify(this.errors)}`);
   }
+  /**
+   * Headless Chrome sometimes never answers a capture of a page that has stopped painting, although the page itself
+   * still responds (seen in CI, about one run in four). After 5 seconds this repaints the page once and asks again.
+   * It says so on stderr, and a browser that is really stuck still fails with the normal timeout.
+   */
   async png() {
-    const { data } = await this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
-    return Buffer.from(data, 'base64');
+    const capture = () => this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
+    const first = capture();
+    let stalled;
+    const second = new Promise((resolveSecond, reject) => {
+      stalled = setTimeout(() => {
+        console.error('Screenshot stalled for 5 seconds; repainting and asking again');
+        this.evaluate(`new Promise(r => { const e = document.createElement('i'); e.style.cssText = 'position:fixed;inset:0;opacity:.001;background:#000;pointer-events:none'; document.documentElement.append(e); requestAnimationFrame(() => requestAnimationFrame(() => { e.remove(); requestAnimationFrame(r); })); })`)
+          .then(capture).then(resolveSecond, reject);
+      }, 5000);
+    });
+    second.catch(() => {});
+    try {
+      const { data } = await Promise.race([first, second]);
+      return Buffer.from(data, 'base64');
+    } finally {
+      clearTimeout(stalled);
+      first.catch(() => {});
+    }
   }
   async close() {
     this.socket?.close();
