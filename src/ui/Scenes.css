@@ -67,6 +67,8 @@ html.paper-dark .washi { filter: brightness(.6) drop-shadow(0 2px 3px rgb(0 0 0 
 }
 :root:root:root[data-look="sweet-tape"] .card:nth-of-type(even)::before { background-color: #ffb9c9; }
 
+/* On a narrow window the words reach the place where the sun and the moon stand. The hills and the sea stay. */
+@media (max-width: 1099px) { .look-bg :is(.valley-sun, .sr-place) { display: none; } }
 @media (max-width: 700px) { .look-bg-sunrise { --sr-climb: -40px; } }
 /* An open panel moves the timer to the right, onto the sun and the tape, so they leave while it is open. */
 .valley-sun, .sr-place, .washi { transition: opacity .25s ease; }

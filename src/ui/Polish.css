@@ -44,10 +44,10 @@
   .focus-center :is(.headline, .tabs, .controls-side, .controls .iconbtn.primary, .next-action, .quote, .park-chip), .topbar, .bottombar { transition: none; }
 }
 /* While a block runs, the unanswered question is not asked again and the quote waits for the break. */
-.focus-center.is-running .headline.prompt { opacity: 0.45; }
+.focus-center.is-running .headline.prompt { opacity: 0.74; }
 .focus-center.is-running .quote { visibility: hidden; }
 /* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place. */
-@media (min-height: 760px) and (min-width: 701px) {
+@media (min-width: 701px) {
   .focus-center:has(.time-display) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 
@@ -62,6 +62,8 @@
 :root[data-look] .focus-center .tiny-chip { overflow: hidden; }
 :root[data-look] .focus-center .tiny-chip .btn { border-color: transparent; border-radius: 0; box-shadow: none; }
 :root[data-look] .focus-center .tiny-chip .btn::before { display: none; }
+/* The chip clips its two halves, so their focus rings sit inside. */
+:root:root .focus-center .tiny-chip .btn:focus-visible { outline-offset: -3px; }
 :root[data-look] .focus-center .tiny-chip .tiny-menu-toggle { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--on-bg) 22%, transparent); }
 :root:is([data-look="chessboard"], [data-look="sweet-tape"]) .focus-center .tiny-chip { border: 1px solid var(--line); }
 :root[data-look="sweet-tape"] .focus-center .tiny-chip { border-color: var(--fg); border-radius: 14px; }
@@ -181,6 +183,8 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
 /* ---- 19. Task rows: the title starts beside its checkbox. The unset icon and the row's tools gather on the right,
    and Now sits at the row's end, in one column down the list. ---- */
 .task-main > .task-emoji.is-unset { order: 1; }
+/* Dashed, like an empty slot: a plain ring at the end of the row read as a second checkbox. */
+.task-emoji.is-unset svg { stroke-dasharray: 2.6 3; stroke-linecap: butt; opacity: .7; }
 .task-main > :is(.task-focus, .task-color, .task-eta, .task-more) { order: 2; }
 .task-main > .task-now { order: 3; }
 @media (hover: hover) and (min-width: 701px) {
@@ -224,12 +228,14 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
 /* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
    stack. It stays in the tab order and shows itself when a keyboard reaches it. */
 @media (min-width: 701px) {
-  .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
-  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
-  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
-  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
   /* "Leave a next step" mirrors More on the other side of Start. */
-  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+  /* While a block runs it stands beside Park, on Pause's own line. */
+  :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 92px); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }
@@ -242,7 +248,7 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
 }
 
 /* ---- 24. During a block the segment tabs are words, never a faded fill. ---- */
-:root:root:root:not([data-focus-quiet]) .focus-center.is-running .tabs { opacity: .62; }
+:root:root:root:not([data-focus-quiet]) .focus-center.is-running .tabs:not(:hover, :focus-within) { opacity: .8; }
 :root:root:root .focus-center.is-running .tabs button, :root:root:root .focus-center.is-running .tabs button[aria-pressed="true"] { background: transparent; background-image: none; box-shadow: none; color: var(--on-bg); transform: none; }
 :root:root:root .focus-center.is-running .tabs button::before, :root:root:root .focus-center.is-running .tabs button::after { display: none; }
 
@@ -421,6 +427,9 @@ html.paper-dark .look-bg-chessboard { --cb-light: #1e3b2f; --cb-square: rgb(239 
 }
 .sound-mix-text .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* A torn edge would cut the focus ring, so the tape is whole while the keyboard is on it. */
+:root:root[data-look="sweet-tape"] .focus-center:not(.is-running) .tabs button[aria-pressed="true"]:focus-visible { clip-path: none; }
+
 /* ---- 49. The round markers belong to the tabs, not to the digits. ---- */
 @media (min-height: 760px) and (min-width: 701px) { :root .focus-center .tallies { margin: 8px 0 22px; } }
 
@@ -558,7 +567,7 @@ html.theme-light[data-look="glass"] .controls .iconbtn.primary { --highlight: no
 
 /* ---- 71. Tools that belong together share one pane, like a Mac toolbar: two capsules instead of six discs. ---- */
 @media (min-width: 701px) {
-  :root:root[data-look="glass"] :is(.dock, .topbar > .row) { gap: 2px; padding: 4px; border-radius: 999px; background: var(--lg-tint); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); }
+  :root:root[data-look="glass"] :is(.dock, .topbar > .row) { gap: 2px; padding: 4px; border-radius: 999px; background: var(--lg-tint); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--lg-blur) var(--lg-lens, ); backdrop-filter: var(--lg-blur) var(--lg-lens, ); }
   :root:root:root[data-look="glass"] :is(.dock, .topbar > .row) .iconbtn:not([aria-pressed="true"]) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   :root:root:root[data-look="glass"] :is(.dock, .topbar > .row) .iconbtn { width: 38px; height: 34px; border-radius: 999px; }
 }
@@ -645,3 +654,13 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
 @media (hover: hover) { :root:root:root[data-start-quiet] :is(.focus-center .quote, .credits):not(:hover, :focus-within) { opacity: 0; } }
 .reduce-motion .credits { transition: none; }
 @media (prefers-reduced-motion: reduce) { .credits { transition: none; } }
+
+/* ---- 81. Reduced transparency: every Glass pane is one solid sheet. ----
+   Sections 71 to 74 layer tints over colours, and a tint token is a plain colour here, which is not valid in an upper
+   layer: the whole background was dropped. The same rules twice, for the system setting and for the root class index.css knows. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:root:root:root:root[data-look="glass"] { --lg-blur: none; --lg-blur-strong: none; --lg-tint: var(--surface-solid); --lg-tint-hover: var(--surface-solid); --lg-tint-strong: var(--surface-solid); }
+  :root:root:root:root:root[data-look="glass"] :is(.panel, .dock, .topbar > .row, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+:root.reduce-transparency:root:root:root:root[data-look="glass"] { --lg-blur: none; --lg-blur-strong: none; --lg-tint: var(--surface-solid); --lg-tint-hover: var(--surface-solid); --lg-tint-strong: var(--surface-solid); }
+:root.reduce-transparency:root:root:root:root[data-look="glass"] :is(.panel, .dock, .topbar > .row, .topbar .seg, .island:not(.top-island), .drawer, .drawer nav, .drawer main, .drawer .settings-header, .drawer .card) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -4,7 +4,7 @@ import { customBgs, findTheme, saveCustomBackground, removeCustomBackground, THE
 import type { CustomBackground, ThemeCategory } from "../../data/themes";
 import { dbGet } from "../../lib/db";
 import { useStore } from "../../lib/store";
-import { DEFAULT_SETTINGS, settings, settingsUpdate } from "../../state/settings";
+import { DEFAULT_SETTINGS, settings, settingsUpdate, showsLookArt, withLookArt } from "../../state/settings";
 import type { DashMode, ThemeRef } from "../../state/settings";
 import { themeTimerPatch } from "../../state/presets";
 import { themeStyle } from "../Background";
@@ -63,16 +63,17 @@ export function ThemesTab() {
   const customUrl = useBackgroundUrl(ref.kind === "custom" ? ref.id : null);
   const { style, cls } = themeStyle(ref, customUrl, s.extras.disableAnimated || s.extras.reduceMotion);
   const now = useClock(s.clock.seconds);
-  const art = drawsLookArt(s.appearance.look, ref, s.appearance.lookBackdrop);
+  const lookArt = showsLookArt(s.appearance, mode);
+  const art = drawsLookArt(s.appearance.look, ref, lookArt);
   const name = art ? `${LOOK_INFO[s.appearance.look].name} default` : ref.kind === "library" ? findTheme(ref.id)?.name ?? "Dusk Glass"
     : ref.kind === "color" ? ref.id : saved.find((bg) => bg.id === ref.id)?.name ?? "Custom background";
   const paper = PAPER_LOOKS.includes(s.appearance.look);
   const defaultRef = DEFAULT_SETTINGS.themes[mode];
-  const atDefault = paper ? s.appearance.lookBackdrop : art || (ref.kind === defaultRef.kind && ref.id === defaultRef.id && !drawsLookArt(s.appearance.look, ref, true));
+  const atDefault = paper ? lookArt : art || (ref.kind === defaultRef.kind && ref.id === defaultRef.id && !drawsLookArt(s.appearance.look, ref, true));
   const defaultLabel = `Use ${LOOK_INFO[s.appearance.look].name} default`;
   const selected = (kind: ThemeRef["kind"], id: string) => !art && ref.kind === kind && ref.id === id;
   const pick = (next: ThemeRef) => {
-    settings.set(current => ({ ...current, themes: { ...current.themes, [mode]: next }, appearance: { ...current.appearance, lookBackdrop: false } }));
+    settings.set(current => ({ ...current, themes: { ...current.themes, [mode]: next }, appearance: withLookArt(current.appearance, mode, false) }));
     setMessage(`Applied to ${mode}.`);
   };
   const pickLibrary = (id: string) => {
@@ -125,13 +126,13 @@ export function ThemesTab() {
       <div className="theme-actions">
         {!atDefault && <button className="btn" aria-label={defaultLabel} disabled={!ready || busy} onClick={() => {
           settings.set(current => ({ ...current,
-            appearance: { ...current.appearance, lookBackdrop: true },
+            appearance: withLookArt(current.appearance, mode, true),
             themes: paper ? current.themes : { ...current.themes, [mode]: defaultRef },
           }));
           setMessage(`${LOOK_INFO[s.appearance.look].name} default restored.`);
         }}>{defaultLabel}</button>}
         <button className="btn primary" disabled={!ready || busy} onClick={() => {
-          settings.set(current => ({ ...current, themes: { home: ref, focus: ref, ambient: ref }, appearance: { ...current.appearance, lookBackdrop: art } })); setMessage("Applied to all modes.");
+          settings.set(current => ({ ...current, themes: { home: ref, focus: ref, ambient: ref }, appearance: { ...current.appearance, lookBackdrop: paper ? lookArt : art, artIn: DEFAULT_SETTINGS.appearance.artIn } })); setMessage("Applied to all modes.");
         }}>Apply to all modes</button>
         <button className="btn" disabled={!ready || busy} onClick={() => {
           const pool = THEMES.filter((t) => (!s.extras.disableAnimated || !t.animated) && !(ref.kind === "library" && ref.id === t.id));
