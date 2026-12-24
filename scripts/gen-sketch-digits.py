@@ -44,15 +44,19 @@ def ink(strokes, seed, w=98):
             if prev is not None: parts.append(unary_union([prev,c]).convex_hull)
             prev=c
     g=unary_union(parts).buffer(3).buffer(-3).simplify(.9); return g
+def even(ring, step=20):
+    """Points at equal distance along an outline, averaged with their neighbours, so the curve through them has no corners."""
+    n=max(12,round(ring.length/step)); p=np.array([ring.interpolate(i/n,normalized=True).coords[0] for i in range(n)])
+    for _ in range(2): p=(np.roll(p,1,0)+2*p+np.roll(p,-1,0))/4
+    return p
 def glyph(g, dx):
     pen=TTGlyphPen(None)
     for poly in (g.geoms if hasattr(g,'geoms') else [g]):
         for k,ring in enumerate([poly.exterior,*poly.interiors]):
-            c=list(ring.coords)[:-1]; cw=not ring.is_ccw
-            if cw!=(k==0): c=c[::-1]
-            pen.moveTo((round(c[0][0]+dx),round(c[0][1])))
-            for x,y in c[1:]: pen.lineTo((round(x+dx),round(y)))
-            pen.closePath()
+            c=even(ring)
+            if (not ring.is_ccw)!=(k==0): c=c[::-1]
+            # Every point is a control point: TrueType puts a smooth joint halfway between each pair.
+            pen.qCurveTo(*[(round(x+dx),round(y)) for x,y in c],None); pen.closePath()
     return pen.glyph()
 names={str(i):n for i,n in enumerate('zero one two three four five six seven eight nine'.split())}
 gl={'.notdef':TTGlyphPen(None).glyph()}; adv={'.notdef':(560,0)}
