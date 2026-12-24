@@ -31,7 +31,7 @@ const LINGER_MS = 8000;
 function safeRead(file) { try { return readJSON(file); } catch { return null; } }
 function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout, stateFile = null }) {
   // enabled is unknown until the dashboard reports the saved setting, so a person who turned it off never sees a flash.
-  let window = null, enabled = null, wanted = false, covered = false, linger = null, size = { width: 240, height: 44 }, displayId = null, drag = null;
+  let window = null, enabled = null, wanted = false, covered = false, linger = null, shown = null, size = { width: 240, height: 44 }, displayId = null, drag = null;
   // Where the person dragged the pill (its top centre, in screen points), or null for the default spot. Remembered across launches.
   const saved = stateFile ? safeRead(stateFile) : null;
   let anchor = validPoint(saved?.anchor) ? { x: saved.anchor.x, y: saved.anchor.y } : null;
@@ -73,6 +73,9 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     if (window && !window.isDestroyed()) return;
     displayId = primary().id;
     const created = new BrowserWindow({
+      // A nonactivating panel is the only kind of window macOS lets a regular (Dock) app float over another app's
+      // full-screen Space; an ordinary always-on-top window stays behind on the desktop Space.
+      ...(platform === 'darwin' ? { type: 'panel' } : {}),
       ...bounds(), show: false, frame: false, transparent: true, hasShadow: false, roundedCorners: false,
       backgroundColor: '#00000000', resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true,
@@ -80,7 +83,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
         nodeIntegration: false, webSecurity: true, backgroundThrottling: false,
         additionalArguments: ['--mini-timer', ...(smokeTest ? ['--smoke-test'] : [])] },
     });
-    window = created; let ready = false; created.islandReady = () => ready;
+    window = created; let ready = false; created.islandReady = () => ready; shown = null;
     created.setAlwaysOnTop(true, 'status');
     created.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     if (platform === 'darwin') created.setWindowButtonVisibility?.(false);
@@ -94,7 +97,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
       for (const name of ['display-added', 'display-removed', 'display-metrics-changed']) screen.removeListener(name, metrics);
       if (window === created) window = null;
     });
-    created.once('ready-to-show', () => { ready = true; if (!created.isDestroyed() && !covered) created.showInactive(); });
+    created.once('ready-to-show', () => { ready = true; if (window === created) sync(); });
     void created.loadURL(ISLAND_URL).catch(() => { if (window === created) close(); });
   }
   const stopLinger = () => { if (linger !== null) { clearTimer(linger); linger = null; } };
@@ -103,6 +106,9 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     open();
     // In front of its own app the pill would sit on top of its twin: keep the window, just out of sight.
     if (!window || window.isDestroyed() || !window.islandReady?.()) return;
+    // Only on a change: this runs on every tick of the timer feed, and re-ordering the window each second is not free.
+    if (shown === !covered) return;
+    shown = !covered;
     if (covered) window.hide?.(); else window.showInactive?.();
   });
   return {
