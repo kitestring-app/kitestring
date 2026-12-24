@@ -255,12 +255,12 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 /* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
    stack. It stays in the tab order and shows itself when a keyboard reaches it. */
 @media (min-width: 701px) {
-  .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
-  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
-  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
-  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
   /* "Leave a next step" mirrors More on the other side of Start. */
-  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }
@@ -339,5 +339,4 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 :root:root:root .focus-center .tiny-chip .tiny-menu-toggle { opacity: 1; }
 :root:root .focus-center > .quote { color: color-mix(in srgb, var(--on-bg) 88%, transparent); }
 :root:root .focus-center > .quote cite { opacity: 1; color: inherit; }
-:root:root .focus-center :is(.headline.prompt, .headline-ask) { color: color-mix(in srgb, var(--on-bg) 86%, transparent); }
 :root:root[data-look="sketch"] .focus-center .tabs button:not([aria-pressed="true"]) { color: color-mix(in srgb, var(--on-bg) 92%, transparent); opacity: 1; }

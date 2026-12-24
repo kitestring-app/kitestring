@@ -18,7 +18,7 @@
   /* Classic: the original dark navy glass, polished. */
   --state-focus: #8b6dff; --state-break: #3fbf8f; --state-long: #5a9cff; --state-ink: #ffffff;
   --bg: #0b0c18;
-  --on-bg: #f4f2fb; --on-bg-dim: rgb(244 242 251 / 78%); --on-bg-faint: rgb(244 242 251 / 60%);
+  --on-bg: #f4f2fb; --on-bg-dim: rgb(244 242 251 / 84%); --on-bg-faint: rgb(244 242 251 / 60%);
   --on-bg-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 18px rgb(0 0 0 / 35%); --dot-shadow: 45;
   --fg: #f4f2fb; --fg-dim: #c9c7d6; --fg-faint: #bfbdce;
   --surface: rgb(18 20 38 / 78%); --surface-hover: rgb(52 56 79 / 92%);
@@ -74,7 +74,7 @@
 :root[data-look="sketch"] {
   --state-focus: #f2b63c; --state-break: #5e9a6c; --state-long: #3f5fa8; --state-ink: #33302b;
   --bg: #faf5ea;
-  --on-bg: #33302b; --on-bg-dim: #6f685f; --on-bg-faint: #5f584e; --on-bg-shadow: none; --dot-shadow: 0;
+  --on-bg: #33302b; --on-bg-dim: #565047; --on-bg-faint: #5f584e; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #33302b; --fg-dim: #6a6359; --fg-faint: #625a4c;
   --surface: #fffdf6; --surface-hover: #fff6dc;
   --surface-strong: #fffdf6; --surface-sunk: #f7f0e1; --surface-solid: #fffdf6;
