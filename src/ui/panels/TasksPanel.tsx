@@ -251,12 +251,12 @@ function TaskRow({ task, all, isCurrent, collapsed, onCollapse, onCreate, onTogg
     <div className="task-main">
       <button className="task-drag" aria-label={`Drag to reorder ${title}`} onPointerDown={(e) => onDrag(e, task.id)}>⠿</button>
       <input className="task-check" type="checkbox" checked={task.done} onChange={() => onToggle(task.id)} aria-label={title} />
-      <button ref={emojiRef} className="task-emoji" aria-label={`Choose icon for ${title}`} aria-expanded={picker === "emoji"} aria-haspopup="dialog" onClick={() => openPicker("emoji")}>{glyphFor(task.emoji) ? <Glyph name={glyphFor(task.emoji)!} size={18} /> : <Glyph name="circle" size={18} className="faint" />}</button>
+      <button ref={emojiRef} className={`task-emoji${glyphFor(task.emoji) ? "" : " is-unset"}`} aria-label={`Choose icon for ${title}`} aria-expanded={picker === "emoji"} aria-haspopup="dialog" onClick={() => openPicker("emoji")}>{glyphFor(task.emoji) ? <Glyph name={glyphFor(task.emoji)!} size={18} /> : <Glyph name="circle" size={18} className="faint" />}</button>
       <input className="task-title" data-task-title={task.id} type="text" aria-label={`Task title: ${title}`} placeholder="Type your priority" value={task.title} onChange={(e) => updateTask(task.id, { title: e.target.value })} />
       <button className={isCurrent ? "task-now" : "task-focus"} disabled={task.done} aria-pressed={isCurrent} aria-label={`Focus on ${title}`} onClick={pick}>{isCurrent ? "Now" : "◎"}</button>
       <button ref={colorRef} className="task-color" aria-label={`Choose colour for ${title}`} aria-expanded={picker === "color"} aria-haspopup="dialog" onClick={() => openPicker("color")}><span style={{ background: safeTaskColor(task.color) }} /></button>
       {kids.length ? <span className="task-eta" aria-label={`${etaOf(all, task)} minutes remaining across subtasks`}>{etaOf(all, task)}m</span> :
-        <button ref={etaRef} className="task-eta" aria-label={`Estimate for ${title}`} aria-expanded={picker === "eta"} aria-haspopup="dialog" onClick={() => openPicker("eta")}>{task.etaMin ? `${task.etaMin}m` : "+ ETA"}</button>}
+        <button ref={etaRef} className={`task-eta${task.etaMin ? "" : " is-unset"}`} aria-label={`Estimate for ${title}`} aria-expanded={picker === "eta"} aria-haspopup="dialog" onClick={() => openPicker("eta")}>{task.etaMin ? `${task.etaMin}m` : "+ ETA"}</button>}
       <button ref={actionsRef} className="task-more" aria-label={`Actions for ${title}`} aria-expanded={picker === "actions"} aria-haspopup="dialog" onClick={() => openPicker("actions")}><Icon.more /></button>
     </div>
     {!kids.length && typeof task.transitionAllowanceMin === "number" && <p className="task-transition">{task.etaMin == null ? "Work guess not set" : `Work guess ${task.etaMin} min`}; transition allowance {task.transitionAllowanceMin} min</p>}
@@ -320,12 +320,15 @@ function TaskSummary({ all }: { all: Task[] }) {
   const finish = new Date(now + estimate.totalMinutes * 60_000);
   const date = new Date(now);
   const nextDay = finish.toDateString() !== date.toDateString();
-  const done = all.filter((t) => t.done).length;
+  // A blank row is a draft, not a task: it is not counted, and nothing is forecast until a task has an estimate.
+  const named = all.filter((t) => t.title.trim());
+  const done = named.filter((t) => t.done).length;
+  const estimated = all.some((t) => !t.done && (t.etaMin ?? 0) > 0);
   return <div className="tasks-summary">
-    {config.display !== "hidden" && all.some((t) => !t.done) && <><div className="tasks-summary-line"><span><strong>{remaining < 60 ? `${remaining} min` : `${Math.floor(remaining / 60)}h${remaining % 60 ? ` ${remaining % 60}m` : ""}`}</strong> remaining</span>
+    {config.display !== "hidden" && estimated && <><div className="tasks-summary-line"><span><strong>{remaining < 60 ? `${remaining} min` : `${Math.floor(remaining / 60)}h${remaining % 60 ? ` ${remaining % 60}m` : ""}`}</strong> remaining</span>
       <span>Done by {nextDay ? `${finish.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ` : ""}{finish.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true })}</span></div>
     <p className="tasks-estimate-note">From your estimates, current focus progress and {Math.ceil(estimate.breakMinutes)} min of breaks.</p></>}
-    {all.length > 0 && <div className="tasks-progress" role="progressbar" aria-label="Task progress" aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={done}><span style={{ width: `${done / all.length * 100}%` }} /></div>}
+    {named.length > 0 && <div className="tasks-progress" role="progressbar" aria-label="Task progress" aria-valuemin={0} aria-valuemax={named.length} aria-valuenow={done}><span style={{ width: `${done / named.length * 100}%` }} /></div>}
   </div>;
 }
 
@@ -412,13 +415,14 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
     toggleTaskGroup(id);
     if (before && !currentTask(tasks.get())) setBurst((n) => n + 1);
   };
-  const done = all.filter((t) => t.done).length;
+  const named = all.filter((t) => t.title.trim());
+  const done = named.filter((t) => t.done).length;
   return <aside ref={panelRef} className="panel tasks-panel" aria-label="Tasks" onKeyDown={(e) => {
     if (e.key !== "Escape" && (e.target as HTMLElement).closest("input:not([type=checkbox]):not([type=range]), textarea, [contenteditable], [role=dialog]")) e.stopPropagation();
   }}>
     <div className="panel-head">
       <span className="badge"><Icon.tasks /></span><h2>Tasks</h2>
-      {all.length > 0 && <span className="tasks-count" aria-label={`${done} of ${all.length} tasks completed`} aria-live="polite">{done}/{all.length}</span>}
+      {named.length > 0 && <span className="tasks-count" aria-label={`${done} of ${named.length} tasks completed`} aria-live="polite">{done}/{named.length}</span>}
       <button className="iconbtn tasks-close" onClick={onClose} aria-label="Close tasks · Escape"><Icon.close /></button>
     </div>
     <div className="panel-body tasks-body">

@@ -1,0 +1,111 @@
+/* Shared polish from the all-looks design review (Dec 2026). Loaded after every look, paint and visibility only. */
+
+/* ---- 1. A panel that covers the focus column replaces it; nothing ghosts through or gets sliced at its edge. ----
+   On a wide window the column slides aside instead (index.css), so these only apply below those widths. */
+.app > .center { transition: padding-left 0.26s cubic-bezier(.2,.7,.2,1), opacity 0.18s ease, visibility 0s; }
+@media (min-width: 701px) and (max-width: 1499px) {
+  #root:has(> .panel.wide:not([hidden])) .app > .center { opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s 0.18s; }
+}
+@media (min-width: 701px) and (max-width: 1099px) {
+  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) .app > .center { opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s 0.18s; }
+}
+.reduce-motion .app > .center { transition: none; }
+
+/* ---- 2. The Sounds list ends in a fade, never through the middle of a row of labels. ---- */
+.sounds-panel .panel-body {
+  padding-bottom: 40px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+}
+
+/* ---- 3. On Focus the island does not repeat the big timer and its Start button. ----
+   Its music half stays. The timer half comes back whenever a panel has taken the focus column's place. */
+#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus :is(.island-timer, .island-sep) { display: none; }
+#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus:not(:has(.island-audio)) { visibility: hidden; }
+
+/* ---- 4. A running block goes quiet after a few seconds without the pointer or keyboard. ----
+   The time, the task and the round markers stay. Everything else steps back and returns on any movement. */
+.focus-center :is(.headline, .tabs, .controls-side, .controls .iconbtn.primary, .next-action, .quote, .park-chip),
+.topbar, .bottombar { transition: opacity 0.6s ease; }
+:root[data-focus-quiet] .focus-center :is(.headline.prompt, .tabs, .controls-side, .next-action, .quote, .park-chip) { opacity: 0; }
+:root[data-focus-quiet] .focus-center .controls .iconbtn.primary { opacity: 0.38; }
+:root[data-focus-quiet] :is(.topbar, .bottombar) { opacity: 0.22; }
+.reduce-motion .focus-center :is(.headline, .tabs, .controls-side, .controls .iconbtn.primary, .next-action, .quote, .park-chip),
+.reduce-motion :is(.topbar, .bottombar) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .focus-center :is(.headline, .tabs, .controls-side, .controls .iconbtn.primary, .next-action, .quote, .park-chip), .topbar, .bottombar { transition: none; }
+}
+/* While a block runs, the unanswered question is not asked again and the quote waits for the break. */
+.focus-center.is-running .headline.prompt { opacity: 0.45; }
+.focus-center.is-running .quote { visibility: hidden; }
+/* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place. */
+@media (min-height: 760px) and (min-width: 701px) {
+  .focus-center:has(.time-display) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+}
+
+/* ---- 5. Task rows: one completion control at rest. The extras show on hover, focus, or when they hold a value. ---- */
+@media (hover: hover) {
+  .task-row :is(.task-drag, .task-emoji.is-unset, .task-color, .task-eta.is-unset, .task-more, .task-focus) { opacity: 0; transition: opacity 0.15s ease; }
+  .task-row:is(:hover, :focus-within) :is(.task-drag, .task-emoji.is-unset, .task-color, .task-eta.is-unset, .task-more, .task-focus),
+  .task-row :is(.task-emoji, .task-color, .task-eta, .task-more)[aria-expanded="true"] { opacity: 1; }
+}
+
+/* ---- 6. The short-start chip is one outlined control in every look: no pill inside a box, no detached chevron. ---- */
+:root[data-look] .focus-center .tiny-chip { overflow: hidden; }
+:root[data-look] .focus-center .tiny-chip .btn { border-color: transparent; border-radius: 0; box-shadow: none; }
+:root[data-look] .focus-center .tiny-chip .btn::before { display: none; }
+:root[data-look] .focus-center .tiny-chip .tiny-menu-toggle { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--on-bg) 22%, transparent); }
+:root:is([data-look="chessboard"], [data-look="sweet-tape"]) .focus-center .tiny-chip { border: 1px solid var(--line); }
+:root[data-look="sweet-tape"] .focus-center .tiny-chip { border-color: var(--fg); border-radius: 14px; }
+
+/* ---- 7. Chessboard: one motif, done cleanly. ----
+   An even frame on all four sides, a faint ruling on the open board only, and nothing drawn through text. */
+.look-bg-chessboard .cb-files { display: none; }
+.look-bg-chessboard, html.paper-dark .look-bg-chessboard {
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 27px, var(--cb-rule) 27px 28px),
+    radial-gradient(ellipse 70% 55% at 50% 46%, var(--cb-glow) 0 55%, transparent 100%);
+  background-size: 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat;
+  box-shadow: inset 0 0 0 6px var(--cb-frame);
+}
+.look-bg-chessboard { --cb-rule: rgb(20 28 23 / 5%); --cb-glow: var(--surface-strong, #F5EFE1); --cb-frame: var(--board-dark, #1E3B2F); }
+html.paper-dark .look-bg-chessboard { --cb-rule: rgb(239 230 210 / 3.5%); --cb-glow: #1E3B2F; --cb-frame: var(--brass-lo, #C6A15B); }
+:root[data-look="chessboard"] :is(.panel-body, .card) { background-image: none; }
+/* The two clock dials stand clear of the digits, read as drawn on purpose, and leave when there is no room. */
+:root:root[data-look="chessboard"] .face-clock .clock-art { inset: 0 -124px; opacity: 0.8; }
+@media (max-width: 1000px) { :root[data-look="chessboard"] .face-clock .clock-art { display: none; } }
+#root:has(> .panel:not([hidden]):not(.alarm-toast)) .face-clock .clock-art { display: none; }
+
+/* ---- 8. Sweet Tape: the tape sits on the page edges, clear of every control. ---- */
+.look-bg-sweet-tape .tape-roll-corner { display: none; }
+.look-bg-sweet-tape, html.paper-dark .look-bg-sweet-tape {
+  background-image:
+    linear-gradient(var(--tape-yellow, #F7D000), var(--tape-yellow, #F7D000)),
+    linear-gradient(var(--tape-sky, #50CBFF), var(--tape-sky, #50CBFF)),
+    linear-gradient(var(--tape-coral, #FF7B5F), var(--tape-coral, #FF7B5F)),
+    radial-gradient(ellipse 60% 50% at 50% 48%, var(--st-glow) 0 55%, transparent 100%);
+  background-size: 100% 5px, 100% 5px, 100% 6px, 100% 100%;
+  background-position: 0 0, 0 5px, 0 100%, 0 0;
+  background-repeat: no-repeat;
+}
+.look-bg-sweet-tape { --st-glow: #FDF7ED; }
+html.paper-dark .look-bg-sweet-tape { --st-glow: #112016; }
+/* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone. */
+:root[data-look="sweet-tape"] .face-tape .hero-art { display: none; }
+
+/* ---- 9. Glass in the light scheme keeps the wallpaper's colour, so the panes have something to be glass over. ---- */
+html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 62%), rgb(246 244 250 / 68%)); }
+
+/* ---- 10. Night paper keeps the drawing: the shapes hold their own colour instead of sinking into brown. ---- */
+html.paper-dark .look-bg-companion .pb-sun { fill: #4a2c26; }
+html.paper-dark .look-bg-companion .pb-hill { fill: #2c2320; }
+html.paper-dark .look-bg-companion .pb-meadow { fill: #22332b; }
+html.paper-dark .look-bg-sunrise .pb-paper { fill: #1f150e; }
+html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #33200f; }
+html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #4a2a10; }
+html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #6b3a12; }
+html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
+
+/* ---- 11. The Chess rhythm suggestion belongs to the Chessboard look; its 45 · 12 chip stays in every look. ---- */
+:root:not([data-look="chessboard"]) #chess-rhythm { display: none; }

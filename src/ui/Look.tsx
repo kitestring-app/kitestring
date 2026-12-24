@@ -3,6 +3,7 @@ import { useStore } from "../lib/store";
 import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type WallpaperFx } from "../state/settings";
 import "./Look.css";
 import "./LiquidGlass.css";
+import "./Polish.css";
 import { installLiquidLens } from "./liquidLens";
 import { installFullscreenTransition } from "./fullscreenTransition";
 

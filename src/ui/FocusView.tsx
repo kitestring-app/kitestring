@@ -53,6 +53,7 @@ function tallyGlyph(id: TallyId, i: number): GlyphName | null {
 
 export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = () => {}, onRecall, closeOutVisible = true }: { closeOutVisible?: boolean; onRecall?: () => void; onChooseTask?: () => void; captureOpen: boolean; onPark: () => void; onCaptureClose: () => void }) {
   const fit = useDashboardFit();
+  useQuietRun();
   const reminder = useSyncExternalStore(reminderStatus.subscribe, reminderStatus.get);
   const count = useStore(parked, all => all.filter(item => item.status === "open").length);
   const v = useTimerView();
@@ -79,7 +80,7 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   const filled = v.state.segment === "focus" ? v.state.round : v.state.segment === "long" ? n : v.state.round;
 
   return (
-    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}`} aria-label="Focus timer">
+    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}${v.running ? " is-running" : ""}`} aria-label="Focus timer">
       <h1 className={`headline ${task?.title ? "task" : "prompt"}`}>
         {task?.title ? (
           <>
@@ -165,6 +166,32 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
       {showQuote && <QuoteLine />}
     </section>}</NextAction>
   );
+}
+
+/** How long a running block waits without pointer or keyboard before the screen steps back to the time alone. */
+const QUIET_AFTER_MS = 4000;
+/** While a focus block runs and nothing has been touched for a few seconds, mark the document quiet (Polish.css fades
+ *  everything but the time, the task and the round markers). Any pointer or key brings it all back at once. */
+function useQuietRun() {
+  const running = useTimerView().running;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!running) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      delete root.dataset.focusQuiet;
+      clearTimeout(timer);
+      timer = setTimeout(() => { root.dataset.focusQuiet = "true"; }, QUIET_AFTER_MS);
+    };
+    wake();
+    const events = ["pointermove", "pointerdown", "keydown", "focusin"] as const;
+    events.forEach((name) => window.addEventListener(name, wake, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, wake));
+      delete root.dataset.focusQuiet;
+    };
+  }, [running]);
 }
 
 /** The rarely used focus controls, one tap away. A disclosure, so Tab order and screen readers stay simple. */
