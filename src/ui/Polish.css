@@ -255,12 +255,12 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 /* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
    stack. It stays in the tab order and shows itself when a keyboard reaches it. */
 @media (min-width: 701px) {
-  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
   /* "Leave a next step" mirrors More on the other side of Start. */
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }
@@ -273,14 +273,14 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 }
 
 /* ---- 24. During a block the segment tabs are words, never a faded fill. ---- */
-:root:root:root .focus-center.is-running .tabs { opacity: .62; }
+:root:root:root:not([data-focus-quiet]) .focus-center.is-running .tabs { opacity: .62; }
 :root:root:root .focus-center.is-running .tabs button, :root:root:root .focus-center.is-running .tabs button[aria-pressed="true"] { background: transparent; background-image: none; box-shadow: none; color: var(--on-bg); transform: none; }
 :root:root:root .focus-center.is-running .tabs button::before, :root:root:root .focus-center.is-running .tabs button::after { display: none; }
 
 /* ---- 25. Home: the digits are centred on the page and AM/PM hangs off them. ---- */
 @media (min-width: 701px) {
-  .clock-row { position: relative; }
-  .clock-row .ampm { position: absolute; left: calc(100% + .5em); bottom: .35em; }
+  .clock-row { gap: 0; }
+  .clock-row .ampm { width: 0; white-space: nowrap; text-indent: .5em; }
 }
 
 /* ---- 26. One selected colour per look, everywhere something can be selected. ---- */
@@ -296,25 +296,12 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 
 /* ---- 28. Classic has its own page: one violet lamp in a navy room, or on lavender paper by day.
    Only the stock wallpaper changes. Any other wallpaper a person picked is drawn as it is. ---- */
-:root[data-look="classic"] .bg[data-theme-id="dusk-glass"] {
-  background: radial-gradient(70vmax 46vmax at 50% -8%, #6a50f0 0%, #33298a 38%, transparent 74%), linear-gradient(#0f0e24, #0a0a1a) !important;
-}
-:root[data-look="classic"].theme-light .bg[data-theme-id="dusk-glass"] {
-  background: radial-gradient(70vmax 46vmax at 50% -8%, #cfc5ff 0%, #e4defe 40%, transparent 74%), linear-gradient(#f6f4ff, #efedfa) !important;
-}
 /* ---- 29. Glass by day: the same four lights on a bright page, so ink stays dark on light and panes have colour behind them. ---- */
-:root[data-look="glass"].theme-light .bg[data-theme-id="dusk-glass"] {
-  background: radial-gradient(62vmax 62vmax at 12% 6%, #c3b4ff 0%, transparent 62%), radial-gradient(58vmax 58vmax at 96% 66%, #ffb9d2 0%, transparent 60%), radial-gradient(46vmax 46vmax at 66% 22%, #a5e2f0 0%, transparent 60%), radial-gradient(40vmax 40vmax at 26% 96%, #ffd3b0 0%, transparent 58%), #f3f1fc !important;
-}
 html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 80%), rgb(246 244 250 / 84%)); }
 html.theme-forced.theme-light:is([data-look="glass"], [data-look="classic"]) .bg[data-theme-id="dusk-glass"] ~ .scrim { background: none; }
 
 /* ---- 30. Sunrise at night: light, not discs. ---- */
 html.paper-dark .look-bg-sunrise .pb-cloud { display: none; }
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #6b2f12; filter: blur(70px); }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #b4541a; filter: blur(48px); }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #ffa14d; filter: blur(34px); }
-
 /* ---- 31. Sketchbook: panels and cards are drawn by hand, corners included. ---- */
 :root[data-look="sketch"] :is(.card, .panel, .sound-tile, .iconbtn, .seg, .btn.small, .focus-center .controls .iconbtn.primary)::before { border-radius: 22px 9px 19px 11px / 10px 21px 9px 18px; }
 :root[data-look="sketch"] .drawer :is(select.input, .num-field) { border: 1.6px solid var(--ink); border-radius: 13px 8px 12px 9px / 9px 12px 8px 13px; }
@@ -340,3 +327,123 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 :root:root .focus-center > .quote { color: color-mix(in srgb, var(--on-bg) 88%, transparent); }
 :root:root .focus-center > .quote cite { opacity: 1; color: inherit; }
 :root:root[data-look="sketch"] .focus-center .tabs button:not([aria-pressed="true"]) { color: color-mix(in srgb, var(--on-bg) 92%, transparent); opacity: 1; }
+
+/* ==== Round 5 ==== */
+
+/* ---- 35. Sounds opens on a short list beside the timer, not on the whole library over it. ---- */
+.sounds-panel .sounds-categories { margin-top: 16px; }
+.sounds-panel .badge svg { width: 18px; height: 18px; }
+.sound-mix-text { display: grid; gap: 2px; text-align: left; min-width: 0; }
+.sound-mix-text .small { font-size: 12px; color: var(--fg-dim); }
+@media (min-width: 701px) {
+  .sounds-panel.is-quick .sounds-group { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sounds-panel.is-quick .sounds-group + .sounds-group { border-top: 0; padding-top: 4px; }
+  .sounds-panel.is-quick .sounds-group h3 { padding-top: 0; }
+  .sounds-panel.is-quick .sounds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sounds-panel.is-quick .sound-toggle { min-height: 44px; }
+  .sounds-panel.is-quick .sound-mix .sound-toggle { min-height: 62px; }
+}
+.range[style*="--v"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, currentColor var(--v), var(--track) var(--v)); }
+.sounds-master .range[style*="--v"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) var(--v), var(--track) var(--v)); }
+/* One warm fill for every resting tile. The board alternation read as half the sounds being selected. */
+:root[data-look="chessboard"] .sound-tile:not(.active):not(.sound-mix):nth-child(n) { background: var(--board-square); }
+
+/* ---- 36. A new task is one box, in line with the titles above it. The footer only exists when it has something to say. ---- */
+.task-row:has(.task-title:placeholder-shown), .task-row:has(.task-title:placeholder-shown):is(:hover, :focus-within) { background: none; margin-top: 8px; }
+.task-row .task-title:placeholder-shown { min-height: 36px; padding-inline: 12px; border-radius: calc(var(--r-ctl) - 2px); }
+.task-row .task-title:placeholder-shown:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--line); }
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear, .tasks-summary-line)) { display: none; }
+
+/* ---- 37. The running row is even: two quiet controls each side of Pause, and Stop on its own line under it. ---- */
+@media (min-height: 760px) and (min-width: 701px) {
+  .focus-center .controls:not(.idle) { position: relative; }
+  :root:root:root .focus-center .controls:not(.idle) .controls-side > .btn[aria-label="Stop session"] { position: absolute; left: 50%; top: calc(100% + 6px); margin-left: -28px; width: 56px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
+}
+
+/* ---- 38. Settled: the backdrop steps back too. ---- */
+:root[data-look="glass"][data-focus-quiet] .bg { filter: saturate(.7) brightness(.72); }
+:root[data-look="glass"].theme-light[data-focus-quiet] .bg { filter: saturate(.6); }
+:root[data-focus-quiet] .look-bg-companion .pb-sun { opacity: .4; }
+
+/* ---- 39. Room between the round markers and the digits. ---- */
+@media (min-height: 760px) and (min-width: 701px) { .focus-center .tallies { margin-bottom: 10px; } }
+.num-field input::-webkit-inner-spin-button, .num-field input::-webkit-outer-spin-button { -webkit-appearance: none; display: none; margin: 0; }
+
+/* ---- 40. Filled buttons carry one edge. The bright inner line showed as a second outline in light schemes. ---- */
+:root:root:root:is(.theme-light, :not(.paper-dark)):not([data-look="glass"]):not([data-look="chessboard"]):not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { --highlight: inset 0 0 0 0 transparent; }
+
+/* ---- 41. Classic: a desk lamp in a dark room. It burns down as the block runs. ---- */
+:root[data-look="classic"] { --timer-weight: 650; }
+:root[data-look="classic"] .bg[data-theme-id="dusk-glass"] {
+  background:
+    radial-gradient(calc(58vmax - var(--session, 0) * 34vmax) calc(40vmax - var(--session, 0) * 24vmax) at 50% -6%, #ffc27a 0%, #b9694f 26%, #4a2c55 52%, transparent 78%),
+    linear-gradient(#14142c, #0b0c1a) !important;
+}
+:root[data-look="classic"].theme-light .bg[data-theme-id="dusk-glass"] {
+  background:
+    radial-gradient(calc(62vmax - var(--session, 0) * 34vmax) calc(42vmax - var(--session, 0) * 24vmax) at 50% -6%, #ffdba6 0%, #ffe8cf 36%, transparent 76%),
+    linear-gradient(#f7f5fb, #efedf7) !important;
+}
+
+/* ---- 42. Glass: slow layered waves with real edges, so the panes have something to bend. ---- */
+:root[data-look="glass"] .bg[data-theme-id="dusk-glass"] { background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3ClinearGradient id=%22g0%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%231b2f78%22/%3E%3Cstop offset=%221%22 stop-color=%22%23123a6e%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%231c2c7a%22/%3E%3Cstop offset=%221%22 stop-color=%22%231f6a94%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g2%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%2327318f%22/%3E%3Cstop offset=%221%22 stop-color=%22%231f6a8c%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g3%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%233a3aa8%22/%3E%3Cstop offset=%221%22 stop-color=%22%23267591%22/%3E%3C/linearGradient%3E%3Cfilter id=%22b%22 x=%22-5%25%22 y=%22-5%25%22 width=%22110%25%22 height=%22110%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22/%3E%3C/filter%3E%3C/defs%3E%3Crect width=%221600%22 height=%221000%22 fill=%22%230b1230%22/%3E%3Cg filter=%22url(%23b)%22%3E%3Cpath d=%22M-60 150 C280 -40 620 230 980 90 S1500 -60 1680 60 V-80 H-60Z%22 fill=%22url(%23g0)%22/%3E%3Cpath d=%22M-60 760 C260 560 560 820 900 700 S1420 420 1680 520 V1080 H-60Z%22 fill=%22url(%23g1)%22/%3E%3Cpath d=%22M-60 850 C300 690 620 900 960 800 S1440 580 1680 660 V1080 H-60Z%22 fill=%22url(%23g2)%22/%3E%3Cpath d=%22M-60 940 C320 820 680 980 1040 900 S1480 760 1680 810 V1080 H-60Z%22 fill=%22url(%23g3)%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat #0b1230 !important; }
+:root[data-look="glass"].theme-light .bg[data-theme-id="dusk-glass"] { background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3ClinearGradient id=%22g0%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%23d3dffb%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c4e6f4%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%23cfdcfb%22/%3E%3Cstop offset=%221%22 stop-color=%22%23bfe6f0%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g2%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%23bccdf8%22/%3E%3Cstop offset=%221%22 stop-color=%22%23a9dcea%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g3%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%22.35%22%3E%3Cstop stop-color=%22%23a9bcf4%22/%3E%3Cstop offset=%221%22 stop-color=%22%2393d0e2%22/%3E%3C/linearGradient%3E%3Cfilter id=%22b%22 x=%22-5%25%22 y=%22-5%25%22 width=%22110%25%22 height=%22110%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22/%3E%3C/filter%3E%3C/defs%3E%3Crect width=%221600%22 height=%221000%22 fill=%22%23edf2fc%22/%3E%3Cg filter=%22url(%23b)%22%3E%3Cpath d=%22M-60 150 C280 -40 620 230 980 90 S1500 -60 1680 60 V-80 H-60Z%22 fill=%22url(%23g0)%22/%3E%3Cpath d=%22M-60 760 C260 560 560 820 900 700 S1420 420 1680 520 V1080 H-60Z%22 fill=%22url(%23g1)%22/%3E%3Cpath d=%22M-60 850 C300 690 620 900 960 800 S1440 580 1680 660 V1080 H-60Z%22 fill=%22url(%23g2)%22/%3E%3Cpath d=%22M-60 940 C320 820 680 980 1040 900 S1480 760 1680 810 V1080 H-60Z%22 fill=%22url(%23g3)%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat #edf2fc !important; }
+
+/* ---- 43. Sunrise: one sun on the horizon. It rises with the block. Nothing else floats in the sky. ---- */
+.look-bg-sunrise .pb-cloud { display: none; }
+.look-bg-sunrise .sun { translate: 0 calc(var(--session, 0) * -140px); }
+html.paper-dark .look-bg-sunrise .pb-paper { fill: #22130f; }
+html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #5e2818; filter: blur(60px); }
+html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #a84a20; filter: blur(44px); }
+html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #ff9d4a; filter: blur(30px); }
+
+/* ---- 44. Companion: the sun sets behind the hills over the block. ---- */
+.look-bg-companion .pb-sun { translate: calc(var(--session, 0) * -60px) calc(var(--session, 0) * 330px); }
+
+/* ---- 45. Sketchbook: fill and ink are one shape, and resting tiles are pencilled, not inked. ---- */
+:root:root:root:root[data-look="sketch"] :is(.btn[aria-pressed="true"], .iconbtn[aria-pressed="true"], .btn.primary),
+:root:root:root:root[data-look="sketch"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { background: transparent; isolation: isolate; }
+:root:root:root:root[data-look="sketch"] :is(.btn[aria-pressed="true"], .iconbtn[aria-pressed="true"], .btn.primary)::before,
+:root:root:root:root[data-look="sketch"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary::before { background: var(--sel); z-index: -1; }
+:root[data-look="sketch"] :is(.sound-tile:not(.active), .sounds-station, .choice)::before { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-look="sketch"] .island { border: 2.2px solid var(--ink); border-radius: 14px 9px 13px 10px / 10px 13px 9px 14px; }
+:root[data-look="sketch"] :is(.island-btn, .island-dot) { border-radius: 9px 7px 8px 6px; }
+
+/* ---- 46. Chessboard: a board under the light, and a clock whose flag hangs from twelve. ---- */
+.look-bg-chessboard, html.paper-dark .look-bg-chessboard {
+  background-image:
+    radial-gradient(ellipse 74% 62% at 50% 46%, var(--cb-light) 0 40%, transparent 100%),
+    repeating-conic-gradient(var(--cb-square) 0 25%, transparent 0 50%);
+  background-size: 100% 100%, 224px 224px;
+  background-position: 0 0, center;
+  background-repeat: no-repeat, repeat;
+}
+.look-bg-chessboard { --cb-light: #f5efe1; --cb-square: rgb(30 59 47 / 11%); }
+html.paper-dark .look-bg-chessboard { --cb-light: #1e3b2f; --cb-square: rgb(239 230 210 / 5%); }
+:root:root[data-look="chessboard"]:not([data-focus-quiet]) .face-clock .clock-art { opacity: .85; }
+:root:root[data-look="chessboard"] .face-clock .clock-dial .dial-flag { transform: none; }
+:root:root[data-look="chessboard"] .face-clock .clock-dial[data-active="false"] .dial-flag { opacity: 0; }
+:root:root[data-look="chessboard"] { --timer-font: "Newsreader App", "Iowan Old Style", Georgia, serif; --timer-track: -0.02em; }
+:root[data-look="chessboard"] .timer { font-variant-numeric: lining-nums tabular-nums; }
+:root[data-look="chessboard"] .tallies .tally svg { width: 22px; height: 22px; }
+:root:root[data-look="chessboard"] .tallies .tally.current::after { display: none; }
+:root[data-look="chessboard"] .focus-center .tabs button[aria-pressed="true"] { text-shadow: none; }
+
+/* ---- 47. Sweet Tape: tape is one clean strip with torn ends, and it holds the cards from outside. ---- */
+:root:root[data-look="sweet-tape"] .focus-center:not(.is-running) .tabs button[aria-pressed="true"] {
+  border-radius: 0; box-shadow: none; padding-inline: 16px;
+  clip-path: polygon(0 8%, 4px 0, calc(100% - 3px) 0, 100% 16%, calc(100% - 4px) 32%, 100% 50%, calc(100% - 3px) 68%, 100% 86%, calc(100% - 5px) 100%, 3px 100%, 0 84%, 4px 66%, 0 48%, 3px 28%);
+}
+:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"]::before,
+:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"]::after { display: none; }
+:root:root[data-look="sweet-tape"] .card::before { top: -8px; left: 28px; width: 62px; height: 17px; transform: rotate(-3deg); clip-path: polygon(0 10%, 3px 0, 100% 0, calc(100% - 3px) 35%, 100% 65%, calc(100% - 3px) 100%, 0 100%, 3px 60%); }
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast)::before, :root:root[data-look="sweet-tape"] .panel .panel-head::after { display: none; }
+:root[data-look="sweet-tape"] :is(.topbar .seg, .island) { border: 1px solid var(--fg); border-radius: 12px; box-shadow: 0 2px 0 var(--accent-soft); }
+:root[data-look="sweet-tape"] .topbar .seg button { border-radius: 9px; }
+@media (min-width: 701px) {
+  .sounds-panel.is-quick .sounds-categories { gap: 5px; flex-wrap: nowrap; }
+  .sounds-panel.is-quick .sounds-categories .btn { padding-inline: 9px; font-size: 12.5px; white-space: nowrap; }
+}
+.length-grid[hidden] { display: none; }
+/* The footer sits on the busiest part of the Glass and Chessboard pages, so it uses the page's full ink there. */
+:root:root:is([data-look="glass"], [data-look="chessboard"]) .bottombar :is(.credits, .credits a, .credits button, a) { color: var(--on-bg); opacity: 1; }

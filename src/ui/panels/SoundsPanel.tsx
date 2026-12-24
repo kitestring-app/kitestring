@@ -44,6 +44,7 @@ export function SoundsPanel({
   const [engaged, setEngaged] = useState(false);
   const [status, setStatus] = useState("");
   const [player, setPlayer] = useState<Player | null>(null);
+  const [view, setView] = useState<SoundView>("Quick picks");
   const suspendedMusic = useRef<Player | null>(null);
   const resumeAmbient = useRef(false);
 
@@ -151,7 +152,7 @@ export function SoundsPanel({
 
   return (
     <aside
-      className="panel wide sounds-panel"
+      className={`panel sounds-panel${tab === "Sounds" && view === "Quick picks" ? " is-quick" : " wide"}`}
       hidden={!open}
       aria-label="Sounds and music"
       onKeyDown={(event) => {
@@ -200,6 +201,8 @@ export function SoundsPanel({
           <>
             {tab === "Sounds" && (
               <MixerControls
+                view={view}
+                onView={setView}
                 layers={data.layers}
                 playing={playing && !!data.layers.length}
                 onPlay={play}
@@ -305,7 +308,14 @@ export function SoundsPanel({
   );
 }
 
+/** The Sounds tab opens on a short list, so the choice is a glance. Every sound stays one chip away. */
+type SoundView = "Quick picks" | (typeof CATEGORIES)[number];
+const SOUND_VIEWS: readonly SoundView[] = ["Quick picks", ...CATEGORIES.filter((c) => c !== "All"), "All"];
+const QUICK_SOUNDS = ["rain", "brown", "cafe", "ocean", "fireplace", "white"];
+
 interface MixerProps {
+  view: SoundView;
+  onView: (view: SoundView) => void;
   layers: MixLayer[];
   playing: boolean;
   onPlay: () => void;
@@ -316,6 +326,8 @@ interface MixerProps {
   onStatus: (message: string) => void;
 }
 function MixerControls({
+  view: category,
+  onView: setCategory,
   layers,
   playing,
   onPlay,
@@ -328,7 +340,6 @@ function MixerControls({
   const { mixes } = useStore(mixerStore);
   const master = useStore(settings, (s) => s.sounds.master);
   const muted = useStore(localPreferences, s => s.muted);
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("All");
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState("");
@@ -357,6 +368,7 @@ function MixerControls({
                 max="1"
                 step="0.01"
                 aria-label={`${s.name} volume`}
+                style={{ ["--v" as string]: `${layer.volume * 100}%` }}
                 value={layer.volume}
                 onChange={(e) => onVolume(s.id, Number(e.target.value))}
               />
@@ -386,6 +398,7 @@ function MixerControls({
             max="1"
             step="0.01"
             aria-label="Master volume"
+            style={{ ["--v" as string]: `${clampVolume(master) * 100}%` }}
             value={clampVolume(master)}
             onChange={(e) => {
               settingsUpdate("sounds", { master: Number(e.target.value) });
@@ -511,7 +524,7 @@ function MixerControls({
         role="group"
         aria-label="Sound category"
       >
-        {CATEGORIES.map((c) => (
+        {SOUND_VIEWS.map((c) => (
           <button
             key={c}
             className="btn small"
@@ -522,24 +535,34 @@ function MixerControls({
           </button>
         ))}
       </div>
-      {/* One short row per kind of sound, so a choice starts from a kind instead of a wall of tiles. */}
       <div className="sounds-groups">
-        {category === "All" && (
-          <section className="sounds-group" aria-labelledby="sounds-group-mixes">
+        {(category === "Quick picks" || category === "All") && (
+          <section className="sounds-group sounds-group-mixes" aria-labelledby="sounds-group-mixes">
             <h3 id="sounds-group-mixes">Ready mixes</h3>
             <div className="sounds-grid">
               {FOCUS_PRESETS.map((p) => (
                 <div className="sound-tile sound-mix" key={p.name}>
                   <button className="sound-toggle" onClick={() => onApply(p.layers)}>
                     <span className="sound-emoji"><Icon.play /></span>
-                    <b>{p.name}</b>
+                    <span className="sound-mix-text">
+                      <b>{p.name}</b>
+                      <span className="small">{p.layers.map((l) => SOUNDS.find((s) => s.id === l.id)?.name).filter(Boolean).join(" + ")}</span>
+                    </span>
                   </button>
                 </div>
               ))}
             </div>
           </section>
         )}
-        {CATEGORIES.filter((c) => c !== "All" && (category === "All" || c === category)).map((c) => (
+        {category === "Quick picks" ? (
+          <section className="sounds-group" aria-labelledby="sounds-group-quick">
+            <h3 id="sounds-group-quick">Single sounds</h3>
+            {/* Anything already in the mix stays in reach here, so its volume is never hidden behind a kind. */}
+            <div className="sounds-grid">
+              {SOUNDS.filter((s) => QUICK_SOUNDS.includes(s.id) || layers.some((l) => l.id === s.id)).map(tile)}
+            </div>
+          </section>
+        ) : CATEGORIES.filter((c) => c !== "All" && (category === "All" || c === category)).map((c) => (
           <section className="sounds-group" key={c} aria-labelledby={`sounds-group-${c}`}>
             <h3 id={`sounds-group-${c}`}>{c}</h3>
             <div className="sounds-grid">{SOUNDS.filter((s) => s.category === c).map(tile)}</div>

@@ -20,7 +20,7 @@ export function ClockFace({ display, progress, showNumbers = true, big = true, s
         <g className="dial-hand" style={isActive ? ({ "--sweep": `${sweep}deg` } as CSSProperties) : undefined}>
           <path d="M50 50 L50 14" fill="none" />
         </g>
-        <path className="dial-flag" d="M63 50 L63 34 L76 39 Z" />
+        <path className="dial-flag" d="M50 9 L50 23 L63 16 Z" />
         <circle className="dial-pivot" cx="50" cy="50" r="2.6" />
       </svg>
       <span className="clock-side">{label}</span>

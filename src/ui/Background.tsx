@@ -4,7 +4,19 @@ import { useStore } from "../lib/store";
 import { settings, type LookId, type Scheme, type ThemeRef, type WallpaperFx } from "../state/settings";
 import { findTheme, THEMES } from "../data/themes";
 import { useBackgroundMotion } from "./BackgroundMotion";
+import { useTimerView } from "../state/timer";
 import { LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
+
+/** Tells the backdrops how far the focus block is (`--session`, 0 to 1), so a look's light can move with it. It changes in
+ *  whole percents, never as a running animation, and stays at 0 in breaks and while the time is hidden. */
+function SessionLight() {
+  const v = useTimerView();
+  const on = v.state.segment === "focus" && !v.hiddenTime && v.total !== null;
+  const step = on ? Math.round(Math.max(0, Math.min(1, v.progress || 0)) * 100) / 100 : 0;
+  useEffect(() => { document.documentElement.style.setProperty("--session", String(step)); }, [step]);
+  useEffect(() => () => { document.documentElement.style.removeProperty("--session"); }, []);
+  return null;
+}
 
 /** Custom uploads are stored as Blobs in IndexedDB under `custom-bg:<id>`. */
 function useCustomUrl(ref: ThemeRef) {
@@ -162,6 +174,7 @@ export function Background() {
   return (
     <>
       {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} style={style} />}
+      <SessionLight />
       <WallpaperEffect fx={fx} strength={fxStrength} />
       <div className="scrim" />
     </>
