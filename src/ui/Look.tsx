@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useStore } from "../lib/store";
 import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type WallpaperFx } from "../state/settings";
 import "./Look.css";
+import "./LiquidGlass.css";
 import { installFullscreenTransition } from "./fullscreenTransition";
 
 /** Looks drawn on paper bring their own backdrop instead of the photo wallpaper. Light paper by default; html.paper-dark turns it to night paper. */
