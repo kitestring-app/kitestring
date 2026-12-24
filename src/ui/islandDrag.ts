@@ -5,7 +5,7 @@
  * that stays put is still an ordinary click.
  */
 type Phase = "start" | "move" | "end";
-type Press = { pointerId: number; button: number; screenX: number; screenY: number; target: EventTarget | null; currentTarget: { setPointerCapture?: (id: number) => void; releasePointerCapture?: (id: number) => void } };
+type Press = { pointerId: number; button: number; buttons?: number; screenX: number; screenY: number; target: EventTarget | null; currentTarget: { setPointerCapture?: (id: number) => void; releasePointerCapture?: (id: number) => void } };
 export const DRAG_SLOP = 5;
 
 export function createIslandDrag(send: (phase: Phase, x: number, y: number) => void) {
@@ -25,6 +25,8 @@ export function createIslandDrag(send: (phase: Phase, x: number, y: number) => v
     },
     onPointerMove(e: Press) {
       if (!press || e.pointerId !== press.id) return;
+      // Released outside the pill before the drag began: no pointerup ever came, so the next hover must not start one.
+      if (e.buttons !== undefined && !(e.buttons & 1)) return finish(e);
       if (!dragging) {
         if (Math.hypot(e.screenX - press.x, e.screenY - press.y) < DRAG_SLOP) return;
         dragging = true;

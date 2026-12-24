@@ -130,10 +130,10 @@ export function NextAction({ closeOutVisible = true, children }: { closeOutVisib
     </> : <>
       <div className="next-action-copy">
       {value.action && <p className="next-action-text">{value.action}</p>}
-      {value.why && <p className="small muted">{value.why}</p>}
+      {value.why?.trim() && <p className="small muted">{value.why}</p>}
       {value.sufficientFinish?.trim() && <p className="small muted next-action-finish">Enough for this pass: {value.sufficientFinish}</p>}
       {value.portion?.trim() && <p className="small muted next-action-portion">Chosen portion: {value.portion}</p>}
-      {value.cue && <p className="small muted next-action-cue">{value.cue}</p>}
+      {value.cue?.trim() && <p className="small muted next-action-cue">{value.cue}</p>}
       </div>
       <div className={`next-action-buttons${closeOutVisible ? " next-action-buttons-closeout" : ""}`}>
         <button className="btn small" ref={edit} onClick={startEdit}>{value.action ? "Edit next action" : "Pin a next action"}</button>

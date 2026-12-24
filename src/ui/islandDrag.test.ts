@@ -29,3 +29,12 @@ it("ignores other buttons and other pointers", () => {
   drag.onPointerDown(at(0, 0)); drag.onPointerMove({ ...at(90, 90), pointerId: 7 });
   expect(sent).toEqual([]);
 });
+
+it("does not follow the pointer when the button was let go outside the pill", () => {
+  const sent: unknown[] = [], drag = createIslandDrag((...a) => sent.push(a));
+  drag.onPointerDown({ ...at(100, 40), buttons: 1 }); drag.onPointerMove({ ...at(102, 40), buttons: 1 });
+  drag.onPointerMove({ ...at(160, 60), buttons: 0 }); drag.onPointerMove({ ...at(200, 90), buttons: 0 });
+  expect(sent).toEqual([]);
+  drag.onPointerDown({ ...at(100, 40), buttons: 1 }); drag.onPointerMove({ ...at(140, 40), buttons: 1 });
+  expect(sent).toEqual([["start", 100, 40], ["move", 140, 40]]);
+});
