@@ -145,6 +145,8 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
         </div>
         <button className="iconbtn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? "Hard mode: this block runs to the end" : undefined} onClick={() => timerActions.toggle()} aria-label={v.running ? "Pause · Space" : "Start · Space"}>
           {v.running ? <Icon.pause /> : <Icon.play />}
+          {/* Before the first start the button is a full bar, so it says what it does. Its accessible name is the aria-label. */}
+          {!started && !v.running && <span className="start-word" aria-hidden="true">Start</span>}
         </button>
         <div className="controls-side controls-after">
           {v.running && <button className="iconbtn" onClick={onPark} aria-label="Park a thought · P" title="Park a thought · P"><Icon.park /></button>}
