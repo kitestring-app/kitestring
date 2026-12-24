@@ -85,20 +85,7 @@ html.paper-dark .look-bg-chessboard { --cb-rule: rgb(239 230 210 / 3.5%); --cb-g
 @media (max-width: 1000px) { :root[data-look="chessboard"] .face-clock .clock-art { display: none; } }
 #root:has(> .panel:not([hidden]):not(.alarm-toast)) .face-clock .clock-art { display: none; }
 
-/* ---- 8. Sweet Tape: the tape sits on the page edges, clear of every control. ---- */
-.look-bg-sweet-tape .tape-roll-corner { display: none; }
-.look-bg-sweet-tape, html.paper-dark .look-bg-sweet-tape {
-  background-image:
-    linear-gradient(var(--tape-yellow, #F7D000), var(--tape-yellow, #F7D000)),
-    linear-gradient(var(--tape-sky, #50CBFF), var(--tape-sky, #50CBFF)),
-    linear-gradient(var(--tape-coral, #FF7B5F), var(--tape-coral, #FF7B5F)),
-    radial-gradient(ellipse 60% 50% at 50% 48%, var(--st-glow) 0 55%, transparent 100%);
-  background-size: 100% 5px, 100% 5px, 100% 6px, 100% 100%;
-  background-position: 0 0, 0 5px, 0 100%, 0 0;
-  background-repeat: no-repeat;
-}
-.look-bg-sweet-tape { --st-glow: #FDF7ED; }
-html.paper-dark .look-bg-sweet-tape { --st-glow: #271F2E; }
+/* ---- 8. Sweet Tape ---- */
 /* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone. */
 :root[data-look="sweet-tape"] .face-tape .hero-art { display: none; }
 
@@ -106,14 +93,6 @@ html.paper-dark .look-bg-sweet-tape { --st-glow: #271F2E; }
 html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 62%), rgb(246 244 250 / 68%)); }
 
 /* ---- 10. Night paper keeps the drawing: the shapes hold their own colour instead of sinking into brown. ---- */
-html.paper-dark .look-bg-companion .pb-sun { fill: #4a2c26; }
-html.paper-dark .look-bg-companion .pb-hill { fill: #2c2320; }
-html.paper-dark .look-bg-companion .pb-meadow { fill: #22332b; }
-html.paper-dark .look-bg-sunrise .pb-paper { fill: #1f150e; }
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #33200f; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #4a2a10; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #6b3a12; }
-html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 
 /* ---- 11. The Chess rhythm suggestion belongs to the Chessboard look; its 45 · 12 chip stays in every look. ---- */
 :root:not([data-look="chessboard"]) #chess-rhythm { display: none; }
@@ -211,17 +190,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 /* While a blank row is waiting for its name, the Add task button would only offer the same thing twice. */
 .tasks-panel:has(.task-title:placeholder-shown) .tasks-add { display: none; }
 
-/* ---- 20. Companion: the sun steps aside when a panel moves the timer over it. ---- */
-.look-bg-companion .pb-sun { transition: opacity .3s ease; }
-:root:has(#root > .panel:not([hidden]):not(.alarm-toast)) .look-bg-companion .pb-sun { opacity: 0; }
-.reduce-motion .look-bg-companion .pb-sun { transition: none; }
-@media (prefers-reduced-motion: reduce) { .look-bg-companion .pb-sun { transition: none; } }
 
-/* ---- 21. Sunrise at night: the sun still glows from below, ember to amber, and the two moons stay faint. ---- */
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #2e1a0c; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #5a2d0e; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #a4541a; }
-html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 
 /* ==== Round 4 ==== */
 
@@ -300,8 +269,6 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 80%), rgb(246 244 250 / 84%)); }
 html.theme-forced.theme-light:is([data-look="glass"], [data-look="classic"]) .bg[data-look-art] ~ .scrim { background: none; }
 
-/* ---- 30. Sunrise at night: light, not discs. ---- */
-html.paper-dark .look-bg-sunrise .pb-cloud { display: none; }
 /* ---- 31. Sketchbook: panels and cards are drawn by hand, corners included. ---- */
 :root[data-look="sketch"] :is(.card, .panel, .sound-tile, .iconbtn, .seg, .btn.small, .focus-center .controls .iconbtn.primary)::before { border-radius: 22px 9px 19px 11px / 10px 21px 9px 18px; }
 :root[data-look="sketch"] .drawer :is(select.input, .num-field) { border: 1.6px solid var(--ink); border-radius: 13px 8px 12px 9px / 9px 12px 8px 13px; }
@@ -363,7 +330,6 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 /* ---- 38. Settled: the backdrop steps back too. ---- */
 :root[data-look="glass"][data-focus-quiet] .bg { filter: saturate(.7) brightness(.72); }
 :root[data-look="glass"].theme-light[data-focus-quiet] .bg { filter: saturate(.6); }
-:root[data-focus-quiet] .look-bg-companion .pb-sun { opacity: .4; }
 
 /* ---- 39. Room between the round markers and the digits. ---- */
 @media (min-height: 760px) and (min-width: 701px) { .focus-center .tallies { margin-bottom: 10px; } }
@@ -390,17 +356,7 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 :root[data-look="glass"] :is(.bg, .theme-preview)[data-look-art] { background: url("../assets/glass-night.svg") center / cover no-repeat #070a1c !important; }
 :root[data-look="glass"].theme-light :is(.bg, .theme-preview)[data-look-art] { background: url("../assets/glass-day.svg") center / cover no-repeat #eef3ff !important; }
 
-/* ---- 43. Sunrise: one sun on the horizon. It rises with the block. Nothing else floats in the sky. ---- */
-.look-bg-sunrise .pb-cloud { display: none; }
-.look-bg-sunrise .sun { translate: 0 calc(-60px - var(--session, 0) * 110px); }
-html.paper-dark .look-bg-sunrise .pb-paper { fill: #22130f; }
-/* The same crisp discs as by day, in embers. A blurred glow banded and lost the sun. */
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #3d1c10; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #642c14; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #964519; }
 
-/* ---- 44. Companion: the sun sets behind the hills over the block. ---- */
-.look-bg-companion .pb-sun { translate: calc(var(--session, 0) * -60px) calc(var(--session, 0) * 330px); }
 
 /* ---- 45. Sketchbook: fill and ink are one shape, and resting tiles are pencilled, not inked. ---- */
 :root:root:root:root[data-look="sketch"] :is(.btn[aria-pressed="true"], .iconbtn[aria-pressed="true"], .btn.primary),
@@ -510,13 +466,11 @@ html.theme-light[data-look="glass"] .panel :is(.sound-tile:not(.active), .btn:no
 
 /* ---- 56. The lamp hangs over the timer, so it moves across with it when a panel opens. ---- */
 @media (min-width: 1100px) {
-  .desk-lamp, .look-bg-sunrise { transition: translate 0.26s cubic-bezier(.2,.7,.2,1); }
-  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) :is(.desk-lamp, .look-bg-sunrise) { translate: 294px 0; }
-  .reduce-motion :is(.desk-lamp, .look-bg-sunrise) { transition: none; }
+  .desk-lamp { transition: translate 0.26s cubic-bezier(.2,.7,.2,1); }
+  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) .desk-lamp { translate: 294px 0; }
+  .reduce-motion .desk-lamp { transition: none; }
 }
-@media (prefers-reduced-motion: reduce) { .desk-lamp, .look-bg-sunrise { transition: none; } }
-/* Companion at night: the setting sun is a shape in the dusk, not the brightest thing on the page. */
-html.paper-dark .look-bg-companion .pb-sun { fill: #3a2520; }
+@media (prefers-reduced-motion: reduce) { .desk-lamp { transition: none; } }
 .drawer .card > :is(.row, .length-grid) + .opt { margin-top: 18px; }
 
 /* ==== Round 7 ==== */
