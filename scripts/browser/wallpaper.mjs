@@ -50,7 +50,8 @@ try {
     for(const value of ['#ffffff','#000000']) {
       await colour(value);
       await c.waitFor(`document.querySelector('.bg')?.style.background==='rgb(${value==='#ffffff'?'255, 255, 255':'0, 0, 0'})'`);
-      assert.equal((await state()).appearance.lookBackdrop,false);
+      // Only the mode it was picked for changes. The other two keep the look's own artwork.
+      assert.equal((await state()).appearance.lookBackdrop,false);assert.deepEqual((await state()).appearance.artIn,{home:true,focus:false,ambient:true});
       await click('.settings-close');await c.waitFor(`!document.querySelector('.drawer')`);
       if(i>=2)contrastResults.push({look,width,mac,value,...await readability(value)});
       assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false);
@@ -60,7 +61,7 @@ try {
       const before=await state();
       await restore(names[i]);
       const after=await state();
-      assert.deepEqual(after,{...before,appearance:{...before.appearance,lookBackdrop:true},themes:i>=2?before.themes:{...before.themes,focus:{kind:'library',id:'dusk-glass'}}});
+      assert.deepEqual(after,{...before,appearance:{...before.appearance,lookBackdrop:true,artIn:{home:false,focus:false,ambient:false}},themes:i>=2?before.themes:{...before.themes,focus:{kind:'library',id:'dusk-glass'}}});
       assert.equal(await ev(`document.querySelector('.bg,.look-bg').outerHTML`),initial);
     }
     await ev(`[...document.querySelectorAll('.theme-actions button')].find(b=>b.textContent==='Random theme').click()`);
