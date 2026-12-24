@@ -7,7 +7,7 @@ import { AudioBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { IslandPlayer, PinGuard, togglePin } from "./IslandPlayer";
 import { Icon } from "./icons";
-import { quickTimer } from "./quickControls";
+import { quickTimer, ringProgress } from "./quickControls";
 import { currentTask, tasks } from "../state/tasks";
 import "./QuickIsland.css";
 
@@ -36,7 +36,7 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
         <button type="button" className="island-time" onClick={() => settingsUpdate("dash", "focus")} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Focus`} title="Open Focus">
           <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
           <span className="island-digits">{time}</span>
-          {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: String(v.progress) }} />}
+          {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: ringProgress(v.progress) }} />}
         </button>
         <button type="button" className="island-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? HARD : undefined}
           aria-label={v.running ? "Pause timer · Space" : started ? "Resume timer · Space" : "Start timer · Space"} onClick={() => quickTimer("toggle", false)}>

@@ -10,7 +10,7 @@ import { Icon } from "./icons";
 import { IslandPlayer } from "./IslandPlayer";
 import { useLook } from "./Look";
 import { useFloatingScheme } from "./MiniTimer";
-import { quickTimer } from "./quickControls";
+import { quickTimer, ringProgress } from "./quickControls";
 import "./QuickIsland.css";
 
 const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "target", short: "coffee", long: "moon" };
@@ -71,7 +71,7 @@ export function TopIsland() {
           <button type="button" className="island-time" onClick={open} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Kitestring`}>
             <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
             <span className="island-digits">{time}</span>
-            {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: String(v.progress) }} />}
+            {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: ringProgress(v.progress) }} />}
           </button>
           <button type="button" className="island-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? HARD : undefined}
             aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", true)}>
