@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { APP_ORIGIN } = require('./security.cjs');
+const { readJSON, writeJSON } = require('./native-services.cjs');
 const ISLAND_URL = `${APP_ORIGIN}/?mini=1&island=1`;
 const LIMITS = Object.freeze({ minWidth: 120, maxWidth: 560, minHeight: 36, maxHeight: 300 });
 const validSize = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
@@ -7,11 +8,17 @@ const validSize = value => !!value && typeof value === 'object' && !Array.isArra
 /** A pill wider or taller than the limits still gets a window, just a capped one, never a stale size. */
 const clampSize = value => ({ width: Math.min(LIMITS.maxWidth, Math.max(LIMITS.minWidth, value.width)), height: Math.min(LIMITS.maxHeight, Math.max(LIMITS.minHeight, value.height)) });
 /** Top centre of the display's usable area, just under the menu bar (and the notch, which sits inside it). */
-function islandBounds(size, display) {
+/** With an anchor (the pill's top centre where the person dragged it), the pill sits there, pulled back inside the display. */
+function islandBounds(size, display, anchor = null) {
   const area = display.workArea;
   const width = Math.round(Math.min(area.width, size.width)), height = Math.round(Math.min(area.height, size.height));
-  return { width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + 6) };
+  if (!anchor) return { width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + 6) };
+  const within = (value, low, high) => Math.round(Math.min(Math.max(value, low), Math.max(low, high)));
+  return { width, height, x: within(anchor.x - width / 2, area.x, area.x + area.width - width), y: within(anchor.y, area.y, area.y + area.height - height) };
 }
+const validPoint = value => !!value && typeof value === 'object' && Number.isFinite(value.x) && Number.isFinite(value.y) && Math.abs(value.x) < 1e6 && Math.abs(value.y) < 1e6;
+/** Dropped this close to its home under the menu bar, the pill snaps back and follows the default again. */
+const SNAP_HOME = 28;
 
 /**
  * The Mac's top-of-screen island: a small always-on-top pill with the timer and music, on every Space and over
@@ -21,9 +28,13 @@ function islandBounds(size, display) {
  * It never takes keyboard focus from the app you are working in.
  */
 const LINGER_MS = 8000;
-function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
+function safeRead(file) { try { return readJSON(file); } catch { return null; } }
+function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout, stateFile = null }) {
   // enabled is unknown until the dashboard reports the saved setting, so a person who turned it off never sees a flash.
-  let window = null, enabled = null, wanted = false, covered = false, linger = null, size = { width: 240, height: 44 }, displayId = null;
+  let window = null, enabled = null, wanted = false, covered = false, linger = null, size = { width: 240, height: 44 }, displayId = null, drag = null;
+  // Where the person dragged the pill (its top centre, in screen points), or null for the default spot. Remembered across launches.
+  const saved = stateFile ? safeRead(stateFile) : null;
+  let anchor = validPoint(saved?.anchor) ? { x: saved.anchor.x, y: saved.anchor.y } : null;
   // The menu-bar display (where the notch is); the cursor's display if the platform cannot say.
   const primary = () => screen.getPrimaryDisplay?.() ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const display = () => screen.getAllDisplays?.().find(d => d.id === displayId) ?? primary();
@@ -31,14 +42,38 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
   // A window that fails to open is not retried until the person turns the setting off and on again.
   let failed = false;
   const safely = (fn, fallback) => { try { return fn(); } catch (error) { failed = true; try { close(); } catch { window = null; } console.error('[island]', error); return fallback; } };
-  const place = () => safely(() => { if (window && !window.isDestroyed()) window.setBounds(islandBounds(size, display())); });
+  // A dragged pill belongs to whichever display is nearest its spot now, so unplugging a monitor brings it back on screen.
+  const home = () => anchor ? (screen.getDisplayNearestPoint?.({ x: Math.round(anchor.x), y: Math.round(anchor.y) }) ?? display()) : display();
+  const bounds = () => islandBounds(size, home(), anchor);
+  const place = () => safely(() => { if (window && !window.isDestroyed()) window.setBounds(bounds()); });
+  const remember = () => { if (stateFile) { try { writeJSON(stateFile, { anchor }); } catch { /* A position that fails to save must not disturb the timer. */ } } };
+  /** The pill reports a drag in screen points: start, each move, end. Only the island's own window may call this. */
+  function dragTo(value) {
+    if (!value || typeof value !== 'object' || !validPoint(value) || !window || window.isDestroyed()) return false;
+    if (value.phase === 'start') {
+      const b = window.getBounds();
+      drag = { from: { x: b.x + b.width / 2, y: b.y }, pointer: { x: value.x, y: value.y } };
+      return true;
+    }
+    if (!drag || (value.phase !== 'move' && value.phase !== 'end')) return false;
+    anchor = { x: drag.from.x + value.x - drag.pointer.x, y: drag.from.y + value.y - drag.pointer.y };
+    if (value.phase === 'end') {
+      drag = null;
+      const rest = islandBounds(size, display(), null);
+      if (Math.hypot(anchor.x - (rest.x + rest.width / 2), anchor.y - rest.y) <= SNAP_HOME) anchor = null;
+      else { const b = bounds(); anchor = { x: b.x + b.width / 2, y: b.y }; }
+      remember();
+    }
+    place();
+    return true;
+  }
   const metrics = () => place();
   function close() { if (window && !window.isDestroyed()) window.destroy(); window = null; }
   function open() {
     if (window && !window.isDestroyed()) return;
     displayId = primary().id;
     const created = new BrowserWindow({
-      ...islandBounds(size, display()), show: false, frame: false, transparent: true, hasShadow: false, roundedCorners: false,
+      ...bounds(), show: false, frame: false, transparent: true, hasShadow: false, roundedCorners: false,
       backgroundColor: '#00000000', resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true,
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true,
@@ -82,11 +117,12 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     },
     /** The main window came to the front (true) or left it (false). */
     setCovered(value) { covered = !!value; sync(); },
+    drag: dragTo,
     resize(value) { if (!validSize(value)) return false; size = clampSize(value); place(); return true; },
     close() { stopLinger(); close(); },
     send(channel, value) { safely(() => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); }); },
     trusted(event) { return safely(() => !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL, false); },
-    snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible(), enabled } : { enabled, open: false },
+    snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible(), enabled, anchor } : { enabled, open: false, anchor },
   };
 }
 /** Live means a block is running or paused part-way, an alarm is ringing, or sound is actually playing. Audio that is

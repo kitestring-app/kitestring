@@ -155,3 +155,43 @@ test('steps aside while the main window is in front and returns when it leaves',
   h.island.setCovered(false); h.island.setWanted(false);
   assert.equal(w.destroyed, true);
 });
+
+test('drags to a new spot, stays on a visible display, and snaps home when dropped there', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  assert.equal(h.island.drag({ phase: 'move', x: 10, y: 10 }), false, 'no move without a start');
+  for (const bad of [null, {}, { phase: 'start', x: NaN, y: 1 }, { phase: 'start', x: 1e9, y: 1 }, { phase: 'fly', x: 1, y: 1 }]) assert.equal(h.island.drag(bad), false);
+  assert.equal(h.island.drag({ phase: 'start', x: 756, y: 50 }), true);
+  assert.equal(h.island.drag({ phase: 'move', x: 356, y: 250 }), true);
+  assert.deepEqual(w.bounds, { width: 240, height: 44, x: 236, y: 231 });
+  h.island.resize({ width: 400, height: 50 });
+  assert.deepEqual(w.bounds, { width: 400, height: 50, x: 156, y: 231 }, 'grows around the same centre');
+  h.island.drag({ phase: 'end', x: -5000, y: 9000 });
+  assert.deepEqual(w.bounds, { width: 400, height: 50, x: 0, y: 895 }, 'pulled back inside the work area');
+  assert.deepEqual(h.island.snapshot().anchor, { x: 200, y: 895 });
+  h.island.drag({ phase: 'start', x: 200, y: 900 });
+  h.island.drag({ phase: 'end', x: 766, y: 46 });
+  assert.equal(h.island.snapshot().anchor, null, 'dropped near home: back to the default');
+  assert.deepEqual(w.bounds, { width: 400, height: 50, x: 556, y: 31 });
+});
+
+test('remembers the dragged spot across launches and ignores a damaged file', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'island-')), 'island.json');
+  const screen = Object.assign(new EventEmitter(), { getPrimaryDisplay: () => ({ id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } }) });
+  class W extends EventEmitter {
+    constructor(o) { super(); this.bounds = { x: o.x, y: o.y, width: o.width, height: o.height }; this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} }); }
+    setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setBounds(b) { this.bounds = b; } getBounds() { return this.bounds; } isDestroyed() { return false; } isVisible() { return true; } loadURL() { return Promise.resolve(); }
+  }
+  const make = () => { const windows = []; class T extends W { constructor(o) { super(o); windows.push(this); } }
+    const island = createIsland({ BrowserWindow: T, screen, platform: 'darwin', stateFile: file }); island.setEnabled(true); island.setWanted(true); return { island, w: windows[0] }; };
+  const a = make();
+  assert.deepEqual(a.w.bounds, { width: 240, height: 44, x: 636, y: 31 });
+  a.island.drag({ phase: 'start', x: 756, y: 40 }); a.island.drag({ phase: 'end', x: 1156, y: 340 });
+  assert.deepEqual(make().w.bounds, { width: 240, height: 44, x: 1036, y: 331 }, 'opens where it was left');
+  fs.writeFileSync(file, '{"anchor":{"x":"left","y":null}}');
+  assert.deepEqual(make().w.bounds, { width: 240, height: 44, x: 636, y: 31 });
+  fs.writeFileSync(file, 'not json');
+  assert.deepEqual(make().w.bounds, { width: 240, height: 44, x: 636, y: 31 });
+});

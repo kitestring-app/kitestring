@@ -8,6 +8,7 @@ import { RemoteBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import { IslandPlayer } from "./IslandPlayer";
+import { createIslandDrag } from "./islandDrag";
 import { useLook } from "./Look";
 import { useFloatingScheme } from "./MiniTimer";
 import { quickTimer, ringProgress } from "./quickControls";
@@ -22,6 +23,8 @@ const HARD = "Hard mode: this block runs to the end";
  * hover Skip, the task and the full player. The main process opens it only while something is live, and sizes the window
  * to whatever this pill measures.
  */
+// One pill per window, so one drag tracker for the module.
+const drag = createIslandDrag((phase, x, y) => window.desktop?.dragIsland?.(phase, x, y));
 export function TopIsland() {
   const v = useTimerView();
   const mode = useStore(settings, s => s.timer.mode);
@@ -66,7 +69,8 @@ export function TopIsland() {
   const open = () => window.desktop?.showMain?.();
   return (
     <main className="top-island-root">
-      <div ref={pill} className={`island top-island is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Kitestring island">
+      <div ref={pill} className={`island top-island is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Kitestring island"
+        onPointerDown={drag.onPointerDown} onPointerMove={drag.onPointerMove} onPointerUp={drag.onPointerUp} onPointerCancel={drag.onPointerCancel} onClickCapture={drag.onClickCapture}>
         <div className="island-part island-timer">
           <button type="button" className="island-time" onClick={open} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Kitestring`}>
             <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>

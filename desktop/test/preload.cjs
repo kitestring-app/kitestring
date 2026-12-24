@@ -129,7 +129,7 @@ test('failed persistence does not acknowledge a flush', async () => {
 test('mini bridge exposes only restricted timer controls and cannot open windows', async () => {
   const { bridge, globals, sent, invoked, events } = loadBridge(['--mini-timer']);
   assert.deepEqual(Object.keys(globals), ['desktop']);
-  assert.deepEqual(Object.keys(bridge).sort(), ['audioControl', 'floatTimer', 'mini', 'onAudioLevels', 'onAudioState', 'onTimerState', 'requestAudioState', 'requestTimerState', 'resizeIsland', 'showMain', 'timerControl']);
+  assert.deepEqual(Object.keys(bridge).sort(), ['audioControl', 'dragIsland', 'floatTimer', 'mini', 'onAudioLevels', 'onAudioState', 'onTimerState', 'requestAudioState', 'requestTimerState', 'resizeIsland', 'showMain', 'timerControl']);
   assert.equal(Object.isFrozen(bridge), true);
   assert.equal(bridge.mini, true);
   for (const forbidden of ['setStatus', 'armAlarm', 'attention', 'release', 'speak', 'preventSleep', 'onFlush', 'onTimerAction']) {

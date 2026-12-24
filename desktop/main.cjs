@@ -397,7 +397,7 @@ if (!app.requestSingleInstanceLock()) {
         floatingControls?.opened(open);
         if (window && !window.isDestroyed()) window.webContents.send('desktop:floating-state', open);
       } });
-    island = createIsland({ BrowserWindow, screen, smokeTest });
+    island = createIsland({ BrowserWindow, screen, smokeTest, stateFile: path.join(app.getPath('userData'), 'island.json') });
     island.setCovered(!!window && !window.isDestroyed() && window.isFocused());
     // The floating timer and the top-of-screen island are both remotes: same bridge, same trust, same state feed.
     const remotes = { trusted: event => floating.trusted(event) || island.trusted(event), send: (channel, value) => { floating.send(channel, value); island.send(channel, value); } };
@@ -409,6 +409,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('desktop:audio-state', (event, value) => { if (trustedSender(event) && value && typeof value === 'object') { islandAudio = { available: value.available === true, playing: value.playing === true }; refreshIsland(); } });
     ipcMain.on('desktop:island-enabled', (event, value) => { if (trustedSender(event)) island.setEnabled(value); });
     ipcMain.on('desktop:island-size', (event, value) => { if (island.trusted(event)) island.resize(value); });
+    ipcMain.on('desktop:island-drag', (event, value) => { if (island.trusted(event)) island.drag(value); });
     registerWindowEvents(ipcMain, { trustedMain: trustedSender, events: createWindowEvents({
       mainWindow: () => window, floatingControls: () => floatingControls, fullscreen: () => fullscreen, showWorkspaces }) });
     parking = createParking({ BrowserWindow, screen, globalShortcut, deliver: text => {
