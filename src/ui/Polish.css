@@ -198,3 +198,41 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 :root:root[data-look="sweet-tape"] .dock .iconbtn[aria-pressed="true"] { background: var(--sel); color: var(--sel-fg); }
 :root:not([data-look="glass"]) .drawer nav button.tab[aria-current="true"] { background: var(--sel); color: var(--sel-fg); }
 :root:not([data-look="glass"]) .drawer nav button.tab[aria-current="true"] svg { color: inherit; }
+
+/* ==== Round 3 ==== */
+
+/* ---- 19. Task rows: the title starts beside its checkbox. The unset icon and the row's tools gather on the right,
+   and Now sits at the row's end, in one column down the list. ---- */
+.task-main > .task-emoji.is-unset { order: 1; }
+.task-main > :is(.task-focus, .task-color, .task-eta, .task-more) { order: 2; }
+.task-main > .task-now { order: 3; }
+@media (hover: hover) and (min-width: 701px) {
+  .task-row:not(:hover):not(:focus-within) .task-main > :is(.task-emoji.is-unset, .task-focus, .task-color, .task-eta.is-unset, .task-more):not([aria-expanded="true"]) { display: none; }
+}
+.task-row .task-title { border-radius: 8px; }
+/* While a blank row is waiting for its name, the Add task button would only offer the same thing twice. */
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-add { display: none; }
+
+/* ---- 20. Companion: the sun steps aside when a panel moves the timer over it. ---- */
+.look-bg-companion .pb-sun { transition: opacity .3s ease; }
+:root:has(#root > .panel:not([hidden]):not(.alarm-toast)) .look-bg-companion .pb-sun { opacity: 0; }
+.reduce-motion .look-bg-companion .pb-sun { transition: none; }
+@media (prefers-reduced-motion: reduce) { .look-bg-companion .pb-sun { transition: none; } }
+
+/* ---- 21. Sunrise at night: the sun still glows from below, ember to amber, and the two moons stay faint. ---- */
+html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #2e1a0c; }
+html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #5a2d0e; }
+html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #a4541a; }
+html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
+
+/* ---- 22. Sound tiles share one height and one icon line, whether the name takes one line or two. ---- */
+@media (min-width: 701px) {
+  .sounds-panel .sound-tile .sound-toggle { height: 76px; min-height: 76px; justify-content: flex-start; padding-top: 12px; }
+  .sounds-panel .sound-tile .sound-toggle b { font-size: 12.5px; line-height: 1.15; }
+}
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear)) { display: none; }
+
+/* ---- 23. Glass in the light scheme: a dark wallpaper is lifted and kept colourful under a thinner veil,
+   so the page reads as tinted daylight instead of grey. ---- */
+html.theme-forced.theme-light.wallpaper-light[data-look="glass"] .bg { filter: brightness(1.45) saturate(1.4); }
+html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(250 248 255 / 46%), rgb(250 248 255 / 54%)); }
