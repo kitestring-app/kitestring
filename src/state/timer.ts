@@ -1184,6 +1184,55 @@ export function startQuickPick(expectedSegId: string, kind: QuickPickKind, minut
   return true;
 }
 
+export type OutsideResult = { ok: true } | { ok: false; reason: TimerRefusal["reason"] | "busy" | "no-breaks" | "not-paused"; message: string };
+const outsideStale = (): OutsideResult => ({ ok: false, reason: "stale-segment", message: "The block just changed. Try again." });
+/** Line this run's end up with a copy that is already running elsewhere. Only ever a minute back, never forward. */
+function alignRun(endsAt: number) {
+  const s = timer.get(), total = totalMs(s), now = Date.now();
+  if (s.startedAt === null || total === null) return;
+  const startedAt = Math.round(endsAt - total + s.elapsedBefore);
+  if (startedAt < s.startedAt && now - startedAt <= 60_000) timer.set({ ...s, startedAt });
+}
+/** A one-off block asked for through the control socket. It keeps the quick picks' rules: Hard mode
+ *  holds, saved lengths stay put, and a block in progress is refused unless `replace` resets it first (its time still counts).
+ *  `endsAt` joins a block that already runs elsewhere; joined late, only the time left is planned and credited here. */
+export function startOutsideBlock(kind: QuickPickKind, minutes: number, { endsAt, replace = false }: { endsAt?: number; replace?: boolean } = {}): OutsideResult {
+  if (!canWriteClockStore("timer") || recoverBeforeMutation()) return outsideStale();
+  const before = timer.get();
+  if (hardModeLocked(before)) return hardRefusal();
+  const busy = before.startedAt !== null || before.elapsedBefore > 0;
+  if (busy && !replace) return { ok: false, reason: "busy", message: "A block is in progress. Reset or stop it first." };
+  const want = kind === "focus" ? "focus" : E.quickBreakSegment(T().mode, before.segment);
+  if (!want) return { ok: false, reason: "no-breaks", message: "This timer mode has no breaks." };
+  const planned = minutes * 60_000, left = endsAt === undefined ? planned : endsAt - Date.now();
+  if (left < 1000) return outsideStale();
+  if (busy) timerActions.reset();
+  // The same answers as the notice's own Dismiss button.
+  if (transitionStore.get()?.nextSegId === timer.get().segId) timerActions.answerTransition("dismiss");
+  else if (timer.get().boundary) void timerActions.stopSound();
+  if (timer.get().boundary || timer.get().reentry) answerRecovery(recoveryCommand(), "dismiss");
+  const s = timer.get();
+  if (s.boundary || s.reentry || s.startedAt !== null) return outsideStale();
+  const next = s.segment === want ? s : E.advance(s, { ...T(), autoRun: "off" }, Date.now(), false, want);
+  purposefulAction();
+  timer.set({ ...next, tinyStart: undefined, frozen: true, frozenTotal: planned - left > 60_000 ? left : planned, context: captureContext(next.context) });
+  timerActions.start();
+  if (timer.get().startedAt === null) return outsideStale();
+  if (endsAt !== undefined) alignRun(endsAt);
+  if (shouldStartChime(next, T(), localPreferences.get().muted)) playStartChime(T().startChimeSound, T().alertVolume);
+  return { ok: true };
+}
+/** Start on a paused block, asked for from outside. */
+export function resumeOutsideBlock(endsAt?: number): OutsideResult {
+  if (!canWriteClockStore("timer") || recoverBeforeMutation()) return outsideStale();
+  const s = timer.get();
+  if (s.startedAt !== null || s.elapsedBefore <= 0) return { ok: false, reason: "not-paused", message: "No block is paused." };
+  timerActions.start();
+  if (timer.get().startedAt === null) return outsideStale();
+  if (endsAt !== undefined) alignRun(endsAt);
+  return { ok: true };
+}
+
 export type ParkingRecoveryAnswer = "keep" | "task" | "drop" | "defer" | "close";
 
 /** Review buttons share the recovery identity guards, including a newly started session. */

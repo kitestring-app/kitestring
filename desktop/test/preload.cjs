@@ -35,6 +35,7 @@ test('main bridge is frozen and routes the supported native methods', async () =
     'armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm', 'floatTimer',
     'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioLevels', 'publishAudioState', 'publishTimerState', 'release',
     'platform', 'getFullScreen', 'onFullScreenChange', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder', 'toggleFullScreen', 'windowEvent',
+    'publishControlSession', 'onControlRequest',
   ].sort());
   assert.equal(Object.isFrozen(bridge), true);
   bridge.setStatus(42);
@@ -320,4 +321,32 @@ test('main bridge sends only the four window actions', () => {
   const { bridge, sent } = loadBridge();
   for (const action of ['minimise', 'floating', 'restore', 'full', 'close', 42, undefined]) bridge.windowEvent(action);
   assert.deepEqual(sent, [['desktop:window-event', 'minimise'], ['desktop:window-event', 'floating'], ['desktop:window-event', 'restore'], ['desktop:window-event', 'full']]);
+});
+
+test('outside commands reach the page only in their known shape, and its answer goes back by id', async () => {
+  const { bridge, events, sent, invoked } = loadBridge();
+  const seen = [];
+  const off = bridge.onControlRequest(command => { seen.push(command.command); if (command.command === 'stop') throw new Error('no'); return { ok: true }; });
+  for (const command of [{ command: 'toString' }, { command: 'pause', extra: 1 }, { command: 'start', minutes: 1.5 }, 'pause', null]) events.emit('desktop:control-request', {}, { id: 1, command });
+  events.emit('desktop:control-request', {}, { id: 2, command: { command: 'start', kind: 'focus', minutes: 25, endsAt: 5, replace: true } });
+  events.emit('desktop:control-request', {}, { id: 3, command: { command: 'stop' } });
+  await new Promise(setImmediate);
+  assert.deepEqual(seen, ['start', 'stop']);
+  assert.deepEqual(sent, [['desktop:control-result', 2, { ok: true }]]);
+  off();
+  assert.equal(events.listenerCount('desktop:control-request'), 0);
+});
+
+test('the main bridge passes desktop automation requests and drops unexpected fields', async () => {
+  const { bridge, events, sent } = loadBridge();
+  const commands = [{ command: 'open' }, { command: 'lengths' }, { command: 'set-lengths', focus: 25, break: 5, longBreak: 15, rounds: 4 },
+    { command: 'settings' }, { command: 'settings', name: 'hardMode', value: false }, { command: 'list-tasks' },
+    { command: 'pick-task', task: '2' }, { command: 'stats-today' }, { command: 'quit' }];
+  bridge.onControlRequest(command => command);
+  commands.forEach((command, id) => {
+    events.emit('desktop:control-request', {}, { id, command });
+    events.emit('desktop:control-request', {}, { id, command: { ...command, extra: 1 } });
+  });
+  await new Promise(setImmediate);
+  assert.deepEqual(sent, commands.map((command, id) => ['desktop:control-result', id, command]));
 });

@@ -3,6 +3,20 @@ const { contextBridge, ipcRenderer } = require('electron');
 const mini = process.argv.includes('--mini-timer');
 const validAttentionCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 3 && value.action === 'answerAttention' && ['continue', 'stop', 'dismiss'].includes(value.choice) && typeof value.segId === 'string' && value.segId.length > 0 && value.segId.length <= 128;
 const validTimerCommand = value => validAttentionCommand(value) || (typeof value === 'string' ? ['toggle', 'pause', 'reset', 'skip', 'stop', 'stopSound', 'stopAndPause', 'beginEndHold', 'cancelEndHold'].includes(value) : !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.action === 'endHardSession' && typeof value.reason === 'string' && value.reason.length <= 500);
+// Mirrors validCommand in control.cjs, which is the check of record; a sandboxed preload cannot load it.
+const minutes = v => Number.isInteger(v) && v >= 1 && v <= 600;
+const controlFields = {
+  open: {}, quit: {}, lengths: {}, 'stats-today': {}, 'list-tasks': {},
+  'set-lengths': { focus: minutes, break: minutes, longBreak: minutes, rounds: v => Number.isInteger(v) && v >= 1 && v <= 12 },
+  settings: { name: v => typeof v === 'string', value: v => ['boolean', 'string'].includes(typeof v) || Number.isFinite(v) },
+  'pick-task': { task: v => typeof v === 'string' && v.length <= 500 && !!v.trim() },
+  start: { kind: v => v === 'focus' || v === 'break', minutes, replace: v => typeof v === 'boolean', endsAt: v => Number.isFinite(v) && v >= 0 },
+  resume: { endsAt: v => Number.isFinite(v) && v >= 0 }, pause: {}, stop: {}, skip: {}, reset: {},
+  'add-task': { title: v => typeof v === 'string' && v.length <= 200 },
+  'complete-task': { task: v => typeof v === 'string' && v.length <= 500 },
+};
+const validControlCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(controlFields, value.command) &&
+  Object.keys(value).every(key => key === 'command' || (Object.hasOwn(controlFields[value.command], key) && controlFields[value.command][key](value[key])));
 function subscribe(channel, callback) {
   if (typeof callback !== 'function') return () => {};
   const listener = (_event, value) => callback(value);
@@ -84,10 +98,16 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   nudge: (text) => typeof text === 'string' && text.trim() ? ipcRenderer.invoke('desktop:nudge', text.slice(0, 200)) : Promise.resolve(false),
   preventSleep: (on) => { if (typeof on === 'boolean') ipcRenderer.send('desktop:prevent-sleep', on); },
   onTimerRequest: (callback) => subscribe('desktop:timer-request', ({ id, command, origin }) => {
-    const cli = command && typeof command.cli === 'string' && Number.isFinite(command.expires);
-    if ((!cli && !validTimerCommand(command)) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
+    if (!validTimerCommand(command) || (origin !== undefined && !['accelerator', 'pointer'].includes(origin))) return;
     Promise.resolve().then(() => callback(command, origin)).then(result => ipcRenderer.send('desktop:timer-result', id, result))
       .catch(() => ipcRenderer.send('desktop:timer-result', id, { ok: false, reason: 'stale-segment' }));
+  }),
+  publishControlSession: (value) => ipcRenderer.send('desktop:control-session', value),
+  onControlRequest: (callback) => subscribe('desktop:control-request', ({ id, command }) => {
+    const cli = !!command && typeof command.cli === 'string' && Number.isFinite(command.expires);
+    if (!cli && !validControlCommand(command)) return;
+    // No answer on failure: the main process gives up on its own and says the app is not ready.
+    Promise.resolve().then(() => callback(command)).then(result => ipcRenderer.send('desktop:control-result', id, result)).catch(() => {});
   }),
   onTimerAction: (callback) => subscribe('desktop:timer-action', callback),
   onFlush: (callback) => subscribe('desktop:flush', (id) => {

@@ -3,21 +3,26 @@
 //   - the companion's local API (scripts/companion.mjs): GET /api/health, POST and DELETE /api/alarm,
 //     DELETE /api/speech, POST /api/test
 //   - the Mac app's alarm state file (pending-alarm.json in its profile), read only
+//   - the Mac app's control socket (desktop/control.cjs) for Mac-only commands
 // Timer commands require a live renderer on the companion or desktop loopback API.
 // Never prompts and never reads stdin. Exit codes: 0 ok, 1 Kitestring answered with an error,
 // 2 usage error, 3 Kitestring is not reachable.
 import { request } from 'node:http';
+import { createConnection } from 'node:net';
 import { execFileSync } from 'node:child_process';
-import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import control from '../desktop/control.cjs';
 import alertFiles from '../desktop/alert-files.cjs';
 const { validAlertSound, validAlertText } = alertFiles;
 
 const DEFAULT_URL = 'http://127.0.0.1:4747';
 const DEFAULT_STATE_FILE = join(homedir(), 'Library/Application Support/Kitestring/pending-alarm.json');
+// The app keeps using a profile folder from before it was renamed (desktop/identity.cjs).
+const PROFILES = ['Custom Pomodoro', 'custom-pomodoro-desktop', 'Kitestring'];
 const VERSION = 1; // Companion API version this client understands.
 const LIMIT = 16384; // Largest answer or state file accepted, in bytes.
 const HOUR = 3600_000;
@@ -30,7 +35,17 @@ const ROOT_HELP = `Usage: kitestring [--json] <command> [options]
 Control the live timer or manage alarms on this Mac. Never reads stdin.
 
 Commands:
-  timer         status | start | pause | resume | skip | stop (live app)
+  timer         status | start | pause | resume | skip | stop | reset | watch
+                (live app)
+  open          Start the Mac app in the background and wait for it
+  quit          Ask the Mac app to save and quit
+  lengths       Show or set saved focus and break lengths and rounds (Mac app)
+  settings      list | get | set timer preferences (Mac app)
+  stats today   Show recorded focus minutes and completed blocks (Mac app)
+  task list     Show open tasks, with * beside the current one (Mac app)
+  task pick     Choose an open task by number or name (Mac app)
+  task add      Add a task (Mac app)
+  task done     Complete the current task, or the one you name (Mac app)
   status        Show whether an end-of-session alarm is armed and when it ends
   alarm set     Arm the companion's native alarm (replaces a pending one)
   alarm clear   Cancel the companion's pending alarm and stop its sound
@@ -46,6 +61,9 @@ Environment:
                          Must be http on localhost or 127.0.0.1 with a port.
   KITESTRING_STATE_FILE  Mac app alarm file (default
                          ~/Library/Application Support/Kitestring/pending-alarm.json)
+  KITESTRING_CONTROL_SOCKET
+                         Mac app control socket (default: control.sock in the
+                         app's folder in ~/Library/Application Support)
 
 Exit codes:
   0  success
@@ -65,6 +83,8 @@ const COMMON_OPTIONS = `  --json            Print one JSON object on stdout
   -h, --help        Show this help`;
 
 const TIMER_HELP = `Usage: kitestring timer <status|start|pause|resume|skip|stop> [--source auto|desktop|companion] [--json]
+       kitestring timer start --for <length> [--break] [--replace] [--json]
+       kitestring timer <reset|watch> [--json]
 
   status    Read live state, segment, seconds elapsed and remaining, and hard lock
   start     Start the selected segment or continue it if paused
@@ -72,6 +92,15 @@ const TIMER_HELP = `Usage: kitestring timer <status|start|pause|resume|skip|stop
   resume    Continue a paused segment
   skip      Advance to the next segment using the app's Skip control
   stop      End the segment and return to idle focus
+  reset     Restart the segment; time already worked still counts
+  watch     Print the timer now and after every change, until interrupted
+
+  --for <length>    Start one block of this length, from 1m to 10h, such as 25m or
+                    1h30m. Saved lengths stay put
+  --break           With --for: a break instead of focus
+  --replace         With --for: reset a block in progress first
+
+--for, reset and watch need the Mac app.
 
 Auto targets the running Mac app (127.0.0.1:4748), otherwise the companion
 with one open local dashboard. No fallback or retry after a refusal.
@@ -91,6 +120,44 @@ Commands:
 
 Run 'kitestring alarm <command> --help' for the options of one command.
 `,
+  lengths: `Usage: kitestring lengths [--json]
+       kitestring lengths set [--focus 25m] [--break 5m] [--long-break 15m] [--rounds 4] [--json]
+
+Give at least one option to set. Durations are 1 to 600 whole minutes (25, 25m, 1h30m).
+Rounds are 1 to 12 focus blocks per long break. A started block keeps its length.
+`,
+  settings: `Usage: kitestring settings list [--json]
+       kitestring settings get <name> [--json]
+       kitestring settings set <name> <value> [--json]
+
+  autoRun          off | cycle | always (starts both focus blocks and breaks)
+  countdownRepeat  on | off
+  hardMode         on | off (cannot turn off during a locked block)
+  display          remaining | elapsed | hidden
+  ticking          off | breaks | focus | both
+  tickStyle        soft | wood | digital
+  tickVolume       0 to 1
+  alertVolume      0 to 1
+
+Hyphenated names such as auto-run and hard-mode also work.
+`,
+  stats: `Usage: kitestring stats today [--json]
+
+Show recorded focus minutes (including partial blocks) and focus blocks finished today.
+`,
+  task: `Usage: kitestring task list [--json]
+       kitestring task pick <number or name> [--json]
+       kitestring task add --title <text> [--json]
+       kitestring task done [--task <title or id>] [--json]
+
+Works on the task list in the running Mac app.
+
+Commands:
+  list    Show open tasks and subtasks in order, with * beside the current one
+  pick    Choose by list number (starting at 1) or exact title, quoted if it has spaces
+  add     Add a task at the end of the list, at most 200 characters
+  done    Complete the current task, or the open task with that exact title or id
+`,
   speech: `Usage: kitestring speech stop [--json]
 
 Commands:
@@ -99,8 +166,22 @@ Commands:
 };
 
 const COMMANDS = {
+  open: { options: [], help: 'Usage: kitestring open [--json]\nStart the Mac app in the background and wait for the dashboard.\n', run: openApp },
+  quit: { options: [], help: 'Usage: kitestring quit [--json]\nAsk the Mac app to save time worked and quit.\n', run: quitApp },
+  lengths: { options: [], help: GROUPS.lengths, run: ctx => lengths(ctx, false) },
+  'lengths set': { options: ['focus', 'break', 'long-break', 'rounds'], help: GROUPS.lengths, run: ctx => lengths(ctx, true) },
+  'settings list': { options: [], help: GROUPS.settings, run: timerSettings },
+  'settings get': { options: [], args: 1, help: GROUPS.settings, run: timerSettings },
+  'settings set': { options: [], args: 2, help: GROUPS.settings, run: timerSettings },
+  'stats today': { options: [], help: GROUPS.stats, run: statsToday },
+  'task list': { options: [], help: GROUPS.task, run: taskList },
+  'task pick': { options: [], args: 1, help: GROUPS.task, run: taskPick },
+  'timer reset': { options: [], help: TIMER_HELP, run: async ctx => timerView((await ask(ctx, { command: 'reset' })).session) },
+  'timer watch': { options: [], help: TIMER_HELP, run: ctx => ask(ctx, { command: 'watch' }, session => ctx.emit(timerView(session))) },
+  'task add': { options: ['title'], help: GROUPS.task, run: taskAdd },
+  'task done': { options: ['task'], help: GROUPS.task, run: taskDone },
   ...Object.fromEntries(['status','start','pause','resume','skip','stop'].map(action => [
-    `timer ${action}`, { options: ['source'], help: TIMER_HELP, run: ctx => liveTimer(ctx, action) },
+    `timer ${action}`, { options: action === 'start' ? ['source', 'for', 'break', 'replace'] : ['source'], help: TIMER_HELP, run: ctx => liveTimer(ctx, action) },
   ])),
   status: {
     options: ['source'], run: status,
@@ -171,6 +252,7 @@ ${COMMON_OPTIONS}
 const OPTIONS = {
   help: { type: 'boolean', short: 'h' }, json: { type: 'boolean' },
   source: { type: 'string' }, in: { type: 'string' }, at: { type: 'string' }, kind: { type: 'string' },
+  for: { type: 'string' }, break: { type: 'boolean' }, replace: { type: 'boolean' }, title: { type: 'string' }, task: { type: 'string' },
   volume: { type: 'string' }, sound: { type: 'string' }, speak: { type: 'boolean' }, text: { type: 'string' },
 };
 
@@ -318,6 +400,13 @@ async function status(ctx) {
 async function liveTimer(ctx, action) {
   let source = ctx.values.source ?? 'auto';
   if (!SOURCES.includes(source)) throw usage('invalid timer source', 'kitestring timer --help');
+  const { for: length, break: rest, replace } = ctx.values;
+  if (length !== undefined) {
+    if (source === 'companion') throw usage('--for needs the Mac app', 'kitestring timer --help');
+    const { session } = await ask(ctx, { command: 'start', kind: rest ? 'break' : 'focus', minutes: minutesOf(length), ...(replace ? { replace } : {}) });
+    return timerView(session);
+  }
+  if (rest || replace) throw usage('--break and --replace need --for', 'kitestring timer --help');
   if (source === 'auto') {
     try { source = ctx.desktopStartedAt() === null ? 'companion' : 'desktop'; }
     catch { throw unreachable('could not determine the active app'); }
@@ -330,7 +419,10 @@ async function liveTimer(ctx, action) {
       || !seconds(timer.elapsed) || !(timer.remaining === null || seconds(timer.remaining)) || typeof timer.hardLocked !== 'boolean') {
     throw appError('invalid timer response');
   }
-  const { status, segment, elapsed, remaining, hardLocked } = timer;
+  return timerText(timer, source);
+}
+
+function timerText({ status, segment, elapsed, remaining, hardLocked }, source) {
   const left = remaining === null ? 'stopwatch' : `${clock(remaining)} left`;
   return { json: { source, status, segment, elapsed, remaining, hardLocked },
     text: `${status}: ${segment}, ${clock(elapsed)} elapsed, ${left}${hardLocked ? ', hard mode locked' : ''} (${source})` };
@@ -340,6 +432,161 @@ function clock(seconds) {
   const two = value => String(value).padStart(2, '0');
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+// ---------- Mac app control socket ----------
+export function socketPath(env = process.env, home = homedir()) {
+  if (env.KITESTRING_CONTROL_SOCKET) return env.KITESTRING_CONTROL_SOCKET;
+  const files = PROFILES.map(name => join(home, 'Library/Application Support', name, 'control.sock'));
+  return files.find(file => existsSync(file)) ?? files.at(-1);
+}
+
+/** Sends one request. `onEvent` keeps the connection open and receives each later session. */
+function ask(ctx, command, onEvent) {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(socketPath(ctx.env));
+    let buffered = '', answered = false;
+    const fail = error => { clearTimeout(timer); socket.destroy(); reject(error); };
+    const timer = setTimeout(() => fail(unreachable('the Mac app did not answer in time')), ctx.socketTimeoutMs);
+    socket.setEncoding('utf8');
+    socket.on('error', error => {
+      const absent = ['ENOENT', 'ECONNREFUSED'].includes(error.code);
+      const failure = unreachable(absent ? 'the Kitestring Mac app is not running, or is too old for this command' : `cannot reach the Mac app (${error.code ?? error.message})`);
+      failure.absent = absent;
+      fail(failure);
+    });
+    socket.on('close', () => fail(unreachable(answered ? 'the Mac app closed the connection' : 'the Mac app closed the connection without an answer')));
+    socket.on('connect', () => socket.write(`${JSON.stringify({ id: 1, ...command })}\n`));
+    socket.on('data', chunk => {
+      buffered += chunk;
+      if (buffered.length > (command.command === 'list-tasks' ? 4 * 1024 * 1024 : LIMIT)) return fail(unreachable('the answer is too large to be from Kitestring'));
+      for (let end = buffered.indexOf('\n'); end !== -1; end = buffered.indexOf('\n')) {
+        const line = buffered.slice(0, end);
+        buffered = buffered.slice(end + 1);
+        let message;
+        try { message = JSON.parse(line); } catch { return fail(unreachable('the answer is not from Kitestring')); }
+        if (message?.event === 'session') { if (answered) onEvent?.(message.session); continue; }
+        if (typeof message?.ok !== 'boolean') return fail(unreachable('the answer is not from Kitestring'));
+        clearTimeout(timer);
+        if (!message.ok) return fail(message.reason === 'unavailable' ? unreachable(message.message) : new CliError('app', 1, message.message, { reason: message.reason }));
+        answered = true;
+        if (onEvent) onEvent(message.session);
+        else { socket.removeAllListeners('close'); socket.end(); return resolve(message); }
+      }
+    });
+  });
+}
+
+/** A session from the socket, shown the way every other timer command shows it. */
+function timerView(session) {
+  if (!session) return { json: { source: 'desktop', status: 'unavailable' }, text: 'starting: Kitestring is not ready yet' };
+  return timerText({ status: session.state, segment: session.segment, elapsed: Math.floor(session.elapsedMs / 1000),
+    remaining: session.remainingMs === null ? null : Math.ceil(session.remainingMs / 1000), hardLocked: session.hardLocked }, 'desktop');
+}
+
+/** "25m", "1h30m" or a plain number of minutes. */
+function minutesOf(value, flag = 'for') {
+  const parts = /^(?:(\d+)h)?(?:(\d+)m?)?$/.exec(value);
+  const minutes = parts && value ? Number(parts[1] ?? 0) * 60 + Number(parts[2] ?? 0) : NaN;
+  if (!(minutes >= 1 && minutes <= 600)) throw usage(`--${flag} takes whole minutes from 1m to 10h, such as 25m or 1h30m`, flag === 'for' ? 'kitestring timer --help' : 'kitestring lengths --help');
+  return minutes;
+}
+
+async function openApp(ctx) {
+  const deadline = Date.now() + ctx.openTimeoutMs;
+  let launched = false;
+  for (;;) {
+    try {
+      const { session } = await ask({ ...ctx, socketTimeoutMs: Math.max(1, deadline - Date.now()) }, { command: 'open' });
+      if (session && ['idle', 'running', 'paused'].includes(session.state)) return { json: { status: 'ready' }, text: 'Kitestring is ready' };
+    } catch (error) {
+      if (error.code !== 'unreachable') throw error;
+      if (error.absent && !launched) {
+        // A custom socket never authorizes starting the user's default profile.
+        if (!ctx.launchApp) throw error;
+        try { await ctx.launchApp(); } catch { throw unreachable('could not start the Kitestring Mac app'); }
+        launched = true;
+      }
+    }
+    if (Date.now() >= deadline) throw unreachable('the Kitestring dashboard did not become ready in time');
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+async function quitApp(ctx) {
+  await ask(ctx, { command: 'quit' });
+  return { json: { status: 'quitting' }, text: 'asked Kitestring to save and quit' };
+}
+
+async function lengths(ctx, set) {
+  const command = { command: set ? 'set-lengths' : 'lengths' };
+  if (set) {
+    for (const flag of ['focus', 'break', 'long-break']) {
+      if (ctx.values[flag] !== undefined) command[flag === 'long-break' ? 'longBreak' : flag] = minutesOf(ctx.values[flag], flag);
+    }
+    const { rounds } = ctx.values;
+    if (rounds !== undefined) command.rounds = /^\d+$/.test(rounds) ? Number(rounds) : NaN;
+    if (Object.keys(command).length === 1) throw usage('give at least one length or --rounds', 'kitestring lengths --help');
+    if (!control.validCommand(command, false)) throw usage('--rounds takes a whole number from 1 to 12', 'kitestring lengths --help');
+  }
+  const { lengths: saved } = await ask(ctx, command);
+  if (!control.RESULTS.lengths(saved)) throw appError('invalid lengths response');
+  return { json: saved, text: `focus ${saved.focus}m, break ${saved.break}m, long break ${saved.longBreak}m, rounds ${saved.rounds}` };
+}
+
+async function timerSettings(ctx) {
+  const [rawName, raw] = ctx.args;
+  const name = rawName?.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  const command = { command: 'settings' };
+  if (name !== undefined) command.name = name;
+  if (raw !== undefined) {
+    if (name === 'hardMode' || name === 'countdownRepeat') {
+      command.value = ['on', 'true'].includes(raw) ? true : ['off', 'false'].includes(raw) ? false : raw;
+    } else if (name === 'alertVolume' || name === 'tickVolume') {
+      command.value = /^(?:\d+\.?\d*|\.\d+)$/.test(raw) ? Number(raw) : NaN;
+    } else command.value = raw;
+  }
+  if (!control.validCommand(command, false)) throw usage('unknown timer setting or invalid value', 'kitestring settings --help');
+  const { settings } = await ask(ctx, command);
+  if (!control.RESULTS.settings(settings) || (name && !Object.hasOwn(settings, name))) throw appError('invalid settings response');
+  const show = value => typeof value === 'boolean' ? (value ? 'on' : 'off') : value;
+  if (name) return { json: { name, value: settings[name] }, text: `${name}: ${show(settings[name])}` };
+  return { json: { settings }, text: Object.entries(settings).map(([key, value]) => `${key}: ${show(value)}`).join('\n') };
+}
+
+async function statsToday(ctx) {
+  const { stats } = await ask(ctx, { command: 'stats-today' });
+  if (!control.RESULTS.stats(stats)) throw appError('invalid stats response');
+  return { json: stats, text: `today: ${stats.minutes} focus minutes, ${stats.blocks} blocks finished` };
+}
+
+async function taskList(ctx) {
+  const { tasks } = await ask(ctx, { command: 'list-tasks' });
+  if (!control.RESULTS.tasks(tasks)) throw appError('invalid task list');
+  const rows = tasks.map((t, i) => ({ number: i + 1, ...t }));
+  return { json: { tasks: rows }, text: rows.map(t => `${t.current ? '*' : ' '} ${t.number}. ${t.title.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ')}`).join('\n') || 'no open tasks' };
+}
+
+async function taskPick(ctx) {
+  const task = ctx.args[0].trim();
+  if (!task || task.length > 500 || (/^\d+$/.test(task) && Number(task) < 1)) throw usage('pick an open task by number or title', 'kitestring task --help');
+  const { taskId } = await ask(ctx, { command: 'pick-task', task });
+  if (!control.RESULTS.taskId(taskId)) throw appError('invalid task response');
+  return { json: { taskId }, text: 'task selected' };
+}
+
+async function taskAdd(ctx) {
+  const title = ctx.values.title?.trim();
+  if (!title || title.length > 200) throw usage('--title needs 1 to 200 characters', 'kitestring task --help');
+  const { taskId } = await ask(ctx, { command: 'add-task', title });
+  return { json: { taskId }, text: `added: ${title}` };
+}
+
+async function taskDone(ctx) {
+  const { task } = ctx.values;
+  if (task === '') throw usage('--task needs a title or id', 'kitestring task --help');
+  const { taskId } = await ask(ctx, { command: 'complete-task', ...(task === undefined ? {} : { task }) });
+  return { json: { taskId }, text: 'task completed' };
 }
 
 // ---------- alarm and speech ----------
@@ -399,7 +646,10 @@ async function speechStop(ctx) {
 // ---------- entry ----------
 function route(argv) {
   let parsed;
-  try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
+  // --break is a duration for saved lengths and a flag for one-off starts.
+  const options = argv.find(arg => !arg.startsWith('-')) === 'lengths'
+    ? { ...OPTIONS, ...Object.fromEntries(COMMANDS['lengths set'].options.map(key => [key, { type: 'string', multiple: true }])) } : OPTIONS;
+  try { parsed = parseArgs({ args: argv, options, allowPositionals: true, strict: true }); }
   catch (error) { throw usage(String(error.message).split('. ')[0].replace(/\.$/, '')); }
   const { values, positionals } = parsed;
   const [first, second] = positionals;
@@ -407,20 +657,28 @@ function route(argv) {
     if (values.help) return { help: ROOT_HELP };
     throw usage('missing command');
   }
-  const name = first in GROUPS ? (second === undefined ? first : `${first} ${second}`) : first;
-  if (first in GROUPS && second === undefined) {
+  const group = Object.hasOwn(GROUPS, first);
+  const name = group ? (second === undefined ? first : `${first} ${second}`) : first;
+  if (group && second === undefined && !Object.hasOwn(COMMANDS, first)) {
     if (values.help) return { help: GROUPS[first] };
     throw usage(`missing ${first} command`, `kitestring ${first} --help`);
   }
-  if (!Object.hasOwn(COMMANDS, name)) throw usage(`unknown command '${name}'`, first in GROUPS ? `kitestring ${first} --help` : undefined);
+  if (!Object.hasOwn(COMMANDS, name)) throw usage(`unknown command '${name}'`, group ? `kitestring ${first} --help` : undefined);
   const command = COMMANDS[name];
   if (values.help) return { help: command.help };
   const hint = `kitestring ${name} --help`;
   const extra = positionals.slice(name.split(' ').length);
-  if (extra.length) throw usage(`unexpected argument '${extra[0]}'`, hint);
+  const count = command.args ?? 0;
+  if (extra.length < count) throw usage(`missing argument for '${name}'`, hint);
+  if (extra.length > count) throw usage(`unexpected argument '${extra[count]}'`, hint);
+  for (const [key, value] of Object.entries(values)) {
+    if (!Array.isArray(value)) continue;
+    if (value.length > 1) throw usage(`give --${key} only once`, hint);
+    values[key] = value[0];
+  }
   const stray = Object.keys(values).find(key => key !== 'json' && !command.options.includes(key));
   if (stray) throw usage(`'kitestring ${name}' does not take --${stray}`, hint);
-  return { command, values };
+  return { command, values, args: extra };
 }
 
 /** Runs one command and returns the exit code. Everything outside is injectable for tests. */
@@ -430,12 +688,14 @@ export async function main(argv, deps = {}) {
   const stderr = deps.stderr ?? (text => process.stderr.write(text));
   const asJson = argv.includes('--json');
   try {
-    const { help, command, values } = route(argv);
+    const { help, command, values, args } = route(argv);
     if (help) { stdout(help); return 0; }
-    const ctx = { values, env, desktopUrl: deps.desktopUrl, base: companionBase(env), now: deps.now ?? Date.now,
+    const emit = ({ json, text }) => stdout(asJson ? `${JSON.stringify({ ok: true, ...json })}\n` : `${text}\n`);
+    const launchApp = deps.launchApp ?? (env.KITESTRING_CONTROL_SOCKET || process.platform !== 'darwin' ? null :
+      () => execFileSync('/usr/bin/open', ['-g', '-j', '-a', 'Kitestring', '--args', '--background'], { timeout: 3000, stdio: 'ignore' }));
+    const ctx = { values, args, env, emit, launchApp, openTimeoutMs: deps.timeoutMs ?? 15000, socketTimeoutMs: deps.timeoutMs ?? 6000, desktopUrl: deps.desktopUrl, base: companionBase(env), now: deps.now ?? Date.now,
       desktopStartedAt: deps.desktopStartedAt ?? desktopStartedAt, timeoutMs: deps.timeoutMs ?? 2000 };
-    const { json, text } = await command.run(ctx);
-    stdout(asJson ? `${JSON.stringify({ ok: true, ...json })}\n` : `${text}\n`);
+    emit(await command.run(ctx));
     return 0;
   } catch (error) {
     const known = error instanceof CliError;
