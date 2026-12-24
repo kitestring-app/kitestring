@@ -560,3 +560,42 @@ html.paper-dark:root:root[data-look="sunrise"]:not([data-focus-quiet]) .focus-ce
 .ambient-timer-time { font-family: var(--timer-font, var(--display)); }
 .quote { text-wrap: balance; }
 :root:is([data-look="companion"], [data-look="chessboard"]) .quote { font-family: var(--display); font-size: 16px; }
+
+/* ==== Round 8 ==== */
+
+/* ---- 64. The clock and its AM or PM are one group, centred on the page together. ---- */
+@media (min-width: 701px) {
+  .clock-row { gap: .5em; }
+  .clock-row .ampm { width: auto; text-indent: 0; align-self: flex-start; margin-top: clamp(12px, 1.6vw, 26px); font-size: clamp(14px, 1.4vw, 20px); }
+}
+
+/* ---- 65. Labels sit in the middle of their pills: capitals ride high in a line box, so the text drops one pixel. ---- */
+@media (min-width: 701px) {
+  .topbar .seg button { padding-block: 8px 6px; }
+  .sounds-panel .sounds-categories .btn { padding-block: 7px 5px; }
+  .drawer .quick-picks button { padding-block: 2px 0; }
+  .sounds-panel.is-quick .sounds-categories .btn { padding-inline: 8px; }
+}
+
+/* ---- 66. A pressed dock button is one flat fill. The white edge belongs to the pale buttons only. ---- */
+:root:root:root .dock .iconbtn[aria-pressed="true"] { box-shadow: none; }
+
+/* ---- 67. Tasks is as wide as Sounds, and everything in it starts and ends on the same two lines. ---- */
+@media (min-width: 701px) {
+  .panel.tasks-panel { width: min(520px, calc(100vw - 44px)); }
+  .panel.tasks-panel .tasks-body { padding: 8px 20px 16px; }
+  .panel.tasks-panel :is(.task-row, .task-placeholder, .tasks-empty) { padding-inline: 0; }
+}
+
+/* ---- 68. Chessboard: brass is for Start and the frame. The tools around the edge are plain wood keys. ---- */
+:root:root:root[data-look="chessboard"] :is(.topbar, .dock, .panel) .iconbtn:not(.primary):not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--fg) 20%, transparent); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 18%); }
+
+/* ---- 69. Stop says what it stops and stands clear of Pause, so it does not read as Pause's caption. ---- */
+@media (min-height: 760px) and (min-width: 701px) {
+  :root:root:root .focus-center .controls:not(.idle) .controls-side > .btn[aria-label="Stop session"] { top: calc(100% + 16px); width: 112px; margin-left: -56px; white-space: nowrap; }
+}
+html.theme-light[data-look="glass"] .controls .iconbtn.primary { --highlight: none; box-shadow: 0 1px 2px rgb(15 25 40 / 24%), 0 14px 30px -14px rgb(15 25 40 / 55%); }
+
+/* ---- 70. Classic at Home: the lamp hangs lower, so the small timer sits on the cord and clear of the shade. ---- */
+@media (min-width: 701px) { #root:has(.center:not(.focus-center)) .desk-lamp { transform: translateY(34px); } }
+.desk-lamp { overflow: visible; }

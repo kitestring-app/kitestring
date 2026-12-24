@@ -85,7 +85,7 @@ export function DeskLamp() {
       </defs>
       <path className="lamp-beam" d="M690 120 L910 120 L1560 1040 H40Z" fill="url(#lamp-beam)" />
       <ellipse className="lamp-glow" cx="800" cy="146" rx="120" ry="44" />
-      <path className="lamp-cord" d="M800 0V84" fill="none" />
+      <path className="lamp-cord" d="M800 -60V84" fill="none" />
       <ellipse className="lamp-bulb" cx="800" cy="138" rx="46" ry="13" />
       <path className="lamp-shade" d="M786 82 H814 L820 94 C860 98 882 116 888 138 H712 C718 116 740 98 780 94Z" />
       <path className="lamp-rim" d="M714 137 H886" fill="none" />
