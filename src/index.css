@@ -11,6 +11,7 @@
 /* Nunito, SIL Open Font License 1.1 (public/fonts/Nunito-OFL.txt). Bundled; Chromium has no ui-rounded. */
 @font-face { font-family: "Newsreader App"; src: url("/fonts/newsreader-latin.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "Newsreader App"; src: url("/fonts/newsreader-latin-italic.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
+@font-face { font-family: "Sketch Digits"; src: url("/fonts/sketch-digits.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; unicode-range: U+30-3A; }
 @font-face { font-family: "Nunito App"; src: url("/fonts/nunito-latin.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
 :root {
   /* Stacking order, lowest first. Popovers always clear the Mac drag strip. */
