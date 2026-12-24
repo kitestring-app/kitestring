@@ -187,8 +187,8 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
   }, 60000);
 
   it("keeps every running control clear of the others in stopwatch, hard mode and the default timer", async () => {
-    for (const patch of ["{}", "{ mode: 'stopwatch' }", "{ hardMode: true }"]) for (const width of [1280, 760]) {
-      await size(width, 820);
+    for (const patch of ["{}", "{ mode: 'stopwatch' }", "{ hardMode: true }"]) for (const [width, height] of [[1280, 820], [760, 820], [1280, 680], [760, 600]]) {
+      await size(width, height);
       await chrome.evaluate(`Promise.all([import('/src/state/settings.ts'), import('/src/state/timer.ts')]).then(([s, t]) => {
         t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, hardLocked: false, reentry: undefined, boundary: undefined });
         s.settingsUpdate('timer', { mode: 'pomodoro', hardMode: false, ...${patch} });
@@ -199,7 +199,7 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
         return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
       }).map(b => b.getAttribute('aria-label'))`);
       expect(await chrome.evaluate("!!document.querySelector('.next-action-leave')")).toBe(true);
-      expect(covered, JSON.stringify({ patch, width })).toEqual([]);
+      expect(covered, JSON.stringify({ patch, width, height })).toEqual([]);
     }
   }, 40000);
 
