@@ -676,3 +676,11 @@ html:not(.theme-light):root:root[data-look="glass"] .panel:not(.sounds-panel) { 
 :root:root[data-look="sketch"] :is(.panel-head .badge, .task-now) { border-radius: 12px 8px 11px 7px / 8px 11px 7px 12px; }
 :root:root[data-look="sketch"] .look-option { border-radius: 15px 11px 14px 10px / 11px 15px 10px 14px; border: 1.6px solid color-mix(in srgb, var(--ink) 30%, transparent); }
 html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%); }
+
+/* ---- 79. Glass: the folds sit back on Home and Focus so the timer leads, further back while a block runs, and shine on Ambient. ---- */
+:root[data-look="glass"] { --fold-veil: rgb(7 10 28 / 34%); }
+:root[data-look="glass"].theme-light { --fold-veil: rgb(243 246 255 / 34%); }
+:root[data-look="glass"][data-focus-quiet] { --fold-veil: rgb(7 10 28 / 66%); }
+:root[data-look="glass"].theme-light[data-focus-quiet] { --fold-veil: rgb(243 246 255 / 66%); }
+:root[data-look="glass"] .bg[data-look-art]:not([data-dash="ambient"])::after { content: ""; position: absolute; inset: 0; background: var(--fold-veil); }
+.ambient-timer-time { font-weight: var(--timer-weight, 650); }

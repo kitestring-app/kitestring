@@ -174,7 +174,7 @@ export function Background() {
   }, [light, forced, paperDimmed, nightPaper, paper, lookBackdrop, photo, look, builtin, darkInk]);
   return (
     <>
-      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} data-look-art={art || undefined} style={style} />}
+      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${art ? "" : cls}`} data-dash={s.dash} data-theme-id={ref.kind === "library" ? ref.id : undefined} data-look-art={art || undefined} style={style} />}
       {look === "classic" && art && <DeskLamp />}
       <SessionLight />
       <WallpaperEffect fx={fx} strength={fxStrength} />

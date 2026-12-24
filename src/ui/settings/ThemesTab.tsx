@@ -115,7 +115,7 @@ export function ThemesTab() {
       <div className="seg theme-modes" aria-label="Dashboard theme mode">
         {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} disabled={busy} onClick={() => { setMode(m.id); setMessage(""); }}>{m.label}</button>)}
       </div>
-      <div key={`${ref.kind}:${ref.id}`} className={`theme-preview ${cls}`} data-look-art={art || undefined} style={style} aria-label={`${mode} theme preview: ${name}`}>
+      <div key={`${ref.kind}:${ref.id}`} className={`theme-preview ${art ? "" : cls}`} data-dash={mode} data-look-art={art || undefined} style={style} aria-label={`${mode} theme preview: ${name}`}>
         <div className="theme-preview-content">
           <span className="theme-preview-mode">{mode} preview</span>
           <time className="theme-preview-clock">{formatClock(now, s.clock.format, s.clock.seconds)}</time>

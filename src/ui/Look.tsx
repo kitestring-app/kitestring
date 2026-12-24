@@ -68,10 +68,12 @@ export function InkFilters() {
   );
 }
 
+/** What a new install has on Home and Focus, and on Ambient, before anybody picks a wallpaper. */
+const STOCK_WALLPAPERS: readonly string[] = ["dusk-glass", "aurora"];
 /** Classic and Glass draw their own artwork in place of the stock wallpaper, and only there: once somebody picks a
- *  wallpaper (`lookBackdrop` turns off), what they picked is drawn as it is, Dusk Glass included. */
+ *  wallpaper (`lookBackdrop` turns off), what they picked is drawn as it is, the stock ones included. */
 export function drawsLookArt(look: LookId, ref: ThemeRef, lookBackdrop: boolean): boolean {
-  return lookBackdrop && (look === "classic" || look === "glass") && ref.kind === "library" && ref.id === "dusk-glass";
+  return lookBackdrop && (look === "classic" || look === "glass") && ref.kind === "library" && STOCK_WALLPAPERS.includes(ref.id);
 }
 
 /** Classic's own light: a lamp hanging over the page. The beam narrows as the focus block runs (`--session`). */

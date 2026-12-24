@@ -23,17 +23,22 @@ it.each(LOOKS)("never draws %s artwork over a wallpaper somebody picked", async 
     const bg = children.find(child => (child.props as { className?: string }).className?.startsWith("bg"))?.props as Record<string, unknown> | undefined;
     return { bg, lamp: children.some(child => child.type === DeskLamp), paper: children.some(child => child.type === LookBackdrop) };
   };
-  const picks: ThemeRef[] = [{ kind: "library", id: "dusk-glass" }, { kind: "library", id: "midnight" }, { kind: "color", id: "#224466" }, { kind: "custom", id: "abc" }];
+  const picks: ThemeRef[] = [{ kind: "library", id: "dusk-glass" }, { kind: "library", id: "aurora" }, { kind: "library", id: "midnight" }, { kind: "color", id: "#224466" }, { kind: "custom", id: "abc" }];
   for (const ref of picks) {
     const { bg, lamp, paper } = drawn(ref, false);
     expect(bg?.style).toEqual(themeStyle(ref, null, false).style);
     expect(bg?.["data-look-art"]).toBeUndefined();
     expect(lamp || paper).toBe(false);
   }
-  const stock = drawn(picks[0], true);
-  expect(stock.bg?.["data-look-art"]).toBe(["classic", "glass"].includes(look) ? true : undefined);
-  expect(stock.lamp).toBe(look === "classic");
-  for (const ref of picks.slice(1)) expect(drawsLookArt(look, ref, true)).toBe(false);
+  // Both wallpapers a new install starts with give way to the look's artwork, and Aurora's drift stops with it.
+  for (const ref of picks.slice(0, 2)) {
+    const stock = drawn(ref, true);
+    const art = ["classic", "glass"].includes(look);
+    expect(stock.bg?.["data-look-art"]).toBe(art ? true : undefined);
+    if (art) expect(stock.bg?.className).toBe("bg ");
+    expect(stock.lamp).toBe(look === "classic");
+  }
+  for (const ref of picks.slice(2)) expect(drawsLookArt(look, ref, true)).toBe(false);
 });
 it.each(PAPER_LOOKS)("reads the actual override rather than %s paper when choosing ink", look => {
   expect(wallpaperIsLight({ kind: "color", id: "#000000" }, "none", .5, look, false)).toBe(false);
