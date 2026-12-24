@@ -1193,7 +1193,7 @@ function alignRun(endsAt: number) {
   const startedAt = Math.round(endsAt - total + s.elapsedBefore);
   if (startedAt < s.startedAt && now - startedAt <= 60_000) timer.set({ ...s, startedAt });
 }
-/** A one-off block asked for through the control socket. It keeps the quick picks' rules: Hard mode
+/** A one-off block asked for through the control socket or the desk sync. It keeps the quick picks' rules: Hard mode
  *  holds, saved lengths stay put, and a block in progress is refused unless `replace` resets it first (its time still counts).
  *  `endsAt` joins a block that already runs elsewhere; joined late, only the time left is planned and credited here. */
 export function startOutsideBlock(kind: QuickPickKind, minutes: number, { endsAt, replace = false }: { endsAt?: number; replace?: boolean } = {}): OutsideResult {

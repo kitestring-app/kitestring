@@ -35,7 +35,7 @@ test('main bridge is frozen and routes the supported native methods', async () =
     'armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm', 'floatTimer',
     'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioLevels', 'publishAudioState', 'publishTimerState', 'release',
     'platform', 'getFullScreen', 'onFullScreenChange', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder', 'toggleFullScreen', 'windowEvent',
-    'publishControlSession', 'onControlRequest',
+    'publishControlSession', 'onControlRequest', 'setPixelSync', 'onPixelSyncStatus',
   ].sort());
   assert.equal(Object.isFrozen(bridge), true);
   bridge.setStatus(42);
@@ -335,6 +335,14 @@ test('outside commands reach the page only in their known shape, and its answer 
   assert.deepEqual(sent, [['desktop:control-result', 2, { ok: true }]]);
   off();
   assert.equal(events.listenerCount('desktop:control-request'), 0);
+  assert.equal(await bridge.setPixelSync('yes'), null);
+  await bridge.setPixelSync(true); await bridge.setPixelSync(null);
+  assert.deepEqual(invoked, [['desktop:pixel-sync', true], ['desktop:pixel-sync', null]]);
+  const statuses = [];
+  bridge.onPixelSyncStatus(value => statuses.push(value));
+  events.emit('desktop:pixel-sync-status', {}, 'connected');
+  events.emit('desktop:pixel-sync-status', {}, { private: true });
+  assert.deepEqual(statuses, ['connected']);
 });
 
 test('the main bridge passes desktop automation requests and drops unexpected fields', async () => {

@@ -23,6 +23,7 @@ const { createAttentionLog } = require('./attention-log.cjs');
 const { attachFullscreen } = require('./fullscreen.cjs');
 const { createShowWorkspaces } = require('./show-workspaces.cjs');
 const { createControl, validCommand: validControlCommand, validSession, validControlResult, validCliResult } = require('./control.cjs');
+const { createPixelSync, onByDefault } = require('./pixel-sync.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -82,6 +83,7 @@ let parking;
 let hotkeys;
 let native;
 let control;
+let pixelSync;
 let controlSession = null; // The last session the page published; null until the page owns the timer.
 const quitGuard = createQuitGuard({
   requestFlush: (id) => {
@@ -242,7 +244,7 @@ const timerCommands = createTimerCommands({ send: payload => {
   window.webContents.send('desktop:timer-request', payload);
   return true;
 } });
-/** Outside commands (control socket, loopback timer API) run in the page, behind the buttons' own rules. */
+/** Outside commands (control socket, loopback timer API, Quillperch sync) run in the page, behind the buttons' own rules. */
 const controlCommands = createTimerCommands({ valid: validControlCommand, validResult: value => validControlResult(value) || validCliResult(value), send: payload => {
   if (quitting || !controlSession || !window || window.isDestroyed() || window.webContents.isLoadingMainFrame()) return false;
   window.webContents.send('desktop:control-request', payload);
@@ -251,6 +253,7 @@ const controlCommands = createTimerCommands({ valid: validControlCommand, validR
 function setControlSession(value) {
   controlSession = value;
   control?.changed();
+  pixelSync?.session(value);
 }
 async function controlRequest(command) {
   const result = await controlCommands.request(command);
@@ -327,6 +330,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release');
     floating?.close(); island?.close(); parking?.dispose(); native?.releasePower();
+    pixelSync?.stop(); // First, so banking the time at Quit does not pause the desk.
     quitGuard.beforeQuit(event);
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
@@ -422,8 +426,20 @@ if (!app.requestSingleInstanceLock()) {
     } });
     registerGlobalHotkeys(ipcMain, { trustedMain: trustedSender, hotkeys });
     control = createControl({ file: path.join(app.getPath('userData'), 'control.sock'), request: controlRequest, quit: () => app.quit(), session: () => controlSession });
+    const chosenDesk = app.commandLine.hasSwitch('pixel-companion-socket');
+    const deskSocket = chosenDesk ? app.commandLine.getSwitchValue('pixel-companion-socket') : path.join(app.getPath('appData'), 'Pixel Companion Pilot', 'control.sock');
+    pixelSync = createPixelSync({
+      // A throwaway profile can point this at a stand-in desk.
+      file: deskSocket,
+      memory: path.join(app.getPath('userData'), 'pixel-sync.json'),
+      request: controlRequest, onStatus: status => sendMain('desktop:pixel-sync-status', status) });
     ipcMain.on('desktop:control-session', (event, value) => { if (!quitting && trustedSender(event) && validSession(value)) setControlSession(value); });
     ipcMain.on('desktop:control-result', (event, id, result) => { if (trustedSender(event)) controlCommands.reply(id, result); });
+    ipcMain.handle('desktop:pixel-sync', (event, on) => {
+      if (!trustedSender(event) || !(typeof on === 'boolean' || on === null) || quitting) return null;
+      pixelSync.enable(on ?? onByDefault({ file: deskSocket, chosen: chosenDesk, throwaway: smokeTest || app.commandLine.hasSwitch('user-data-dir') }));
+      return pixelSync.status();
+    });
     void control.start();
     // The page's own Fullscreen API is refused by the permission handler; use the native macOS full-screen Space instead.
     ipcMain.handle('desktop:get-fullscreen', event => trustedSender(event) ? window.isFullScreen() : null);

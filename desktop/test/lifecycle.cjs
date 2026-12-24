@@ -211,7 +211,7 @@ test('repeated Dock activation retains exactly the existing main window', () => 
   app.emit('activate'); app.emit('activate');
   assert.equal(window, original);
 });
-test('the control session is taken only from the main page, only when well formed, and survives a cancelled navigation', async () => {
+test('the control session and the Quillperch sync obey only the main page, only when well formed, and the session survives a cancelled navigation', async () => {
   const status = () => new Promise((resolve, reject) => {
     const socket = require('node:net').connect(path.join(userData, 'control.sock'));
     let text = '';
@@ -220,6 +220,11 @@ test('the control session is taken only from the main page, only when well forme
     socket.write('{"command":"status"}\n');
   });
   const stranger = { sender: window.webContents, senderFrame: { url: window.url } };
+  assert.equal(ipc.invoke('desktop:pixel-sync', stranger, true), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), 'true'), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), undefined), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), true), 'waiting');
   const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null };
   ipc.emit('desktop:control-session', stranger, session);
   ipc.emit('desktop:control-session', event(), { ...session, extra: 1 });
@@ -234,6 +239,7 @@ test('the control session is taken only from the main page, only when well forme
   assert.equal((await status()).segId, 's');
   window.webContents.emit('did-start-navigation', {}, 'app://custom-pomodoro/', false, true);
   assert.equal(await status(), null);
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
 });
 test('standard menu restores a hidden main window and sends validated commands', () => {
   window.hide();

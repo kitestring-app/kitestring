@@ -36,8 +36,9 @@ const FIELDS = {
   pause: {}, resume: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => text(v, 200) && v.trim().length > 0 },
   'complete-task': { task: v => text(v, 500) && v.length > 0 },
+  kindle: { on: v => typeof v === 'boolean' }, // Quillperch sync: switch it, or without `on` just report.
 };
-// Kept off the socket: only an in-app caller may line a block up with one that already runs elsewhere.
+// Only the desk sync may line a block up with one that already runs elsewhere.
 const INTERNAL = { start: { endsAt: finite }, resume: { endsAt: finite } };
 
 function validCommand(value, internal = true) {
@@ -60,15 +61,16 @@ const SESSION = {
   endsAt: v => orNull(v, finite),
   startedAt: v => orNull(v, finite),
   bankedMs: finite,
-  finished: v => Array.isArray(v) && v.length <= 16 && v.every(x => text(x, 128)), // The last blocks that ran out.
+  finished: v => Array.isArray(v) && v.length <= 16 && v.every(x => text(x, 128)), // The last blocks that ran out; for the desk sync.
   hardLocked: v => typeof v === 'boolean',
   mode: v => text(v, 32),
   task: v => orNull(v, x => isObj(x) && Object.keys(x).length === 2 && text(x.id, 64) && text(x.title, 500)),
 };
 const validSession = value => isObj(value) && Object.keys(value).length === Object.keys(SESSION).length &&
   Object.keys(SESSION).every(key => Object.hasOwn(value, key) && SESSION[key](value[key]));
+const validKindle = v => isObj(v) && Object.keys(v).length === 2 && typeof v.on === 'boolean' && ['off', 'waiting', 'connected'].includes(v.status);
 const RESULTS = {
-  taskId: v => text(v, 64),
+  taskId: v => text(v, 64), kindle: validKindle,
   // Saved lengths may hold fractions of a minute (an imported backup or sync), so a reply is checked by range, not as a whole number.
   lengths: v => isObj(v) && Object.keys(v).length === 4 && [v.focus, v.break, v.longBreak].every(n => finite(n) && n >= 1 && n <= 600) && LENGTHS.rounds(v.rounds),
   // A stored volume may carry more decimals than a command may set; the reply reports it as kept.
