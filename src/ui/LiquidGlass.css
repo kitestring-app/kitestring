@@ -1,12 +1,13 @@
 /* =========================================================================
-   Liquid glass, for the Glass look only. Paint only: no sizes, no layout.
+   Liquid glass, for the Glass look only. Paint only, except the island's player,
+   which is repositioned so it grows out of the pill (see "One shape" below).
    The old Glass was one flat recipe: a grey fill, a uniform 1px border and a
    heavy blur. Real glass is built from separate layers, each doing one job:
      1. body      a light blur with strong saturation, so colour comes through
      2. tint      a faint top-to-bottom wash, brighter where light enters
      3. rim       a bright edge top-left and a softer one bottom-right, where
                   the thickness of the glass catches light (no uniform border)
-     4. depth     a dark inner line under the rim and a soft inner glow
+     4. depth     a soft glow just inside the top and bottom edges, so it reads as curved
      5. lift      a tight contact shadow plus a wide ambient one
    The tokens below feed every control; components keep their own shapes.
    ========================================================================= */
@@ -110,7 +111,7 @@ html:not(.theme-light)[data-look="glass"] .sounds-panel :is(.sound-tile, .sounds
   }
 }
 :root[data-look="glass"] .sounds-panel .sound-tile { transition: background 180ms ease, box-shadow 200ms ease, transform 200ms var(--lg-ease); }
-:root[data-look="glass"] .sounds-panel .sound-tile:active { transform: scale(.97); transition-duration: 90ms; }
+:root[data-look="glass"]:not(.reduce-motion) .sounds-panel .sound-tile:active { transform: scale(.97); transition-duration: 90ms; }
 
 /* One shape. In a window wide enough to centre the island, the player is not a second card under the pill: it is
    the pill itself grown downward. The card starts at the pill's own top edge and size, the pill's chrome fades
@@ -152,13 +153,14 @@ html:not(.theme-light)[data-look="glass"] .timer.big {
 
 /* Motion: glass answers the pointer. Lift a little on hover, sink on press, and settle with a small overshoot. */
 :root[data-look="glass"] :is(.iconbtn, .btn, .choice) { transition: background 180ms ease, box-shadow 220ms ease, transform 200ms var(--lg-ease); }
-@media (hover: hover) {
-  :root[data-look="glass"] :is(.topbar, .bottombar) .iconbtn:hover:not(:disabled) { transform: translateY(-1px) scale(1.04); }
-  :root[data-look="glass"] .controls .iconbtn.primary:hover:not(:disabled) { transform: scale(1.015); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-look="glass"]:not(.reduce-motion) :is(.topbar, .bottombar) .iconbtn:hover:not(:disabled) { transform: translateY(-1px) scale(1.04); }
+  :root[data-look="glass"]:not(.reduce-motion) .controls .iconbtn.primary:hover:not(:disabled) { transform: scale(1.015); }
 }
-:root[data-look="glass"] :is(.iconbtn, .btn, .choice):active:not(:disabled) { transform: scale(.96); transition-duration: 90ms; }
-@media (prefers-reduced-motion: reduce) { :root[data-look="glass"] :is(.iconbtn, .btn, .choice, .seg button) { transition: none; transform: none !important; } }
-.reduce-motion[data-look="glass"] :is(.iconbtn, .btn, .choice, .seg button) { transition: none; transform: none !important; }
+:root[data-look="glass"]:not(.reduce-motion) :is(.iconbtn, .btn, .choice):active:not(:disabled) { transform: scale(.96); transition-duration: 90ms; }
+/* Reduced motion: no lift, no settle, and the app's own rule switches the press off. */
+@media (prefers-reduced-motion: reduce) { :root[data-look="glass"] :is(.iconbtn, .btn, .choice, .seg button, .sounds-panel .sound-tile) { transition: none; } }
+.reduce-motion[data-look="glass"] :is(.iconbtn, .btn, .choice, .seg button, .sounds-panel .sound-tile) { transition: none; }
 
 /* Reduced transparency keeps the solid fills from index.css. */
 @media (prefers-reduced-transparency: reduce) {

@@ -57,7 +57,12 @@ export function installLiquidLens(): () => void {
   const filterFor = (w: number, h: number, r: number) => {
     const key = `${w}x${h}x${r}`, known = filters.get(key);
     if (known) return known;
-    if (filters.size >= MAX_FILTERS) { filters.clear(); host.replaceChildren(); for (const el of lensed) el.style.removeProperty("--lg-lens"); }
+    if (filters.size >= MAX_FILTERS) {
+      // Start over rather than grow without end (the island changes width with every song title). Everything
+      // else is refitted on the next tick; this call makes the first filter of the new set.
+      filters.clear(); host.replaceChildren();
+      window.setTimeout(() => { for (const el of lensed) if (el.isConnected) fit(el); }, 0);
+    }
     const bezel = Math.max(4, Math.min(14, h * 0.32)), id = `lg-lens-${++serial}`;
     probe.width = w; probe.height = h;
     const ctx = probe.getContext("2d")!;
