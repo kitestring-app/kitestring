@@ -1,4 +1,5 @@
-import { SUPPORT_LINKS } from "../Credits";
+import { SUPPORT_LINKS } from "../../data/maker";
+import { AboutContactButton, MadeBy } from "../AboutContact";
 import { EvidenceLink } from "../EvidenceLink";
 export function AboutTab() {
   return (
@@ -6,9 +7,10 @@ export function AboutTab() {
       <h1>About</h1>
       <p><EvidenceLink /></p>
       <div className="card">
-        <h3>Made with care by Prax</h3>
+        <h3><MadeBy /></h3>
         <p className="help">Kitestring is free. If it helps you focus, you can say thanks here.</p>
         <div className="row" style={{ flexWrap: "wrap" }}>
+          <AboutContactButton className="btn small">About and contact</AboutContactButton>
           {SUPPORT_LINKS.map((l) => <a key={l.label} className="btn small" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
         </div>
       </div>
