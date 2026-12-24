@@ -68,6 +68,23 @@ export function InkFilters() {
   );
 }
 
+/** Classic's own light: a lamp hanging over the page. The beam narrows as the focus block runs (`--session`). */
+export function DeskLamp() {
+  return (
+    <svg className="desk-lamp" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="lamp-beam" x1="0" y1="0" x2="0" y2="1">
+          <stop className="lamp-near" offset="0" /><stop className="lamp-mid" offset=".45" /><stop className="lamp-far" offset="1" />
+        </linearGradient>
+      </defs>
+      <path className="lamp-beam" d="M716 138 L884 138 L1330 1000 H270Z" fill="url(#lamp-beam)" />
+      <path className="lamp-cord" d="M800 0V84" fill="none" />
+      <ellipse className="lamp-bulb" cx="800" cy="138" rx="46" ry="13" />
+      <path className="lamp-shade" d="M786 82 H814 L820 94 C860 98 882 116 888 138 H712 C718 116 740 98 780 94Z" />
+    </svg>
+  );
+}
+
 /** The built-in backdrop for the paper looks. Pure CSS and inline SVG, nothing loads. */
 export function LookBackdrop({ look }: { look: LookId }) {
   if (look === "sketch") return <div className="look-bg look-bg-sketch" aria-hidden="true" />;

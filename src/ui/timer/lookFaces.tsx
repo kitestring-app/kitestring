@@ -2,6 +2,12 @@ import type { CSSProperties } from "react";
 import type { FaceProps } from "./faces";
 import "./lookFaces.css";
 
+/** Twelve ticks, the quarters longer. */
+const DIAL_TICKS = Array.from({ length: 12 }, (_, i) => {
+  const a = (i * Math.PI) / 6, at = (r: number) => `${(50 + r * Math.sin(a)).toFixed(1)} ${(50 - r * Math.cos(a)).toFixed(1)}`;
+  return `M${at(39)}L${at(i % 3 ? 35 : 31)}`;
+}).join("");
+
 /**
  * Look hero faces. The time digits stay in normal flow using the shared `.timer`
  * class (so layout, contrast and the app's timer contract are unchanged); the
@@ -16,7 +22,7 @@ export function ClockFace({ display, progress, showNumbers = true, big = true, s
       <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
         <circle className="dial-rim" cx="50" cy="50" r="47" fill="none" />
         <circle className="dial-face" cx="50" cy="50" r="41" />
-        <path className="dial-ticks" d="M50 6v6M50 88v6M6 50h6M88 50h6" fill="none" />
+        <path className="dial-ticks" d={DIAL_TICKS} fill="none" />
         <g className="dial-hand" style={isActive ? ({ "--sweep": `${sweep}deg` } as CSSProperties) : undefined}>
           <path d="M50 50 L50 14" fill="none" />
         </g>

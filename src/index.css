@@ -250,19 +250,19 @@ html.paper-dark[data-look="companion"] {
 }
 html.paper-dark[data-look="sunrise"] {
   --state-focus: #ff9a52; --state-break: #6cc79c; --state-long: #97adf0; --state-ink: #24180f;
-  --bg: #24180f;
+  --bg: #22130f;
   --on-bg: #fff1e0; --on-bg-dim: #e2cdb3; --on-bg-faint: #d1b99c; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #fff1e0; --fg-dim: #dfc9ae; --fg-faint: #cfb698;
-  --surface: #33241a; --surface-hover: #3e2d20;
-  --surface-strong: #33241a; --surface-sunk: #2b1e15; --surface-solid: #33241a;
-  --canvas: #2a1d13;
-  --line: #45321f;
-  --shadow: 0 4px 0 #170f09; --shadow-lg: 0 8px 0 #170f09;
+  --surface: #3a211a; --surface-hover: #482b22;
+  --surface-strong: #3a211a; --surface-sunk: #2d1913; --surface-solid: #3a211a;
+  --canvas: #281611;
+  --line: #553327;
+  --shadow: 0 4px 0 #140907; --shadow-lg: 0 8px 0 #140907;
   --accent: #ff9a52; --accent-fg: #24180f; --accent-soft: rgb(255 154 82 / 18%); --accent-ink: #ffb27a;
   --sel: #ff9a52; --sel-fg: #24180f; --ring: #ffb27a;
-  --sunrise-ledge: #170f09;
-  --tile: #3a2a1d; --tile-on: #ff9a52; --tile-on-fg: #24180f; --tile-icon: #ffb27a;
-  --track: #4a3522; --progress: #ff9a52;
+  --sunrise-ledge: #140907;
+  --tile: #452a21; --tile-on: #ff9a52; --tile-on-fg: #24180f; --tile-icon: #ffb27a;
+  --track: #573529; --progress: #ff9a52;
   --good: #7fd3a8; --warn: #f2c46e; --danger: #f49379; --danger-bg: #3d2117; --danger-fg: #ffd6c9;
   color-scheme: dark;
 }

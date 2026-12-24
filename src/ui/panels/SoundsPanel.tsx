@@ -191,7 +191,7 @@ export function SoundsPanel({
         {!(tab === "Radio") && <NowPlayingBar onOpen={(kind) => setTab(kind === "radio" ? "Radio" : kind === "mix" ? "Sounds" : player?.live ? "Stations" : "My Music")} />}
         {tab === "Sounds" && (
           <p className="muted small sounds-guide">
-            Layer a few sounds, or keep silence. Tiles with a headphone mark need headphones.{" "}
+            Tap a mix or a sound to start.{view === "Quick picks" ? "" : " Tiles with a headphone mark need headphones."}{" "}
             <a href="/research.html" target="_blank" rel="noopener">Why these sounds</a>
           </p>
         )}
@@ -383,14 +383,14 @@ function MixerControls({
         {layers.length ? <button className="btn primary" onClick={playing ? onPause : onPlay}>
           {playing ? <Icon.pause /> : <Icon.play />}
           {playing ? "Pause all" : "Play mix"}
-        </button> : <p className="sounds-hint">Tap a sound below to start a mix.</p>}
+        </button> : null}
         {layers.length > 0 && (
           <span className="muted small">
             {layers.length} {layers.length === 1 ? "layer" : "layers"} {playing ? "playing" : "paused"}
           </span>
         )}
         <label className="sounds-master small">
-          Master {muted && <span role="status">Muted</span>} <output>{Math.round(clampVolume(master) * 100)}%</output>
+          Volume {muted && <span role="status">Muted</span>} <output>{Math.round(clampVolume(master) * 100)}%</output>
           <input
             className="range"
             type="range"
@@ -546,7 +546,7 @@ function MixerControls({
                     <span className="sound-emoji"><Icon.play /></span>
                     <span className="sound-mix-text">
                       <b>{p.name}</b>
-                      <span className="small">{p.layers.map((l) => SOUNDS.find((s) => s.id === l.id)?.name).filter(Boolean).join(" + ")}</span>
+                      <span className="small">{p.layers.map((l) => SOUNDS.find((s) => s.id === l.id)?.name.replace(/ noise$/, "").replace("Night crickets", "Crickets")).filter(Boolean).join(" + ")}</span>
                     </span>
                   </button>
                 </div>

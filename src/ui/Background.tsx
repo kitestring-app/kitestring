@@ -5,7 +5,7 @@ import { settings, type LookId, type Scheme, type ThemeRef, type WallpaperFx } f
 import { findTheme, THEMES } from "../data/themes";
 import { useBackgroundMotion } from "./BackgroundMotion";
 import { useTimerView } from "../state/timer";
-import { LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
+import { DeskLamp, LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
 
 /** Tells the backdrops how far the focus block is (`--session`, 0 to 1), so a look's light can move with it. It changes in
  *  whole percents, never as a running animation, and stays at 0 in breaks and while the time is hidden. */
@@ -80,7 +80,7 @@ const PAPER: Partial<Record<LookId, { paper: string; ink: string }>> = {
   sketch: { paper: "#faf5ea", ink: "#33302b" }, companion: { paper: "#f9f2e9", ink: "#35201a" }, sunrise: { paper: "#fff4e4", ink: "#2a2014" }, chessboard: { paper: "#e9efe3", ink: "#1f3a2a" }, "sweet-tape": { paper: "#F6EFDE", ink: "#2F2F2F" },
 };
 /** The night paper each paper look draws under html.paper-dark (see Look.css). */
-const NIGHT_PAPER: Partial<Record<LookId, string>> = { sketch: "#1f1d1a", companion: "#1e1714", sunrise: "#24180f", chessboard: "#1a2418", "sweet-tape": "#0E1A10" };
+const NIGHT_PAPER: Partial<Record<LookId, string>> = { sketch: "#1f1d1a", companion: "#1e1714", sunrise: "#22130f", chessboard: "#1a2418", "sweet-tape": "#0E1A10" };
 const LIGHT_INK = "#f4f2fb", DARK_INK = "#1a1726", PAPER_LIGHT_INK = "#fbf7ef";
 
 /**
@@ -174,6 +174,7 @@ export function Background() {
   return (
     <>
       {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} style={style} />}
+      {look === "classic" && ref.kind === "library" && ref.id === "dusk-glass" && <DeskLamp />}
       <SessionLight />
       <WallpaperEffect fx={fx} strength={fxStrength} />
       <div className="scrim" />
