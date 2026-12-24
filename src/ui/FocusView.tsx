@@ -17,6 +17,7 @@ import { openPip } from "./pip";
 import "./FocusView.css";
 import "./FocusAlign.css";
 import { QuoteLine } from "./QuoteLine";
+import { installQuietRun } from "./quietRun";
 
 import { parked } from "../state/parked";
 import { ParkCapture } from "./ParkCapture";
@@ -168,30 +169,10 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   );
 }
 
-/** How long a running block waits without pointer or keyboard before the screen steps back to the time alone. */
-const QUIET_AFTER_MS = 4000;
-/** While a focus block runs and nothing has been touched for a few seconds, mark the document quiet (Polish.css fades
- *  everything but the time, the task and the round markers). Any pointer or key brings it all back at once. */
+/** While a focus block runs, let the screen step back after a few quiet seconds (see quietRun.ts). */
 function useQuietRun() {
   const running = useTimerView().running;
-  useEffect(() => {
-    const root = document.documentElement;
-    if (!running) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const wake = () => {
-      delete root.dataset.focusQuiet;
-      clearTimeout(timer);
-      timer = setTimeout(() => { root.dataset.focusQuiet = "true"; }, QUIET_AFTER_MS);
-    };
-    wake();
-    const events = ["pointermove", "pointerdown", "keydown", "focusin"] as const;
-    events.forEach((name) => window.addEventListener(name, wake, { passive: true }));
-    return () => {
-      clearTimeout(timer);
-      events.forEach((name) => window.removeEventListener(name, wake));
-      delete root.dataset.focusQuiet;
-    };
-  }, [running]);
+  useEffect(() => (running ? installQuietRun(document.documentElement, window) : undefined), [running]);
 }
 
 /** The rarely used focus controls, one tap away. A disclosure, so Tab order and screen readers stay simple. */
