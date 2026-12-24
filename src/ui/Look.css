@@ -48,14 +48,14 @@ html.paper-dark .look-bg-chessboard {
   background-repeat: no-repeat;
 }
 html.paper-dark .look-bg-sweet-tape {
-  background-color: #0E1A10;
+  background-color: #1D1722;
   background-image:
     linear-gradient(100deg, transparent 42%, rgb(255 255 255 / 16%) 42% 46%, transparent 46%),
     linear-gradient(var(--tape-coral, #FF9A7A), var(--tape-coral, #FF9A7A)),
     linear-gradient(var(--tape-yellow, #F7D000), var(--tape-yellow, #F7D000)),
     linear-gradient(var(--tape-sky, #50CBFF), var(--tape-sky, #50CBFF)),
     repeating-linear-gradient(90deg, transparent 0 11px, rgb(246 239 222 / 14%) 11px 12px),
-    radial-gradient(ellipse 60% 50% at 50% 48%, #112016 0 55%, transparent 100%);
+    radial-gradient(ellipse 60% 50% at 50% 48%, #271F2E 0 55%, transparent 100%);
   background-size: 100% 14px, 100% 12px, 100% 10px, 100% 12px, 100% 8px, 100% 100%;
   background-position: 0 0, 0 100%, 0 16px, 100% 30px, 0 calc(100% - 14px), 0 0;
   background-repeat: no-repeat;

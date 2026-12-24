@@ -298,22 +298,22 @@ html.paper-dark[data-look="chessboard"] {
 }
 
 html.paper-dark[data-look="sweet-tape"] {
-  --state-focus: #FF9A7A; --state-break: #D4FF5A; --state-long: #F7D000; --state-ink: #0E1A10;
-  --bg: #0E1A10;
+  --state-focus: #FF9A7A; --state-break: #D4FF5A; --state-long: #F7D000; --state-ink: #1D1722;
+  --bg: #1D1722;
   --on-bg: #F6EFDE; --on-bg-dim: #D4D0C0; --on-bg-faint: #B8B4A0; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #F6EFDE; --fg-dim: #D0CCB8; --fg-faint: #B8B4A0;
-  --surface: #1A2A1C; --surface-hover: #243426;
-  --surface-strong: #1A2A1C; --surface-sunk: #142016; --surface-solid: #1A2A1C;
-  --canvas: #0E1A10;
+  --surface: #2C2332; --surface-hover: #392E40;
+  --surface-strong: #2C2332; --surface-sunk: #241C2A; --surface-solid: #2C2332;
+  --canvas: #1D1722;
   --border: transparent; --line: rgb(246 239 222 / 12%);
   --blur: none; --blur-strong: none;
   --highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
   --shadow: var(--highlight), 0 8px 22px -16px rgb(0 0 0 / 60%);
   --shadow-lg: var(--highlight), 0 24px 50px -30px rgb(0 0 0 / 70%);
-  --accent: #FF9A7A; --accent-fg: #0E1A10; --accent-soft: rgb(255 154 122 / 18%); --accent-ink: #F6EFDE;
-  --sel: #FF9A7A; --sel-fg: #0E1A10; --ring: #50CBFF;
-  --tile: #243426; --tile-border: transparent; --tile-on: #FF9A7A; --tile-on-fg: #0E1A10; --tile-icon: #D0CCB8;
-  --track: #243426; --progress: #FF9A7A;
+  --accent: #FF9A7A; --accent-fg: #1D1722; --accent-soft: rgb(255 154 122 / 18%); --accent-ink: #F6EFDE;
+  --sel: #FF9A7A; --sel-fg: #1D1722; --ring: #50CBFF;
+  --tile: #392E40; --tile-border: transparent; --tile-on: #FF9A7A; --tile-on-fg: #1D1722; --tile-icon: #D0CCB8;
+  --track: #392E40; --progress: #FF9A7A;
   --good: #7FD3A8; --warn: #F2C46E; --danger: #F49379; --danger-bg: #3D2117; --danger-fg: #FFD6C9;
   --scrim: none;
   --radius: 24px; --r-ctl: 16px; --r-seg: 999px;

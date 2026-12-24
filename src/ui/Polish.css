@@ -98,7 +98,7 @@ html.paper-dark .look-bg-chessboard { --cb-rule: rgb(239 230 210 / 3.5%); --cb-g
   background-repeat: no-repeat;
 }
 .look-bg-sweet-tape { --st-glow: #FDF7ED; }
-html.paper-dark .look-bg-sweet-tape { --st-glow: #112016; }
+html.paper-dark .look-bg-sweet-tape { --st-glow: #271F2E; }
 /* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone. */
 :root[data-look="sweet-tape"] .face-tape .hero-art { display: none; }
 
@@ -378,7 +378,7 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 :root[data-look="classic"] .bg[data-theme-id="dusk-glass"] { background: linear-gradient(#15142c, #0b0c1a) !important; }
 :root[data-look="classic"].theme-light .bg[data-theme-id="dusk-glass"] { background: linear-gradient(#dcd8ec, #e7e4f2) !important; }
 .desk-lamp { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-.desk-lamp .lamp-beam { transform-origin: 800px 138px; transform: scaleX(calc(1 - var(--session, 0) * .6)); opacity: calc(1 - var(--session, 0) * .35); filter: blur(5px); }
+.desk-lamp .lamp-beam { transform-origin: 800px 138px; transform: scaleX(calc(1 - var(--session, 0) * .6)); opacity: calc(1 - var(--session, 0) * .35); filter: blur(26px); }
 .desk-lamp stop { stop-color: var(--lamp); }
 .desk-lamp .lamp-near { stop-opacity: .5; } .desk-lamp .lamp-mid { stop-opacity: .17; } .desk-lamp .lamp-far { stop-opacity: .03; }
 .theme-light .desk-lamp .lamp-near { stop-opacity: 1; } .theme-light .desk-lamp .lamp-mid { stop-opacity: .85; } .theme-light .desk-lamp .lamp-far { stop-opacity: .35; }
@@ -392,12 +392,12 @@ html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo);
 
 /* ---- 43. Sunrise: one sun on the horizon. It rises with the block. Nothing else floats in the sky. ---- */
 .look-bg-sunrise .pb-cloud { display: none; }
-.look-bg-sunrise .sun { translate: 0 calc(var(--session, 0) * -140px); }
+.look-bg-sunrise .sun { translate: 0 calc(-60px - var(--session, 0) * 110px); }
 html.paper-dark .look-bg-sunrise .pb-paper { fill: #22130f; }
 /* The same crisp discs as by day, in embers. A blurred glow banded and lost the sun. */
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #35190f; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #542612; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #84401b; }
+html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #3d1c10; }
+html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #642c14; }
+html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #964519; }
 
 /* ---- 44. Companion: the sun sets behind the hills over the block. ---- */
 .look-bg-companion .pb-sun { translate: calc(var(--session, 0) * -60px) calc(var(--session, 0) * 330px); }
@@ -490,7 +490,6 @@ html.theme-light[data-look="glass"] .panel :is(.sound-tile:not(.active), .btn:no
 /* ---- 53. Drawn looks: the frame is pencilled, so the ink is left for the task and Start. ---- */
 :root[data-look="sketch"] :is(.topbar .iconbtn, .topbar .seg, .dock .iconbtn):not([aria-pressed="true"]) { --ink: color-mix(in srgb, var(--fg) 40%, transparent); }
 :root:root[data-look="sweet-tape"] :is(.topbar .iconbtn, .topbar .seg, .dock .iconbtn:not([aria-pressed="true"])) { border-color: color-mix(in srgb, var(--fg) 32%, transparent); }
-html.paper-dark .look-bg-sweet-tape { filter: saturate(.72) brightness(.82); }
 
 /* ---- 54. Sketchbook: the highlighter is a pen stroke with ragged ends, not a bar. ---- */
 :root:root[data-look="sketch"] .headline { background: none; position: relative; isolation: isolate; }
@@ -502,8 +501,8 @@ html.paper-dark .look-bg-sweet-tape { filter: saturate(.72) brightness(.82); }
 
 /* ---- 55. Chessboard: a clock big enough to read. Sweet Tape: the label sits in the middle of its tape. ---- */
 @media (min-width: 1100px) {
-  :root:root[data-look="chessboard"] .face-clock.is-big .clock-dial svg { width: 92px; }
-  :root:root[data-look="chessboard"] .face-clock.is-big .clock-art { inset: 0 -112px; }
+  :root:root[data-look="chessboard"] .face-clock.is-big .clock-dial svg { width: 84px; }
+  :root:root[data-look="chessboard"] .face-clock.is-big .clock-art { inset: 0 -148px; }
 }
 :root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"] { text-shadow: none; display: inline-flex; align-items: center; padding-block: 5px; line-height: 1.2; }
 .look-option-chessboard .look-preview-play { border-radius: 3px; }
@@ -511,11 +510,53 @@ html.paper-dark .look-bg-sweet-tape { filter: saturate(.72) brightness(.82); }
 
 /* ---- 56. The lamp hangs over the timer, so it moves across with it when a panel opens. ---- */
 @media (min-width: 1100px) {
-  .desk-lamp { transition: translate 0.3s ease; }
-  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) .desk-lamp { translate: 302px 0; }
-  .reduce-motion .desk-lamp { transition: none; }
+  .desk-lamp, .look-bg-sunrise { transition: translate 0.26s cubic-bezier(.2,.7,.2,1); }
+  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) :is(.desk-lamp, .look-bg-sunrise) { translate: 294px 0; }
+  .reduce-motion :is(.desk-lamp, .look-bg-sunrise) { transition: none; }
 }
-@media (prefers-reduced-motion: reduce) { .desk-lamp { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .desk-lamp, .look-bg-sunrise { transition: none; } }
 /* Companion at night: the setting sun is a shape in the dusk, not the brightest thing on the page. */
 html.paper-dark .look-bg-companion .pb-sun { fill: #3a2520; }
 .drawer .card > :is(.row, .length-grid) + .opt { margin-top: 18px; }
+
+/* ==== Round 7 ==== */
+
+/* ---- 57. Classic: the lamp has a lit rim and a glow, and its pill does not show the cord through it. ---- */
+.desk-lamp .lamp-glow { fill: var(--lamp); opacity: .55; filter: blur(22px); }
+.desk-lamp .lamp-rim { stroke: #ffd9a3; stroke-width: 3; stroke-linecap: round; opacity: .8; }
+:root[data-look="classic"] .island { background: var(--surface-solid); }
+:root:root[data-look="classic"]:not(.theme-light) .focus-center .tallies .dot.current { background: #c3b5ff; }
+
+/* ---- 58. The three dots are a control, so they have the weight of one. ---- */
+.controls-more-toggle svg, .controls-more-toggle svg path { stroke-width: 3.4; }
+
+/* ---- 59. Glass by day: resting chips and discs have an edge of their own. ---- */
+html.theme-light[data-look="glass"] .panel :is(.btn:not(.primary):not([aria-pressed="true"]), .badge) { background: rgb(15 25 40 / 6%); box-shadow: inset 0 0 0 1px rgb(15 25 40 / 9%); }
+html:not(.theme-light)[data-look="glass"] .controls .iconbtn.primary { text-shadow: none; }
+
+/* ---- 60. Sunrise: Start stands on the same ledge as everything else. ---- */
+:root:root:root[data-look="sunrise"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { box-shadow: 0 4px 0 #d0661f; }
+html.paper-dark:root:root[data-look="sunrise"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { box-shadow: 0 4px 0 #a8551f; }
+
+/* ---- 61. Sketchbook: chosen rows, segments and switches are drawn too. ---- */
+:root:root[data-look="sketch"] .drawer nav button.tab { border-radius: 14px 9px 13px 8px / 9px 13px 8px 14px; }
+:root:root[data-look="sketch"] .drawer nav button.tab[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+:root:root[data-look="sketch"] .segmented { border: 1.6px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 14px 9px 13px 10px / 10px 13px 9px 14px; }
+:root:root[data-look="sketch"] .segmented button { border-radius: 10px 7px 9px 6px / 7px 9px 6px 10px; }
+:root:root[data-look="sketch"] .segmented button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.6px var(--ink); }
+:root:root[data-look="sketch"] .switch { border-radius: 14px 11px 13px 10px / 11px 14px 10px 13px; box-shadow: inset 0 0 0 1.6px var(--ink); }
+:root:root[data-look="sketch"] .sounds-panel :is(.btn.small:not([aria-pressed="true"]), .iconbtn)::before { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+:root[data-look="sketch"] .panel .panel-head::after { z-index: 2; background: color-mix(in srgb, var(--accent) 78%, var(--bg)); }
+
+/* ---- 62. Sweet Tape: every sheet is taped up, on Home the greeting is written on tape, and resting chips are quiet. ---- */
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast) { overflow: visible; }
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast)::before { display: block; top: -9px; left: 28px; width: 66px; height: 18px; background: var(--tape-sky, #50CBFF); transform: rotate(-2deg); z-index: 2; clip-path: polygon(0 10%, 3px 0, 100% 0, calc(100% - 3px) 35%, 100% 65%, calc(100% - 3px) 100%, 0 100%, 3px 60%); }
+:root:root[data-look="sweet-tape"] .panel-head { border-radius: var(--radius) var(--radius) 0 0; }
+:root:root[data-look="sweet-tape"] .card:nth-of-type(even)::before { background: var(--tape-coral); left: auto; right: 34px; transform: rotate(2.5deg); }
+:root:root[data-look="sweet-tape"] :is(.sounds-panel, .drawer) :is(.btn.small:not([aria-pressed="true"]):not(.primary), .iconbtn:not(.primary)) { border-color: color-mix(in srgb, var(--fg) 26%, transparent); }
+:root:root[data-look="sweet-tape"] .center:not(.focus-center) > .headline { background: var(--tape-yellow, #F7D000); color: #2f2f2f; padding: 6px 26px; transform: rotate(-1.2deg); clip-path: polygon(0 8%, 6px 0, calc(100% - 5px) 0, 100% 16%, calc(100% - 6px) 32%, 100% 50%, calc(100% - 5px) 68%, 100% 86%, calc(100% - 7px) 100%, 5px 100%, 0 84%, 6px 66%, 0 48%, 5px 28%); text-shadow: none; }
+
+/* ---- 63. The small timer on Ambient speaks in the same digits as the big one, and quotes end evenly. ---- */
+.ambient-timer-time { font-family: var(--timer-font, var(--display)); }
+.quote { text-wrap: balance; }
+:root:is([data-look="companion"], [data-look="chessboard"]) .quote { font-family: var(--display); font-size: 16px; }
