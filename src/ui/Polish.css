@@ -232,8 +232,8 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
   :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
   :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
   :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
-  /* "Leave a next step" mirrors More on the other side of Start. */
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+  /* "Leave a next step" mirrors More on the other side of Start. It sits above the controls row, whose empty side covers it in short windows. */
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); z-index: 1; }
   /* While a block runs it stands beside Park, on Pause's own line. */
   :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 92px); }
   /* A stopwatch and hard mode keep two buttons on that side, Reset and Finish or Skip, so it stands one place further out. */
