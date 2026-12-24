@@ -638,3 +638,10 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
 :root[data-look="glass"].theme-light[data-focus-quiet] { --fold-veil: rgb(243 246 255 / 66%); }
 :root[data-look="glass"] .bg[data-look-art]:not([data-dash="ambient"])::after { content: ""; position: absolute; inset: 0; background: var(--fold-veil); }
 .ambient-timer-time { font-weight: var(--timer-weight, 650); }
+
+/* ---- 80. Before a block, the quote and the footer links fade once the screen is left alone. Every button stays.
+   They return on any movement, key or keyboard focus, and never fade under the pointer, while focused, or on touch screens. ---- */
+.credits { transition: opacity .6s ease; }
+@media (hover: hover) { :root:root:root[data-start-quiet] :is(.focus-center .quote, .credits):not(:hover, :focus-within) { opacity: 0; } }
+.reduce-motion .credits { transition: none; }
+@media (prefers-reduced-motion: reduce) { .credits { transition: none; } }

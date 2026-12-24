@@ -173,10 +173,10 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   );
 }
 
-/** While a focus block runs, let the screen step back after a few quiet seconds (see quietRun.ts). */
+/** After a few untouched seconds a running block steps back to the time; before a block, only the quote and footer do (see quietRun.ts). */
 function useQuietRun() {
   const running = useTimerView().running;
-  useEffect(() => (running ? installQuietRun(document.documentElement, window) : undefined), [running]);
+  useEffect(() => installQuietRun(document.documentElement, window, undefined, running ? "focusQuiet" : "startQuiet"), [running]);
 }
 
 /** The rarely used focus controls, one tap away. A disclosure, so Tab order and screen readers stay simple. */
