@@ -32,3 +32,16 @@ it("cleanup clears the mark, cancels the pending wait and stops listening", () =
   vi.advanceTimersByTime(1000);
   expect(root.dataset.focusQuiet).toBeUndefined();
 });
+
+it("marks the start screen separately, so only the quote and footer fade there", () => {
+  const root = { dataset: {} as Record<string, string | undefined> };
+  const target = new EventTarget();
+  const stop = installQuietRun(root, target, 100, "startQuiet");
+  vi.advanceTimersByTime(100);
+  expect(root.dataset).toEqual({ startQuiet: "true" });
+  target.dispatchEvent(new Event("focusin"));
+  expect(root.dataset.startQuiet).toBeUndefined();
+  vi.advanceTimersByTime(100);
+  stop();
+  expect(root.dataset).toEqual({});
+});

@@ -181,7 +181,8 @@ export function TimerTab() {
             ))}
           </div>
         )}
-        <div className="length-grid">
+        {/* The presets answer this for most people. The separate fields open with Custom, or when no preset matches. */}
+        <div className="length-grid" hidden={(t.mode === "pomodoro" || t.mode === "animedoro") && preset !== "custom"}>
           {t.mode === "5217" ? (
             <span className="muted">Fixed at 52 minutes of focus and 17 of rest.</span>
           ) : (

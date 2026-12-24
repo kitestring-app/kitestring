@@ -1,0 +1,81 @@
+/* The drawn backdrops of Companion, Sunrise and Sweet Tape. Markup is LookBackdrop in Look.tsx.
+   Nothing here animates by itself. `--session` (0 to 1) moves the light in whole percents as a focus block runs. */
+
+/* ---- Companion: a valley in cut paper, with somebody home. ---- */
+.look-bg-companion {
+  --v-sky-top: #fbf6ee; --v-sky-low: #f7e6d3; --v-sun: #eeb792;
+  --v-far: #f0dfca; --v-mid: #dfdcc4; --v-near: #cddccb; --v-tree: #9db8a0; --v-wall: #fbf3e6; --v-roof: #c4615a; --v-window: #8a5a48; --v-shade: rgb(42 19 10 / 20%);
+}
+html.paper-dark .look-bg-companion {
+  --v-sky-top: #171319; --v-sky-low: #2e222a; --v-sun: #b9a084;
+  --v-far: #41323a; --v-mid: #35323a; --v-near: #22302c; --v-tree: #4b5f55; --v-wall: #6a5552; --v-roof: #8f4f47; --v-window: #ffc673; --v-shade: rgb(8 4 8 / 50%);
+}
+.valley-sun { fill: var(--v-sun); translate: 0 calc(var(--session, 0) * 380px); }
+html.paper-dark .valley-sun circle:not(:last-child) { opacity: .07; }
+.look-bg-companion, .look-bg-sunrise { transition: opacity .6s ease; }
+:root[data-focus-quiet] :is(.look-bg-companion, .look-bg-sunrise) { opacity: .42; }
+
+/* ---- Sunrise: the sun comes up out of the water. ---- */
+.look-bg-sunrise {
+  --sr-sea-h: 122px; --sr-climb: -230px; --sr-sun: #ffb679; --sr-ring: rgb(255 160 84 / 26%); --sr-sea: #ffd2a4; --sr-edge: #fff3df;
+  background: linear-gradient(#fff6e8, #ffe6c6 calc(100% - var(--sr-sea-h)));
+}
+html.paper-dark .look-bg-sunrise {
+  --sr-sun: #c4532b; --sr-ring: rgb(214 92 48 / 17%); --sr-sea: #2b1419; --sr-edge: #b8562c;
+  background: linear-gradient(#1c1220, #3a1a20 55%, #6a2c1f calc(100% - var(--sr-sea-h)));
+}
+.look-bg-sunrise > span { position: absolute; display: block; }
+.sr-place { left: 80%; bottom: var(--sr-sea-h); width: 0; height: 0; }
+.sr-sun {
+  position: absolute; left: -140px; top: -76px; width: 280px; height: 280px; border-radius: 50%; background: var(--sr-sun);
+  box-shadow: 0 0 0 40px var(--sr-ring), 0 0 0 88px var(--sr-ring); translate: 0 calc(var(--session, 0) * var(--sr-climb));
+}
+.sr-sea { inset: auto 0 0; height: var(--sr-sea-h); background: var(--sr-sea); border-top: 2px solid var(--sr-edge); }
+.sr-glints i { position: absolute; height: 4px; border-radius: 4px; background: var(--sr-sun); opacity: .75; }
+.sr-glints i:nth-child(1) { width: 190px; left: -95px; top: 6px; } .sr-glints i:nth-child(2) { width: 104px; left: -64px; top: 14px; } .sr-glints i:nth-child(3) { width: 40px; left: 52px; top: 14px; }
+
+/* ---- Sweet Tape: a scrapbook page held by strips of washi tape. Coral is kept for the one thing to press. ---- */
+:root:root[data-look="sweet-tape"] { --sel: #F7D000; --tile-on: #F7D000; --torn: polygon(0 6%, 5px 0, calc(100% - 4px) 0, 100% 14%, calc(100% - 5px) 30%, 100% 48%, calc(100% - 4px) 66%, 100% 84%, calc(100% - 6px) 100%, 4px 100%, 0 86%, 5px 68%, 0 50%, 4px 30%); }
+.look-bg-sweet-tape { background: var(--bg); }
+.washi { position: absolute; display: block; width: 420px; height: 58px; filter: drop-shadow(0 2px 2px rgb(47 30 20 / 20%)); }
+.washi i {
+  position: absolute; inset: 0; opacity: .9; clip-path: var(--torn);
+  background: linear-gradient(rgb(255 255 255 / 34%), transparent 16% 84%, rgb(0 0 0 / 7%)), var(--print, none), var(--tape);
+}
+.washi-sky { --tape: #8fdcfb; --print: radial-gradient(circle, rgb(255 255 255 / 85%) 5px, transparent 5.6px) 0 0 / 29px 29px; right: -170px; top: 30%; rotate: -38deg; }
+.washi-yellow { --tape: #f9dc3c; --print: repeating-linear-gradient(115deg, rgb(255 255 255 / 55%) 0 9px, transparent 9px 24px); right: -210px; top: 43%; rotate: 24deg; }
+.washi-pink { --tape: #ffb9c9; --print: repeating-linear-gradient(90deg, rgb(255 255 255 / 60%) 0 3px, transparent 3px 15px); left: -200px; top: 50%; rotate: 33deg; }
+.washi-lime { --tape: #cdee7a; --print: conic-gradient(rgb(255 255 255 / 50%) 25%, transparent 0 50%, rgb(255 255 255 / 50%) 0 75%, transparent 0) 0 0 / 29px 29px; left: -230px; top: 65%; rotate: -21deg; }
+/* At night the tape is darker, not see-through: blended over the dark page it went muddy and glowed where two strips cross. */
+html.paper-dark .washi { filter: brightness(.6) drop-shadow(0 2px 3px rgb(0 0 0 / 50%)); }
+.washi i { opacity: 1; }
+:root[data-focus-quiet] .look-bg-sweet-tape { opacity: .16; }
+@media (max-width: 1099px) { .washi { width: 330px; height: 44px; } }
+@media (max-width: 800px) { .washi { display: none; } }
+
+/* Start is a strip of coral tape. The shape is on ::before, so the keyboard focus ring is not cut off. */
+:root:root:root:root[data-look="sweet-tape"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { background: transparent; border-color: transparent; box-shadow: none; isolation: isolate; filter: drop-shadow(0 3px 2px rgb(90 30 15 / 26%)); }
+:root:root:root:root[data-look="sweet-tape"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--torn);
+  background: linear-gradient(rgb(255 255 255 / 26%), transparent 14% 86%, rgb(0 0 0 / 9%)), repeating-linear-gradient(115deg, rgb(255 255 255 / 13%) 0 10px, transparent 10px 26px), var(--tape-coral);
+}
+:root:root:root[data-look="sweet-tape"] .focus-center:not(.is-running) .tabs button[aria-pressed="true"] { background: var(--tape-yellow); color: #2f2f2f; }
+:root:root[data-look="sweet-tape"] .headline.task::after { left: 0; right: 0; bottom: -5px; height: 7px; clip-path: none; rotate: -.4deg; background: var(--tape-yellow); opacity: .85; border-radius: 0; }
+:root:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast)::before, :root:root:root[data-look="sweet-tape"] .card::before {
+  width: 92px; height: 24px; top: -13px; opacity: 1; box-shadow: none; clip-path: var(--torn);
+  background: linear-gradient(rgb(255 255 255 / 34%), transparent 18% 82%, rgb(0 0 0 / 8%)), repeating-linear-gradient(115deg, rgb(255 255 255 / 45%) 0 6px, transparent 6px 16px), #8fdcfb;
+}
+:root:root:root[data-look="sweet-tape"] .card:nth-of-type(even)::before { background-color: #ffb9c9; }
+
+@media (max-width: 700px) { .look-bg-sunrise { --sr-climb: -40px; } }
+/* An open panel moves the timer to the right, onto the sun and the tape, so they leave while it is open. */
+.valley-sun, .sr-place, .washi { transition: opacity .25s ease; }
+#root:has(> .panel:not([hidden]):not(.alarm-toast)) :is(.valley-sun, .sr-place, .washi) { opacity: 0; }
+:root:root:root[data-look="companion"] .sounds-panel { background: var(--surface-solid); }
+.reduce-motion :is(.look-bg, .valley-sun, .sr-place, .washi) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .look-bg, .valley-sun, .sr-place, .washi { transition: none; } }
+
+/* Settled, Pause stays a strip of tape, only paler. It turned into a grey box with two outlines. */
+:root:root:root:root[data-look="sweet-tape"][data-focus-quiet] .focus-center .controls .iconbtn.primary { background: transparent; border-color: transparent; box-shadow: none; isolation: isolate; opacity: .6; }
+:root:root:root:root[data-look="sweet-tape"][data-focus-quiet] .focus-center .controls .iconbtn.primary::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--torn); background: color-mix(in srgb, var(--fg) 20%, var(--bg)); }
+:root:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"] { border-bottom-color: transparent; }

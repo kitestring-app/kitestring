@@ -11,6 +11,7 @@
 /* Nunito, SIL Open Font License 1.1 (public/fonts/Nunito-OFL.txt). Bundled; Chromium has no ui-rounded. */
 @font-face { font-family: "Newsreader App"; src: url("/fonts/newsreader-latin.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "Newsreader App"; src: url("/fonts/newsreader-latin-italic.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
+@font-face { font-family: "Sketch Digits"; src: url("/fonts/sketch-digits.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; unicode-range: U+30-3A; }
 @font-face { font-family: "Nunito App"; src: url("/fonts/nunito-latin.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
 :root {
   /* Stacking order, lowest first. Popovers always clear the Mac drag strip. */
@@ -18,7 +19,7 @@
   /* Classic: the original dark navy glass, polished. */
   --state-focus: #8b6dff; --state-break: #3fbf8f; --state-long: #5a9cff; --state-ink: #ffffff;
   --bg: #0b0c18;
-  --on-bg: #f4f2fb; --on-bg-dim: rgb(244 242 251 / 78%); --on-bg-faint: rgb(244 242 251 / 60%);
+  --on-bg: #f4f2fb; --on-bg-dim: rgb(244 242 251 / 84%); --on-bg-faint: rgb(244 242 251 / 60%);
   --on-bg-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 18px rgb(0 0 0 / 35%); --dot-shadow: 45;
   --fg: #f4f2fb; --fg-dim: #c9c7d6; --fg-faint: #bfbdce;
   --surface: rgb(18 20 38 / 78%); --surface-hover: rgb(52 56 79 / 92%);
@@ -74,7 +75,7 @@
 :root[data-look="sketch"] {
   --state-focus: #f2b63c; --state-break: #5e9a6c; --state-long: #3f5fa8; --state-ink: #33302b;
   --bg: #faf5ea;
-  --on-bg: #33302b; --on-bg-dim: #6f685f; --on-bg-faint: #5f584e; --on-bg-shadow: none; --dot-shadow: 0;
+  --on-bg: #33302b; --on-bg-dim: #565047; --on-bg-faint: #5f584e; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #33302b; --fg-dim: #6a6359; --fg-faint: #625a4c;
   --surface: #fffdf6; --surface-hover: #fff6dc;
   --surface-strong: #fffdf6; --surface-sunk: #f7f0e1; --surface-solid: #fffdf6;
@@ -171,9 +172,9 @@
   --scrim: none;
   --radius: 6px; --r-ctl: 4px; --r-seg: 4px;
   --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --display: ui-serif, "Iowan Old Style", "Baskerville", "Palatino Linotype", "Palatino", "Georgia", serif;
+  --display: "Newsreader App", "Iowan Old Style", "Palatino", Georgia, serif;
   --timer-font: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, monospace;
-  --timer-weight: 600; --timer-track: 0.06em; --headline-weight: 600; --icon-stroke: 1.6;
+  --timer-weight: 600; --timer-track: -0.05em; --headline-weight: 600; --icon-stroke: 1.6;
   --press: translateY(1px);
   --board-dark: #1E3B2F; --board-light: #EFE6D2; --board-square: rgb(30 59 47 / 10%); --board-line: rgb(20 28 23 / 12%);
   --brass-hi: #E4C884; --brass-lo: #8A6B2F; --rank-line: rgb(20 28 23 / 12%);
@@ -250,19 +251,19 @@ html.paper-dark[data-look="companion"] {
 }
 html.paper-dark[data-look="sunrise"] {
   --state-focus: #ff9a52; --state-break: #6cc79c; --state-long: #97adf0; --state-ink: #24180f;
-  --bg: #24180f;
+  --bg: #22130f;
   --on-bg: #fff1e0; --on-bg-dim: #e2cdb3; --on-bg-faint: #d1b99c; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #fff1e0; --fg-dim: #dfc9ae; --fg-faint: #cfb698;
-  --surface: #33241a; --surface-hover: #3e2d20;
-  --surface-strong: #33241a; --surface-sunk: #2b1e15; --surface-solid: #33241a;
-  --canvas: #2a1d13;
-  --line: #45321f;
-  --shadow: 0 4px 0 #170f09; --shadow-lg: 0 8px 0 #170f09;
+  --surface: #3a211a; --surface-hover: #482b22;
+  --surface-strong: #3a211a; --surface-sunk: #2d1913; --surface-solid: #3a211a;
+  --canvas: #281611;
+  --line: #553327;
+  --shadow: 0 4px 0 #140907; --shadow-lg: 0 8px 0 #140907;
   --accent: #ff9a52; --accent-fg: #24180f; --accent-soft: rgb(255 154 82 / 18%); --accent-ink: #ffb27a;
   --sel: #ff9a52; --sel-fg: #24180f; --ring: #ffb27a;
-  --sunrise-ledge: #170f09;
-  --tile: #3a2a1d; --tile-on: #ff9a52; --tile-on-fg: #24180f; --tile-icon: #ffb27a;
-  --track: #4a3522; --progress: #ff9a52;
+  --sunrise-ledge: #140907;
+  --tile: #452a21; --tile-on: #ff9a52; --tile-on-fg: #24180f; --tile-icon: #ffb27a;
+  --track: #573529; --progress: #ff9a52;
   --good: #7fd3a8; --warn: #f2c46e; --danger: #f49379; --danger-bg: #3d2117; --danger-fg: #ffd6c9;
   color-scheme: dark;
 }
@@ -288,9 +289,9 @@ html.paper-dark[data-look="chessboard"] {
   --scrim: none;
   --radius: 6px; --r-ctl: 4px; --r-seg: 4px;
   --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --display: ui-serif, "Iowan Old Style", "Baskerville", "Palatino Linotype", "Palatino", "Georgia", serif;
+  --display: "Newsreader App", "Iowan Old Style", "Palatino", Georgia, serif;
   --timer-font: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, monospace;
-  --timer-weight: 600; --timer-track: 0.06em; --headline-weight: 600; --icon-stroke: 1.6;
+  --timer-weight: 600; --timer-track: -0.05em; --headline-weight: 600; --icon-stroke: 1.6;
   --press: translateY(1px);
   --board-dark: #1E3B2F; --board-light: #EFE6D2; --board-square: rgb(239 230 210 / 10%); --board-line: rgb(239 230 210 / 14%);
   --brass-hi: #E4C884; --brass-lo: #C6A15B; --rank-line: rgb(239 230 210 / 14%);
@@ -298,22 +299,22 @@ html.paper-dark[data-look="chessboard"] {
 }
 
 html.paper-dark[data-look="sweet-tape"] {
-  --state-focus: #FF9A7A; --state-break: #D4FF5A; --state-long: #F7D000; --state-ink: #0E1A10;
-  --bg: #0E1A10;
+  --state-focus: #FF9A7A; --state-break: #D4FF5A; --state-long: #F7D000; --state-ink: #1D1722;
+  --bg: #1D1722;
   --on-bg: #F6EFDE; --on-bg-dim: #D4D0C0; --on-bg-faint: #B8B4A0; --on-bg-shadow: none; --dot-shadow: 0;
   --fg: #F6EFDE; --fg-dim: #D0CCB8; --fg-faint: #B8B4A0;
-  --surface: #1A2A1C; --surface-hover: #243426;
-  --surface-strong: #1A2A1C; --surface-sunk: #142016; --surface-solid: #1A2A1C;
-  --canvas: #0E1A10;
+  --surface: #2C2332; --surface-hover: #392E40;
+  --surface-strong: #2C2332; --surface-sunk: #241C2A; --surface-solid: #2C2332;
+  --canvas: #1D1722;
   --border: transparent; --line: rgb(246 239 222 / 12%);
   --blur: none; --blur-strong: none;
   --highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
   --shadow: var(--highlight), 0 8px 22px -16px rgb(0 0 0 / 60%);
   --shadow-lg: var(--highlight), 0 24px 50px -30px rgb(0 0 0 / 70%);
-  --accent: #FF9A7A; --accent-fg: #0E1A10; --accent-soft: rgb(255 154 122 / 18%); --accent-ink: #F6EFDE;
-  --sel: #FF9A7A; --sel-fg: #0E1A10; --ring: #50CBFF;
-  --tile: #243426; --tile-border: transparent; --tile-on: #FF9A7A; --tile-on-fg: #0E1A10; --tile-icon: #D0CCB8;
-  --track: #243426; --progress: #FF9A7A;
+  --accent: #FF9A7A; --accent-fg: #1D1722; --accent-soft: rgb(255 154 122 / 18%); --accent-ink: #F6EFDE;
+  --sel: #FF9A7A; --sel-fg: #1D1722; --ring: #50CBFF;
+  --tile: #392E40; --tile-border: transparent; --tile-on: #FF9A7A; --tile-on-fg: #1D1722; --tile-icon: #D0CCB8;
+  --track: #392E40; --progress: #FF9A7A;
   --good: #7FD3A8; --warn: #F2C46E; --danger: #F49379; --danger-bg: #3D2117; --danger-fg: #FFD6C9;
   --scrim: none;
   --radius: 24px; --r-ctl: 16px; --r-seg: 999px;

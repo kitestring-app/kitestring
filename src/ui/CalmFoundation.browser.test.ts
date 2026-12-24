@@ -115,24 +115,22 @@ describe.skipIf(!chromePath || process.env.CALM_BROWSER !== "1")("Calm foundatio
     expect(layout.creditsRight).toBeCloseTo(1418, 0);
   });
 
-  it("focus actions share one column, and Start/Pause stays on the timer's centre line once a block runs", async () => {
+  it("focus actions share the timer's centre line, with the two extras mirrored around Start", async () => {
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await waitFor("document.querySelector('.controls.idle .controls-more-toggle')");
-    const measure = `(() => {
+    const idle = await evaluate(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      const center = selector => { const r = rect(selector); return r.x + r.width / 2 };
-      const rows = ['.next-action-buttons', '.controls', '.tiny-chip'].map(rect);
-      const gaps = rows.slice(1).map((row, i) => Math.round(row.top - rows[i].bottom));
-      const extras = ['.next-action-leave', '.controls-more-toggle'].map(rect);
-      return { axis: center('.time-display'), primary: center('.controls .iconbtn.primary'), widths: rows.map(r => Math.round(r.width)), gaps,
-        extraLeft: extras.map(r => Math.round(r.left)), extraSize: extras.map(r => [Math.round(r.width), Math.round(r.height)].join('x')) };
-    })()`;
-    const idle = await evaluate(measure);
-    expect(Math.abs(idle.primary - idle.axis)).toBeLessThan(1);
-    expect(new Set(idle.widths).size).toBe(1);
-    expect(new Set(idle.gaps).size).toBe(1);
-    expect(new Set(idle.extraLeft).size).toBe(1);
-    expect(new Set(idle.extraSize).size).toBe(1);
+      const center = r => r.x + r.width / 2, middle = r => r.y + r.height / 2;
+      const start = rect('.controls .iconbtn.primary'), leave = rect('.next-action-leave'), more = rect('.controls-more-toggle');
+      return { axis: center(rect('.time-display')), rows: [start, rect('.next-action-buttons'), rect('.tiny-chip')].map(center),
+        gaps: [start.left - leave.right, more.left - start.right], middles: [leave, more].map(r => middle(r) - middle(start)),
+        sizes: [leave, more].map(r => [Math.round(r.width), Math.round(r.height)].join('x')) };
+    })()`);
+    for (const row of idle.rows) expect(Math.abs(row - idle.axis)).toBeLessThan(1);
+    expect(idle.gaps[0]).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(idle.gaps[0] - idle.gaps[1])).toBeLessThan(1);
+    for (const offset of idle.middles) expect(Math.abs(offset)).toBeLessThan(1);
+    expect(new Set(idle.sizes).size).toBe(1);
     await evaluate("import('/src/state/timer.ts').then(t => t.timerActions.start())");
     await waitFor("document.querySelector('.controls:not(.idle) .controls-before .iconbtn')");
     const running = await evaluate("(() => { const c = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.x + r.width / 2 }; return { axis: c('.time-display'), primary: c('.controls .iconbtn.primary'), before: document.querySelectorAll('.controls-before > *').length, after: document.querySelectorAll('.controls-after > *').length } })()");

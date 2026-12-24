@@ -16,8 +16,8 @@ function fixture() {
     setBounds(b) { this.bounds = b; }
     getBounds() { return this.bounds; }
     isVisible() { return this.shown; }
-    showInactive() { this.shown = true; }
-    hide() { this.shown = false; }
+    showInactive() { this.shown = true; this.orders = (this.orders ?? 0) + 1; }
+    hide() { this.shown = false; this.orders = (this.orders ?? 0) + 1; }
     isDestroyed() { return this.destroyed; }
     destroy() { this.destroyed = true; this.emit('closed'); }
     loadURL(url) { this.loaded = url; return Promise.resolve(); }
@@ -42,6 +42,7 @@ test('opens only while live and enabled, never focusable, over every Space and f
   const [w] = h.windows;
   assert.equal(w.loaded, ISLAND_URL);
   assert.equal(w.options.focusable, false);
+  assert.equal(w.options.type, 'panel', 'a panel is what floats over another app in full screen');
   assert.equal(w.options.transparent, true);
   assert.deepEqual(w.level, [true, 'status']);
   assert.deepEqual(w.spaces, [true, { visibleOnFullScreen: true, skipTransformProcessType: true }]);
@@ -149,6 +150,9 @@ test('steps aside while the main window is in front and returns when it leaves',
   assert.equal(w.shown, false, 'never flashes over its own app');
   h.island.setCovered(false);
   assert.equal(w.shown, true);
+  const orders = w.orders;
+  for (let tick = 0; tick < 5; tick++) h.island.setWanted(true);
+  assert.equal(w.orders, orders, 'the timer feed does not re-order the window every second');
   h.island.setCovered(true);
   assert.equal(w.shown, false);
   assert.equal(w.destroyed, false, 'kept loaded so it is back at once');
@@ -194,4 +198,19 @@ test('remembers the dragged spot across launches and ignores a damaged file', ()
   assert.deepEqual(make().w.bounds, { width: 240, height: 44, x: 636, y: 31 });
   fs.writeFileSync(file, 'not json');
   assert.deepEqual(make().w.bounds, { width: 240, height: 44, x: 636, y: 31 });
+});
+
+test('shows as soon as it is ready when nothing covers it, and other platforms get an ordinary window', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  assert.equal(w.shown, false);
+  w.emit('ready-to-show');
+  assert.equal(w.shown, true);
+  const windows = [];
+  class Plain extends EventEmitter { constructor(o) { super(); this.options = o; windows.push(this); this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} }); }
+    setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} isDestroyed() { return false; } loadURL() { return Promise.resolve(); } }
+  const other = createIsland({ BrowserWindow: Plain, screen: h.screen, platform: 'linux' });
+  other.setEnabled(true); other.setWanted(true);
+  assert.equal('type' in windows[0].options, false);
 });

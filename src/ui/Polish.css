@@ -13,15 +13,23 @@
 
 /* ---- 2. The Sounds list ends in a fade, never through the middle of a row of labels. ---- */
 .sounds-panel .panel-body {
-  padding-bottom: 40px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+  padding-bottom: 30px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 
 /* ---- 3. On Focus the island does not repeat the big timer and its Start button. ----
    Its music half stays. The timer half comes back whenever a panel has taken the focus column's place. */
-#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus :is(.island-timer, .island-sep) { display: none; }
-#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus:not(:has(.island-audio)) { visibility: hidden; }
+.island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer) .island :is(.island-timer, .island-sep) { display: none; }
+.island.island-on-focus:not(:has(.island-audio)), #root:has(.ambient-timer) .island:not(:has(.island-audio)) { visibility: hidden; }
+@media (max-width: 1499px) {
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus { visibility: visible; }
+}
+@media (max-width: 1099px) {
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus { visibility: visible; }
+}
 
 /* ---- 4. A running block goes quiet after a few seconds without the pointer or keyboard. ----
    The time, the task and the round markers stay. Everything else steps back and returns on any movement. */
@@ -77,20 +85,7 @@ html.paper-dark .look-bg-chessboard { --cb-rule: rgb(239 230 210 / 3.5%); --cb-g
 @media (max-width: 1000px) { :root[data-look="chessboard"] .face-clock .clock-art { display: none; } }
 #root:has(> .panel:not([hidden]):not(.alarm-toast)) .face-clock .clock-art { display: none; }
 
-/* ---- 8. Sweet Tape: the tape sits on the page edges, clear of every control. ---- */
-.look-bg-sweet-tape .tape-roll-corner { display: none; }
-.look-bg-sweet-tape, html.paper-dark .look-bg-sweet-tape {
-  background-image:
-    linear-gradient(var(--tape-yellow, #F7D000), var(--tape-yellow, #F7D000)),
-    linear-gradient(var(--tape-sky, #50CBFF), var(--tape-sky, #50CBFF)),
-    linear-gradient(var(--tape-coral, #FF7B5F), var(--tape-coral, #FF7B5F)),
-    radial-gradient(ellipse 60% 50% at 50% 48%, var(--st-glow) 0 55%, transparent 100%);
-  background-size: 100% 5px, 100% 5px, 100% 6px, 100% 100%;
-  background-position: 0 0, 0 5px, 0 100%, 0 0;
-  background-repeat: no-repeat;
-}
-.look-bg-sweet-tape { --st-glow: #FDF7ED; }
-html.paper-dark .look-bg-sweet-tape { --st-glow: #112016; }
+/* ---- 8. Sweet Tape ---- */
 /* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone. */
 :root[data-look="sweet-tape"] .face-tape .hero-art { display: none; }
 
@@ -98,14 +93,6 @@ html.paper-dark .look-bg-sweet-tape { --st-glow: #112016; }
 html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 62%), rgb(246 244 250 / 68%)); }
 
 /* ---- 10. Night paper keeps the drawing: the shapes hold their own colour instead of sinking into brown. ---- */
-html.paper-dark .look-bg-companion .pb-sun { fill: #4a2c26; }
-html.paper-dark .look-bg-companion .pb-hill { fill: #2c2320; }
-html.paper-dark .look-bg-companion .pb-meadow { fill: #22332b; }
-html.paper-dark .look-bg-sunrise .pb-paper { fill: #1f150e; }
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #33200f; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #4a2a10; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #6b3a12; }
-html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 
 /* ---- 11. The Chess rhythm suggestion belongs to the Chessboard look; its 45 · 12 chip stays in every look. ---- */
 :root:not([data-look="chessboard"]) #chess-rhythm { display: none; }
@@ -119,7 +106,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 :root:root:root .focus-center .tiny-chip .btn {
   background: transparent; background-image: none; border-color: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
-  color: color-mix(in srgb, var(--on-bg) 66%, transparent); font-weight: 550; text-shadow: none;
+  color: color-mix(in srgb, var(--on-bg) 84%, transparent); font-weight: 550; text-shadow: none;
 }
 :root:root:root .focus-center > .next-action .next-action-buttons > .btn::before,
 :root:root:root .focus-center > .next-action .next-action-buttons > .btn::after,
@@ -134,7 +121,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
   :root:root:root .focus-center .tiny-chip:hover .btn { color: var(--on-bg); }
 }
 /* The quote is an aside: clear of the last action, and lighter than it. */
-.focus-center > .quote { margin-top: clamp(18px, 4dvh, 40px); opacity: .7; }
+.focus-center > .quote { margin-top: clamp(18px, 4dvh, 40px); }
 
 /* ---- 13. Once a block has started, Pause is the one filled control. Everything beside it is the same quiet
    round button, whether it holds a glyph or the word Stop. ---- */
@@ -143,7 +130,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
   width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 999px;
   background: transparent; background-image: none; border-color: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
-  color: color-mix(in srgb, var(--on-bg) 70%, transparent);
+  color: color-mix(in srgb, var(--on-bg) 84%, transparent);
 }
 :root:root:root .focus-center .controls .controls-side > .btn { width: auto; padding-inline: 12px; font-weight: 600; font-size: 13px; }
 :root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn)::before,
@@ -181,16 +168,6 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 .task-row .task-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; box-shadow: none; }
 .tasks-progress[aria-valuenow="0"] { display: none; }
 
-/* ---- 16. Sounds: tiles short enough that five rows fit a laptop window, so no row is cut. ---- */
-@media (min-width: 701px) {
-  .sounds-panel .sound-tile { min-height: 0; }
-  .sounds-panel .sound-tile .sound-toggle { min-height: 70px; padding-block: 9px; gap: 4px; }
-}
-
-/* ---- 17. Number fields use the app's own look in every theme: no browser steppers. Arrow keys still step. ---- */
-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-@media (min-width: 701px) { .sounds-panel .sounds-grid { gap: 8px; } }
 /* The timer is already hidden behind this panel below 1500px, so the panel takes the whole row and every sound shows. */
 @media (min-width: 701px) and (max-width: 1499px) { .panel.wide.sounds-panel { width: calc(100vw - 44px); } }
 
@@ -213,26 +190,458 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 /* While a blank row is waiting for its name, the Add task button would only offer the same thing twice. */
 .tasks-panel:has(.task-title:placeholder-shown) .tasks-add { display: none; }
 
-/* ---- 20. Companion: the sun steps aside when a panel moves the timer over it. ---- */
-.look-bg-companion .pb-sun { transition: opacity .3s ease; }
-:root:has(#root > .panel:not([hidden]):not(.alarm-toast)) .look-bg-companion .pb-sun { opacity: 0; }
-.reduce-motion .look-bg-companion .pb-sun { transition: none; }
-@media (prefers-reduced-motion: reduce) { .look-bg-companion .pb-sun { transition: none; } }
 
-/* ---- 21. Sunrise at night: the sun still glows from below, ember to amber, and the two moons stay faint. ---- */
-html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #2e1a0c; }
-html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #5a2d0e; }
-html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #a4541a; }
-html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 
-/* ---- 22. Sound tiles share one height and one icon line, whether the name takes one line or two. ---- */
+/* ==== Round 4 ==== */
+
+/* ---- 22. Sounds: one row per kind, its name on the left, compact tiles beside it. ---- */
+.sounds-groups { display: grid; gap: 12px; }
+.sounds-group { display: grid; gap: 8px; }
+.sounds-group h3 { margin: 0; font: 650 13px/1.3 var(--ui); color: var(--fg-dim); }
 @media (min-width: 701px) {
-  .sounds-panel .sound-tile .sound-toggle { height: 76px; min-height: 76px; justify-content: flex-start; padding-top: 12px; }
-  .sounds-panel .sound-tile .sound-toggle b { font-size: 12.5px; line-height: 1.15; }
+  .sounds-group { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+  .sounds-group + .sounds-group { border-top: 1px solid var(--line); padding-top: 12px; }
+  .sounds-group h3 { padding-top: 11px; }
+  .sounds-panel .sounds-grid { grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)); gap: 6px; }
+  .sounds-panel .sound-toggle { flex-direction: row; justify-content: flex-start; min-height: 38px; gap: 9px; padding: 6px 12px; text-align: left; }
+  .sounds-panel .sound-emoji svg { width: 18px; height: 18px; }
+  .sounds-panel .sound-toggle b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sounds-panel .sound-note { position: static; margin-left: auto; }
+  .sounds-panel .sound-tile, .sounds-panel .sound-tile::before { border-radius: min(var(--r-ctl), 11px); }
+  .sounds-panel .sound-volume { padding: 0 12px 8px; }
 }
-.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear)) { display: none; }
+.sounds-panel .sound-tile.sound-mix { background: var(--accent-soft); }
 
-/* ---- 23. Glass in the light scheme: a dark wallpaper is lifted and kept colourful under a thinner veil,
-   so the page reads as tinted daylight instead of grey. ---- */
-html.theme-forced.theme-light.wallpaper-light[data-look="glass"] .bg { filter: brightness(1.45) saturate(1.4); }
-html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(250 248 255 / 46%), rgb(250 248 255 / 54%)); }
+/* ---- 23. The rows around Start hug their labels: an icon always sits against the words it belongs to. ---- */
+@media (min-width: 701px) {
+  :root:root .focus-center .tiny-chip { width: fit-content; margin-inline: auto; }
+  :root:root .focus-center .tiny-chip .btn:first-child { flex: 0 1 auto; padding-inline: 14px 4px; }
+  :root:root .focus-center .tiny-chip .tiny-menu-toggle { width: 28px; padding-right: 6px; }
+  :root:root .focus-center > .next-action .next-action-buttons { width: fit-content; }
+  :root:root .focus-center > .next-action .next-action-buttons > .btn:not(.next-action-leave) { flex: 0 1 auto; padding-inline: 14px; }
+  :root:root .focus-center > .next-action .next-action-buttons-closeout > .next-action-leave { left: calc(100% + 2px); }
+}
+/* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
+   stack. It stays in the tab order and shows itself when a keyboard reaches it. */
+@media (min-width: 701px) {
+  .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  /* "Leave a next step" mirrors More on the other side of Start. */
+  :root:root .focus-center:not(.is-running):has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+}
+/* The question looks like the field it is. */
+.headline-ask { cursor: text; }
+
+/* The quote belongs to the page, not to the stack of actions: on a full window it rests on the bottom line. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .focus-center > .quote { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); margin: 0; width: min(680px, 48vw); max-width: none; font-size: 13px; line-height: 1.45; }
+  .focus-center > .quote cite { font-size: 12px; margin-top: 2px; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .focus-center > .quote { visibility: hidden; }
+}
+
+/* ---- 24. During a block the segment tabs are words, never a faded fill. ---- */
+:root:root:root:not([data-focus-quiet]) .focus-center.is-running .tabs { opacity: .62; }
+:root:root:root .focus-center.is-running .tabs button, :root:root:root .focus-center.is-running .tabs button[aria-pressed="true"] { background: transparent; background-image: none; box-shadow: none; color: var(--on-bg); transform: none; }
+:root:root:root .focus-center.is-running .tabs button::before, :root:root:root .focus-center.is-running .tabs button::after { display: none; }
+
+/* ---- 25. Home: the digits are centred on the page and AM/PM hangs off them. ---- */
+@media (min-width: 701px) {
+  .clock-row { gap: 0; }
+  .clock-row .ampm { width: 0; white-space: nowrap; text-indent: .5em; }
+}
+
+/* ---- 26. One selected colour per look, everywhere something can be selected. ---- */
+:root:root { --tile-on: var(--sel); --tile-on-fg: var(--sel-fg); }
+:root:root:root .drawer :is(.btn, .seg button, .segmented button, .quick-picks button)[aria-pressed="true"],
+:root:root:root .sounds-categories .btn[aria-pressed="true"] { background: var(--sel); background-image: none; color: var(--sel-fg); border-color: transparent; box-shadow: none; }
+
+/* ---- 27. Settings: one chip shape, no orphan chips, and an off switch that looks off. ---- */
+.drawer .quick-picks button { min-width: 38px; height: 32px; padding-inline: 8px; border-radius: calc(var(--r-ctl) - 4px); }
+.drawer .length-field .quick-picks { gap: 4px; }
+@media (min-width: 701px) { .length-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } }
+.switch:not(:checked)::after { background: color-mix(in srgb, var(--fg) 62%, var(--surface-solid)); box-shadow: none; transform: scale(.86); }
+
+/* ---- 28. Classic has its own page: one violet lamp in a navy room, or on lavender paper by day.
+   Only the stock wallpaper changes. Any other wallpaper a person picked is drawn as it is. ---- */
+/* ---- 29. Glass by day: the same four lights on a bright page, so ink stays dark on light and panes have colour behind them. ---- */
+html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 80%), rgb(246 244 250 / 84%)); }
+html.theme-forced.theme-light:is([data-look="glass"], [data-look="classic"]) .bg[data-look-art] ~ .scrim { background: none; }
+
+/* ---- 31. Sketchbook: panels and cards are drawn by hand, corners included. ---- */
+:root[data-look="sketch"] :is(.card, .panel, .sound-tile, .iconbtn, .seg, .btn.small, .focus-center .controls .iconbtn.primary)::before { border-radius: 22px 9px 19px 11px / 10px 21px 9px 18px; }
+:root[data-look="sketch"] .drawer :is(select.input, .num-field) { border: 1.6px solid var(--ink); border-radius: 13px 8px 12px 9px / 9px 12px 8px 13px; }
+
+/* ---- 32. Chessboard: square controls all the way through, and the board's frame around Settings. ---- */
+:root[data-look="chessboard"] :is(.island, .island-btn, .island-dot) { border-radius: 4px; }
+:root[data-look="chessboard"] .switch, :root[data-look="chessboard"] .range { border-radius: 5px; }
+:root[data-look="chessboard"] .switch::after { border-radius: 3px; }
+:root[data-look="chessboard"] .drawer { box-sizing: border-box; border: 6px solid var(--board-dark); }
+html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo); }
+:root:root[data-look="chessboard"] .time-display::before, :root:root[data-look="chessboard"] .time-display::after { display: none; }
+:root:root:is([data-look="chessboard"], [data-look="sweet-tape"]) .focus-center .tabs button { padding-inline: 12px; }
+:root[data-look="chessboard"] select.input { background-image: var(--chevron); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+
+/* ---- 33. Glass by day marks the open Settings page with the same ink pill as every other choice. ---- */
+:root:root.theme-light[data-look="glass"] .drawer nav button.tab[aria-current="true"] { background: var(--sel); color: var(--sel-fg); }
+:root:root.theme-light[data-look="glass"] .drawer nav button.tab[aria-current="true"] svg { color: inherit; }
+/* An empty footer is not a row. */
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear, .tasks-summary)) { display: none; }
+
+/* ---- 34. Small text over the page clears 4.5:1 in every look (measured on the drawn pixels). ---- */
+:root:root:root .focus-center .tiny-chip .tiny-menu-toggle { opacity: 1; }
+:root:root .focus-center > .quote { color: color-mix(in srgb, var(--on-bg) 88%, transparent); }
+:root:root .focus-center > .quote cite { opacity: 1; color: inherit; }
+:root:root[data-look="sketch"] .focus-center .tabs button:not([aria-pressed="true"]) { color: color-mix(in srgb, var(--on-bg) 92%, transparent); opacity: 1; }
+
+/* ==== Round 5 ==== */
+
+/* ---- 35. Sounds opens on a short list beside the timer, not on the whole library over it. ---- */
+.sounds-panel .sounds-categories { margin-top: 16px; }
+.sounds-panel .badge svg { width: 18px; height: 18px; }
+.sound-mix-text { display: grid; gap: 2px; text-align: left; min-width: 0; }
+.sound-mix-text .small { font-size: 12px; color: var(--fg-dim); }
+@media (min-width: 701px) {
+  .sounds-panel.is-quick .sounds-group { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sounds-panel.is-quick .sounds-group + .sounds-group { border-top: 0; padding-top: 4px; }
+  .sounds-panel.is-quick .sounds-group h3 { padding-top: 0; }
+  .sounds-panel.is-quick .sounds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sounds-panel.is-quick .sound-toggle { min-height: 44px; }
+  .sounds-panel.is-quick .sound-mix .sound-toggle { min-height: 62px; }
+}
+.range[style*="--v"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, currentColor var(--v), var(--track) var(--v)); }
+.sounds-master .range[style*="--v"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) var(--v), var(--track) var(--v)); }
+/* One warm fill for every resting tile. The board alternation read as half the sounds being selected. */
+:root[data-look="chessboard"] .sound-tile:not(.active):not(.sound-mix):nth-child(n) { background: var(--board-square); }
+
+/* ---- 36. A new task is one box, in line with the titles above it. The footer only exists when it has something to say. ---- */
+.task-row:has(.task-title:placeholder-shown), .task-row:has(.task-title:placeholder-shown):is(:hover, :focus-within) { background: none; margin-top: 8px; }
+.task-row .task-title:placeholder-shown { min-height: 36px; padding-inline: 12px; border-radius: calc(var(--r-ctl) - 2px); }
+.task-row .task-title:placeholder-shown:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--line); }
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear, .tasks-summary-line)) { display: none; }
+
+/* ---- 37. The running row is even: two quiet controls each side of Pause, and Stop on its own line under it. ---- */
+@media (min-height: 760px) and (min-width: 701px) {
+  .focus-center .controls:not(.idle) { position: relative; }
+  :root:root:root .focus-center .controls:not(.idle) .controls-side > .btn[aria-label="Stop session"] { position: absolute; left: 50%; top: calc(100% + 6px); margin-left: -28px; width: 56px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
+}
+
+/* ---- 38. Settled: the backdrop steps back too. ---- */
+:root[data-look="glass"][data-focus-quiet] .bg { filter: saturate(.7) brightness(.72); }
+:root[data-look="glass"].theme-light[data-focus-quiet] .bg { filter: saturate(.6); }
+
+/* ---- 39. Room between the round markers and the digits. ---- */
+@media (min-height: 760px) and (min-width: 701px) { .focus-center .tallies { margin-bottom: 10px; } }
+.num-field input::-webkit-inner-spin-button, .num-field input::-webkit-outer-spin-button { -webkit-appearance: none; display: none; margin: 0; }
+
+/* ---- 40. Filled buttons carry one edge. The bright inner line showed as a second outline in light schemes. ---- */
+:root:root:root:is(.theme-light, :not(.paper-dark)):not([data-look="glass"]):not([data-look="chessboard"]):not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { --highlight: inset 0 0 0 0 transparent; }
+
+/* ---- 41. Classic: one lamp over a dark desk. Its beam narrows as the block runs. ---- */
+:root[data-look="classic"] { --timer-weight: 650; --lamp: #ffc27a; --lamp-shade: #2b2750; }
+:root[data-look="classic"].theme-light { --lamp: #fffaf0; --lamp-shade: #4b4478; }
+:root[data-look="classic"] :is(.bg, .theme-preview)[data-look-art] { background: linear-gradient(#15142c, #0b0c1a) !important; }
+:root[data-look="classic"].theme-light :is(.bg, .theme-preview)[data-look-art] { background: linear-gradient(#dcd8ec, #e7e4f2) !important; }
+.desk-lamp { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.desk-lamp .lamp-beam { transform-origin: 800px 138px; transform: scaleX(calc(1 - var(--session, 0) * .6)); opacity: calc(1 - var(--session, 0) * .35); filter: blur(26px); }
+.desk-lamp stop { stop-color: var(--lamp); }
+.desk-lamp .lamp-near { stop-opacity: .5; } .desk-lamp .lamp-mid { stop-opacity: .17; } .desk-lamp .lamp-far { stop-opacity: .03; }
+.theme-light .desk-lamp .lamp-near { stop-opacity: 1; } .theme-light .desk-lamp .lamp-mid { stop-opacity: .85; } .theme-light .desk-lamp .lamp-far { stop-opacity: .35; }
+.desk-lamp .lamp-shade { fill: var(--lamp-shade); }
+.desk-lamp .lamp-cord { stroke: var(--lamp-shade); stroke-width: 3; }
+.desk-lamp .lamp-bulb { fill: #fff0d2; }
+
+/* ---- 42. Glass: folds of light with bright edges, so the panes have something to bend. ---- */
+:root[data-look="glass"] :is(.bg, .theme-preview)[data-look-art] { background: url("../assets/glass-night.svg") center / cover no-repeat #070a1c !important; }
+:root[data-look="glass"].theme-light :is(.bg, .theme-preview)[data-look-art] { background: url("../assets/glass-day.svg") center / cover no-repeat #eef3ff !important; }
+
+
+
+/* ---- 45. Sketchbook: fill and ink are one shape, and resting tiles are pencilled, not inked. ---- */
+:root:root:root:root[data-look="sketch"] :is(.btn[aria-pressed="true"], .iconbtn[aria-pressed="true"], .btn.primary),
+:root:root:root:root[data-look="sketch"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { background: transparent; isolation: isolate; }
+:root:root:root:root[data-look="sketch"] :is(.btn[aria-pressed="true"], .iconbtn[aria-pressed="true"], .btn.primary)::before,
+:root:root:root:root[data-look="sketch"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary::before { background: var(--sel); z-index: -1; }
+:root[data-look="sketch"] :is(.sound-tile:not(.active), .sounds-station, .choice)::before { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-look="sketch"] .island { border: 2.2px solid var(--ink); border-radius: 14px 9px 13px 10px / 10px 13px 9px 14px; }
+:root[data-look="sketch"] :is(.island-btn, .island-dot) { border-radius: 9px 7px 8px 6px; }
+
+/* ---- 46. Chessboard: a board under the light, and a clock whose flag hangs from twelve. ---- */
+.look-bg-chessboard, html.paper-dark .look-bg-chessboard {
+  background-image:
+    radial-gradient(ellipse 74% 62% at 50% 46%, var(--cb-light) 0 40%, transparent 100%),
+    repeating-conic-gradient(var(--cb-square) 0 25%, transparent 0 50%);
+  background-size: 100% 100%, 224px 224px;
+  background-position: 0 0, center;
+  background-repeat: no-repeat, repeat;
+}
+.look-bg-chessboard { --cb-light: #f5efe1; --cb-square: rgb(30 59 47 / 11%); }
+html.paper-dark .look-bg-chessboard { --cb-light: #1e3b2f; --cb-square: rgb(239 230 210 / 5%); }
+:root:root[data-look="chessboard"]:not([data-focus-quiet]) .face-clock .clock-art { opacity: .85; }
+:root:root[data-look="chessboard"] .face-clock .clock-dial .dial-flag { transform: none; }
+:root:root[data-look="chessboard"] .face-clock .clock-dial[data-active="false"] .dial-flag { opacity: 0; }
+:root:root[data-look="chessboard"] { --timer-font: "Newsreader App", "Iowan Old Style", Georgia, serif; --timer-track: -0.02em; }
+:root[data-look="chessboard"] .timer { font-variant-numeric: lining-nums tabular-nums; }
+:root[data-look="chessboard"] .tallies .tally svg { width: 22px; height: 22px; }
+:root:root[data-look="chessboard"] .tallies .tally.current::after { display: none; }
+:root[data-look="chessboard"] .focus-center .tabs button[aria-pressed="true"] { text-shadow: none; }
+
+/* ---- 47. Sweet Tape: tape is one clean strip with torn ends, and it holds the cards from outside. ---- */
+:root:root[data-look="sweet-tape"] .focus-center:not(.is-running) .tabs button[aria-pressed="true"] {
+  border-radius: 0; box-shadow: none; padding-inline: 16px;
+  clip-path: polygon(0 8%, 4px 0, calc(100% - 3px) 0, 100% 16%, calc(100% - 4px) 32%, 100% 50%, calc(100% - 3px) 68%, 100% 86%, calc(100% - 5px) 100%, 3px 100%, 0 84%, 4px 66%, 0 48%, 3px 28%);
+}
+:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"]::before,
+:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"]::after { display: none; }
+:root:root[data-look="sweet-tape"] .card::before { top: -8px; left: 28px; width: 62px; height: 17px; transform: rotate(-3deg); clip-path: polygon(0 10%, 3px 0, 100% 0, calc(100% - 3px) 35%, 100% 65%, calc(100% - 3px) 100%, 0 100%, 3px 60%); }
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast)::before, :root:root[data-look="sweet-tape"] .panel .panel-head::after { display: none; }
+:root[data-look="sweet-tape"] :is(.topbar .seg, .island) { border: 1px solid var(--fg); border-radius: 12px; box-shadow: 0 2px 0 var(--accent-soft); }
+:root[data-look="sweet-tape"] .topbar .seg button { border-radius: 9px; }
+@media (min-width: 701px) {
+  .sounds-panel.is-quick .sounds-categories { gap: 5px; flex-wrap: nowrap; }
+  .sounds-panel.is-quick .sounds-categories .btn { padding-inline: 9px; font-size: 12.5px; white-space: nowrap; }
+}
+.length-grid[hidden] { display: none; }
+/* The footer sits on the busiest part of the Glass and Chessboard pages, so it uses the page's full ink there. */
+:root:root:is([data-look="glass"], [data-look="chessboard"]) .bottombar :is(.credits, .credits a, .credits button, a) { color: var(--on-bg); opacity: 1; }
+
+/* ==== Round 6 ==== */
+
+/* ---- 48. Sounds: volume is one line across the panel, and mix tiles share a top edge. ---- */
+.sounds-guide { margin: 12px 0 14px; }
+.sounds-toolbar { flex-wrap: nowrap; }
+.sounds-toolbar > .btn, .sounds-toolbar > .muted { flex: none; }
+.sounds-panel .sounds-master { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; width: auto; margin: 0; }
+.sounds-panel .sounds-master .range { flex: 1; min-width: 60px; margin: 0; order: 1; }
+.sounds-panel .sounds-master output { float: none; order: 2; min-width: 34px; text-align: right; }
+.sounds-toolbar .sounds-mute { align-self: center; }
+@media (min-width: 701px) {
+  .sounds-panel.is-quick .sound-mix .sound-toggle { min-height: 60px; padding-block: 12px; align-items: flex-start; }
+}
+.sound-mix-text .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- 49. The round markers belong to the tabs, not to the digits. ---- */
+@media (min-height: 760px) and (min-width: 701px) { :root .focus-center .tallies { margin: 8px 0 22px; } }
+
+/* ---- 50. Settled means settled: the frame leaves the screen and any movement brings it back. ---- */
+@media (hover: hover) { :root[data-focus-quiet] :is(.topbar, .bottombar) { opacity: 0; } }
+
+/* ---- 51. Glass by day lets the page through, and panes keep the page's colour instead of boosting it. ---- */
+:root[data-look="glass"] { --lg-blur-strong: blur(30px) saturate(135%) brightness(1.02); }
+html.theme-light[data-look="glass"] { --lg-tint-strong: linear-gradient(180deg, rgb(255 255 255 / 58%) 0%, rgb(255 255 255 / 40%) 100%); }
+html.theme-light[data-look="glass"] .panel :is(.sound-tile:not(.active), .btn:not(.primary):not([aria-pressed="true"]), .badge, .iconbtn:not(.primary)) { background: rgb(255 255 255 / 46%); }
+
+/* ---- 52. Settings and Tasks keep one rhythm and one left edge. ---- */
+.drawer .card > h3:not(:first-child) { margin-top: 28px !important; }
+.drawer .card > .segmented + .help, .drawer .card > .choices + .help, .drawer .card .choice-help { margin-top: 12px; }
+.drawer .card > .toggle-row, .drawer .card > .toggle { margin-top: 8px; }
+@media (min-width: 701px) {
+  .tasks-panel .tasks-body { padding: 8px 16px 14px; }
+  .task-main { position: relative; }
+  .task-row .task-drag { position: absolute; left: -18px; padding-inline: 0; }
+  .task-row .task-check { margin-left: 0; }
+}
+
+/* ---- 53. Drawn looks: the frame is pencilled, so the ink is left for the task and Start. ---- */
+:root[data-look="sketch"] :is(.topbar .iconbtn, .topbar .seg, .dock .iconbtn):not([aria-pressed="true"]) { --ink: color-mix(in srgb, var(--fg) 40%, transparent); }
+:root:root[data-look="sweet-tape"] :is(.topbar .iconbtn, .topbar .seg, .dock .iconbtn:not([aria-pressed="true"])) { border-color: color-mix(in srgb, var(--fg) 32%, transparent); }
+
+/* ---- 54. Sketchbook: the highlighter is a pen stroke with ragged ends, not a bar. ---- */
+:root:root[data-look="sketch"] .headline { background: none; position: relative; isolation: isolate; }
+:root:root[data-look="sketch"] .headline::before {
+  content: ""; position: absolute; z-index: -1; inset: 58% -10px -6% -12px; background: var(--highlighter, rgb(242 182 60 / 55%)); transform: rotate(-.6deg); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M6 9 C60 4 150 8 230 5 S360 3 394 7 L388 12 L397 17 L390 23 L395 30 C330 35 250 31 170 35 S50 33 9 36 L13 29 L3 24 L10 18 L2 13Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M6 9 C60 4 150 8 230 5 S360 3 394 7 L388 12 L397 17 L390 23 L395 30 C330 35 250 31 170 35 S50 33 9 36 L13 29 L3 24 L10 18 L2 13Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+/* ---- 55. Chessboard: a clock big enough to read. Sweet Tape: the label sits in the middle of its tape. ---- */
+@media (min-width: 1100px) {
+  :root:root[data-look="chessboard"] .face-clock.is-big .clock-dial svg { width: 84px; }
+  :root:root[data-look="chessboard"] .face-clock.is-big .clock-art { inset: 0 -148px; }
+}
+:root:root[data-look="sweet-tape"] .focus-center .tabs button[aria-pressed="true"] { text-shadow: none; display: inline-flex; align-items: center; padding-block: 5px; line-height: 1.2; }
+.look-option-chessboard .look-preview-play { border-radius: 3px; }
+.look-option-chessboard .look-preview { box-shadow: inset 0 0 0 2px #1e3b2f; }
+
+/* ---- 56. The lamp hangs over the timer, so it moves across with it when a panel opens. ---- */
+@media (min-width: 1100px) {
+  .desk-lamp { transition: translate 0.26s cubic-bezier(.2,.7,.2,1); }
+  #root:has(> .panel:not(.wide):not([hidden]):not(.alarm-toast)) .desk-lamp { translate: 294px 0; }
+  .reduce-motion .desk-lamp { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) { .desk-lamp { transition: none; } }
+.drawer .card > :is(.row, .length-grid) + .opt { margin-top: 18px; }
+
+/* ==== Round 7 ==== */
+
+/* ---- 57. Classic: the lamp has a lit rim and a glow, and its pill does not show the cord through it. ---- */
+.desk-lamp .lamp-glow { fill: var(--lamp); opacity: .55; filter: blur(22px); }
+.desk-lamp .lamp-rim { stroke: #ffd9a3; stroke-width: 3; stroke-linecap: round; opacity: .8; }
+:root[data-look="classic"] .island { background: var(--surface-solid); }
+:root:root[data-look="classic"]:not(.theme-light) .focus-center .tallies .dot.current { background: #c3b5ff; }
+
+/* ---- 58. The three dots are a control, so they have the weight of one. ---- */
+.controls-more-toggle svg, .controls-more-toggle svg path { stroke-width: 3.4; }
+
+/* ---- 59. Glass by day: resting chips and discs have an edge of their own. ---- */
+html.theme-light[data-look="glass"] .panel :is(.btn:not(.primary):not([aria-pressed="true"]), .badge) { background: rgb(15 25 40 / 6%); box-shadow: inset 0 0 0 1px rgb(15 25 40 / 9%); }
+html:not(.theme-light)[data-look="glass"] .controls .iconbtn.primary { text-shadow: none; }
+
+/* ---- 60. Sunrise: Start stands on the same ledge as everything else. ---- */
+:root:root:root[data-look="sunrise"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { box-shadow: 0 4px 0 #d0661f; }
+html.paper-dark:root:root[data-look="sunrise"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary { box-shadow: 0 4px 0 #a8551f; }
+
+/* ---- 61. Sketchbook: chosen rows, segments and switches are drawn too. ---- */
+:root:root[data-look="sketch"] .drawer nav button.tab { border-radius: 14px 9px 13px 8px / 9px 13px 8px 14px; }
+:root:root[data-look="sketch"] .drawer nav button.tab[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+:root:root[data-look="sketch"] .segmented { border: 1.6px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 14px 9px 13px 10px / 10px 13px 9px 14px; }
+:root:root[data-look="sketch"] .segmented button { border-radius: 10px 7px 9px 6px / 7px 9px 6px 10px; }
+:root:root[data-look="sketch"] .segmented button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.6px var(--ink); }
+:root:root[data-look="sketch"] .switch { border-radius: 14px 11px 13px 10px / 11px 14px 10px 13px; box-shadow: inset 0 0 0 1.6px var(--ink); }
+:root:root[data-look="sketch"] .sounds-panel :is(.btn.small:not([aria-pressed="true"]), .iconbtn)::before { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+:root[data-look="sketch"] .panel .panel-head::after { z-index: 2; background: color-mix(in srgb, var(--accent) 78%, var(--bg)); }
+
+/* ---- 62. Sweet Tape: every sheet is taped up, on Home the greeting is written on tape, and resting chips are quiet. ---- */
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast) { overflow: visible; }
+:root:root[data-look="sweet-tape"] .panel:not(.alarm-toast)::before { display: block; top: -9px; left: 28px; width: 66px; height: 18px; background: var(--tape-sky, #50CBFF); transform: rotate(-2deg); z-index: 2; clip-path: polygon(0 10%, 3px 0, 100% 0, calc(100% - 3px) 35%, 100% 65%, calc(100% - 3px) 100%, 0 100%, 3px 60%); }
+:root:root[data-look="sweet-tape"] .panel-head { border-radius: var(--radius) var(--radius) 0 0; }
+:root:root[data-look="sweet-tape"] .card:nth-of-type(even)::before { background: var(--tape-coral); left: auto; right: 34px; transform: rotate(2.5deg); }
+:root:root[data-look="sweet-tape"] :is(.sounds-panel, .drawer) :is(.btn.small:not([aria-pressed="true"]):not(.primary), .iconbtn:not(.primary)) { border-color: color-mix(in srgb, var(--fg) 26%, transparent); }
+:root:root[data-look="sweet-tape"] .center:not(.focus-center) > .headline { background: var(--tape-yellow, #F7D000); color: #2f2f2f; padding: 6px 26px; transform: rotate(-1.2deg); clip-path: polygon(0 8%, 6px 0, calc(100% - 5px) 0, 100% 16%, calc(100% - 6px) 32%, 100% 50%, calc(100% - 5px) 68%, 100% 86%, calc(100% - 7px) 100%, 5px 100%, 0 84%, 6px 66%, 0 48%, 5px 28%); text-shadow: none; }
+
+/* ---- 63. The small timer on Ambient speaks in the same digits as the big one, and quotes end evenly. ---- */
+.ambient-timer-time { font-family: var(--timer-font, var(--display)); }
+.quote { text-wrap: balance; }
+:root:is([data-look="companion"], [data-look="chessboard"]) .quote { font-family: var(--display); font-size: 16px; }
+
+/* ==== Round 8 ==== */
+
+/* ---- 64. The clock and its AM or PM are one group, centred on the page together. ---- */
+@media (min-width: 701px) {
+  .clock-row { gap: .5em; }
+  .clock-row .ampm { width: auto; text-indent: 0; align-self: flex-start; margin-top: clamp(12px, 1.6vw, 26px); font-size: clamp(14px, 1.4vw, 20px); }
+}
+
+/* ---- 65. Labels sit in the middle of their pills: capitals ride high in a line box, so the text drops one pixel. ---- */
+@media (min-width: 701px) {
+  .topbar .seg button { padding-block: 8px 6px; }
+  .sounds-panel .sounds-categories .btn { padding-block: 7px 5px; }
+  .drawer .quick-picks button { padding-block: 2px 0; }
+  .sounds-panel.is-quick .sounds-categories .btn { padding-inline: 8px; }
+}
+
+/* ---- 66. A pressed dock button is one flat fill. The white edge belongs to the pale buttons only. ---- */
+:root:root:root .dock .iconbtn[aria-pressed="true"] { box-shadow: none; }
+
+/* ---- 67. Tasks is as wide as Sounds, and everything in it starts and ends on the same two lines. ---- */
+@media (min-width: 701px) {
+  .panel.tasks-panel { width: min(520px, calc(100vw - 44px)); }
+  .panel.tasks-panel .tasks-body { padding: 8px 20px 16px; }
+  .panel.tasks-panel :is(.task-row, .task-placeholder, .tasks-empty) { padding-inline: 0; }
+}
+
+/* ---- 68. Chessboard: brass is for Start and the frame. The tools around the edge are plain wood keys. ---- */
+:root:root:root[data-look="chessboard"] :is(.topbar, .dock, .panel) .iconbtn:not(.primary):not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--fg) 20%, transparent); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 18%); }
+
+/* ---- 69. Stop says what it stops and stands clear of Pause, so it does not read as Pause's caption. ---- */
+@media (min-height: 760px) and (min-width: 701px) {
+  :root:root:root .focus-center .controls:not(.idle) .controls-side > .btn[aria-label="Stop session"] { top: calc(100% + 16px); width: 112px; margin-left: -56px; white-space: nowrap; }
+}
+html.theme-light[data-look="glass"] .controls .iconbtn.primary { --highlight: none; box-shadow: 0 1px 2px rgb(15 25 40 / 24%), 0 14px 30px -14px rgb(15 25 40 / 55%); }
+
+/* ---- 70. Classic at Home: the lamp hangs lower, so the small timer sits on the cord and clear of the shade. ---- */
+@media (min-width: 701px) { #root:has(.center:not(.focus-center)) .desk-lamp { transform: translateY(34px); } }
+.desk-lamp { overflow: visible; }
+
+/* ==== Glass, rebuilt as one material ==== */
+
+/* ---- 71. Tools that belong together share one pane, like a Mac toolbar: two capsules instead of six discs. ---- */
+@media (min-width: 701px) {
+  :root:root[data-look="glass"] :is(.dock, .topbar > .row) { gap: 2px; padding: 4px; border-radius: 999px; background: var(--lg-tint); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); }
+  :root:root:root[data-look="glass"] :is(.dock, .topbar > .row) .iconbtn:not([aria-pressed="true"]) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root:root:root[data-look="glass"] :is(.dock, .topbar > .row) .iconbtn { width: 38px; height: 34px; border-radius: 999px; }
+}
+
+/* ---- 72. Clear glass: less paint in the pane, more light on its edge. ---- */
+:root:root[data-look="glass"] {
+  --lg-blur: blur(9px) saturate(150%);
+  --lg-blur-strong: blur(26px) saturate(150%);
+  --lg-tint: linear-gradient(180deg, rgb(255 255 255 / 13%) 0%, rgb(255 255 255 / 4%) 50%, rgb(255 255 255 / 9%) 100%);
+  --lg-rim: inset 1.2px 1.2px .5px -.4px rgb(255 255 255 / 80%), inset -1.2px -1.2px .5px -.4px rgb(255 255 255 / 48%), inset 0 0 0 .6px rgb(255 255 255 / 22%);
+  --lg-depth: inset 0 -8px 12px -9px rgb(255 255 255 / 38%), inset 0 8px 12px -10px rgb(255 255 255 / 30%);
+}
+html.theme-light:root:root[data-look="glass"] {
+  --lg-tint: linear-gradient(180deg, rgb(255 255 255 / 46%) 0%, rgb(255 255 255 / 22%) 50%, rgb(255 255 255 / 34%) 100%);
+  --lg-tint-strong: linear-gradient(180deg, rgb(255 255 255 / 50%) 0%, rgb(255 255 255 / 34%) 100%);
+  --lg-rim: inset 1.4px 1.4px .5px -.4px #fff, inset -1.2px -1.2px .5px -.4px rgb(255 255 255 / 90%), inset 0 0 0 .6px rgb(255 255 255 / 70%);
+  --lg-depth: inset 0 -8px 12px -9px rgb(255 255 255 / 85%);
+  --lg-lift: 0 0 0 .5px rgb(30 50 100 / 14%), 0 1px 2px rgb(30 50 100 / 12%), 0 12px 28px -12px rgb(30 50 100 / 38%);
+  --lg-lift-lg: 0 0 0 .5px rgb(30 50 100 / 12%), 0 34px 80px -30px rgb(30 50 100 / 45%);
+  --sel: #ffffff; --sel-fg: #15191d; --tile-on: #ffffff; --tile-on-fg: #15191d;
+  --accent: #0b5bd3; --accent-fg: #ffffff; --accent-ink: #0a4fb8; --ring: #0b5bd3; --progress: #0b5bd3; --state-focus: #0b5bd3; --state-ink: #ffffff;
+}
+
+/* ---- 73. By day the chosen thing is a clear drop of glass lifted off the pane, and Start is the one tinted piece. ---- */
+html.theme-light:root:root:root[data-look="glass"] :is(.seg button, .segmented button, .drawer .btn, .drawer .quick-picks button, .sounds-categories .btn, .dock .iconbtn, .drawer nav button.tab)[aria-pressed="true"],
+html.theme-light:root:root:root[data-look="glass"] .drawer nav button.tab[aria-current="true"] { background: linear-gradient(180deg, #fff, rgb(255 255 255 / 82%)); color: #0a4fb8; box-shadow: 0 0 0 .5px rgb(30 50 100 / 16%), 0 1px 2px rgb(30 50 100 / 16%), 0 6px 14px -6px rgb(30 50 100 / 40%); }
+html.theme-light:root:root[data-look="glass"] .controls .iconbtn.primary { background: linear-gradient(180deg, #2a78ee 0%, #0b5bd3 100%); box-shadow: inset 1px 1px .5px -.3px rgb(255 255 255 / 75%), inset -1px -1px .5px -.3px rgb(255 255 255 / 35%), 0 1px 2px rgb(10 50 130 / 30%), 0 16px 32px -14px rgb(11 91 211 / 70%); }
+:root:root:root[data-look="glass"] .controls .iconbtn.primary { border-radius: 999px; }
+html.theme-light:root:root[data-look="glass"] .drawer .card { background: linear-gradient(180deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 44%)); box-shadow: var(--lg-rim), var(--lg-lift); }
+html.theme-light:root:root[data-look="glass"] .drawer main { background: linear-gradient(rgb(235 241 255 / 18%), rgb(235 241 255 / 18%)) rgb(255 255 255 / 34%); }
+html.theme-light:root:root[data-look="glass"] .drawer :is(nav, .settings-header) { background: rgb(255 255 255 / 34%); }
+html.theme-light:root:root[data-look="glass"] .drawer .look-option:not([aria-pressed="true"]):not([aria-checked="true"]) { background: rgb(255 255 255 / 40%); }
+
+/* ---- 74. The timer is cut from the same glass: a clear body with a lit edge, in rounded numerals where the system has them. ---- */
+:root[data-look="glass"] { --timer-font: ui-rounded, "SF Pro Rounded", var(--display); --timer-weight: 600; --timer-track: -0.035em; }
+html:not(.theme-light):root[data-look="glass"] .timer.big { background: linear-gradient(180deg, rgb(255 255 255 / 96%) 12%, rgb(208 222 255 / 86%) 92%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0; }
+html.theme-light:root[data-look="glass"] .timer.big { background: linear-gradient(180deg, #121b3d 10%, #27478f 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
+html.theme-light:root:root[data-look="glass"] .drawer .look-option:is([aria-pressed="true"], [aria-checked="true"]) { background: rgb(255 255 255 / 72%); }
+/* A pane that holds text over the bright folds at night is smoked a little, so small print keeps its contrast. */
+html:not(.theme-light):root:root[data-look="glass"] .panel:not(.sounds-panel) { background: var(--lg-tint-strong), rgb(12 16 34 / 46%); }
+
+/* ==== Sketchbook, drawn all the way through ==== */
+
+/* ---- 75. The numerals are written with a marker. The second of two equal numerals is drawn again (see gen-sketch-digits.py). ---- */
+:root[data-look="sketch"] { --timer-font: "Sketch Digits", "Nunito App", ui-rounded, sans-serif; --timer-track: -0.01em; }
+:root[data-look="sketch"] .timer { font-feature-settings: "calt"; }
+
+/* ---- 76. One shape per control: the ink line carries the fill, so colour never pokes out past it. ---- */
+:root:root:root[data-look="sketch"] :is(.sound-tile, .btn.small, .iconbtn):not(.primary):not([aria-pressed="true"]):not(.active) { background: transparent; border-color: transparent; box-shadow: none; isolation: isolate; }
+:root:root:root[data-look="sketch"] :is(.panel, .drawer) :is(.sound-tile, .btn.small, .iconbtn):not(.primary):not([aria-pressed="true"]):not(.active)::before { z-index: -1; background: var(--surface-sunk); border: 1.6px solid color-mix(in srgb, var(--ink) 42%, transparent); }
+:root:root:root[data-look="sketch"] :is(.topbar, .dock) .iconbtn:not([aria-pressed="true"])::before { z-index: -1; background: var(--surface); }
+@media (hover: hover) { :root:root:root[data-look="sketch"] :is(.panel, .drawer, .topbar, .dock) :is(.sound-tile, .btn.small, .iconbtn):not(.primary):not([aria-pressed="true"]):not(.active):hover::before { background: var(--surface-hover); border-color: var(--ink); } }
+/* A tile clips what leaves its box, so its line sits just inside. */
+:root:root:root[data-look="sketch"] .sound-tile::before { inset: 0 !important; }
+/* Neighbours are drawn by hand too: three outlines take turns, and small ones wobble less. */
+:root:root:root[data-look="sketch"] :is(.iconbtn, .btn.small, .sound-tile)::before { border-radius: 15px 11px 14px 10px / 11px 15px 10px 14px; }
+:root:root:root[data-look="sketch"] :is(.iconbtn, .btn.small, .sound-tile):nth-child(3n+2)::before { border-radius: 10px 15px 11px 14px / 14px 10px 15px 11px; }
+:root:root:root[data-look="sketch"] :is(.iconbtn, .btn.small, .sound-tile):nth-child(3n)::before { border-radius: 13px 10px 15px 12px / 15px 12px 11px 14px; }
+:root:root:root[data-look="sketch"] :is(.panel, .card)::before { border-color: color-mix(in srgb, var(--ink) 70%, transparent); }
+
+/* ---- 77. Paper has hard shadows, not glows, and the pause bars stay straight. ---- */
+:root:root:root:root[data-look="sketch"] .focus-center .controls .iconbtn.primary { box-shadow: none; }
+:root:root:root:root[data-look="sketch"]:not([data-focus-quiet]) .focus-center .controls .iconbtn.primary::before { box-shadow: 3px 4px 0 color-mix(in srgb, var(--ink) 18%, transparent); }
+:root:root[data-look="sketch"] .controls .iconbtn svg { filter: none; }
+
+/* ---- 78. Tasks are ticked off in a drawn box, and the line you type on is drawn as well. ---- */
+:root:root[data-look="sketch"] .task-check { appearance: none; border: 1.8px solid color-mix(in srgb, var(--ink) 72%, transparent); border-radius: 6px 4px 5px 3px / 4px 6px 3px 5px; background: transparent; }
+:root:root[data-look="sketch"] .task-check:checked { border-color: var(--ink); background: var(--sel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2333302b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.4 8.6 6.6 12 12.8 4.2'/%3E%3C/svg%3E") center / 100% no-repeat; }
+:root:root[data-look="sketch"] :is(.panel-head .badge, .task-now) { border-radius: 12px 8px 11px 7px / 8px 11px 7px 12px; }
+:root:root[data-look="sketch"] .look-option { border-radius: 15px 11px 14px 10px / 11px 15px 10px 14px; border: 1.6px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%); }
+
+/* ---- 79. Glass: the folds sit back on Home and Focus so the timer leads, further back while a block runs, and shine on Ambient. ---- */
+:root[data-look="glass"] { --fold-veil: rgb(7 10 28 / 34%); }
+:root[data-look="glass"].theme-light { --fold-veil: rgb(243 246 255 / 34%); }
+:root[data-look="glass"][data-focus-quiet] { --fold-veil: rgb(7 10 28 / 66%); }
+:root[data-look="glass"].theme-light[data-focus-quiet] { --fold-veil: rgb(243 246 255 / 66%); }
+:root[data-look="glass"] .bg[data-look-art]:not([data-dash="ambient"])::after { content: ""; position: absolute; inset: 0; background: var(--fold-veil); }
+.ambient-timer-time { font-weight: var(--timer-weight, 650); }
+
+/* ---- 80. Before a block, the quote and the footer links fade once the screen is left alone. Every button stays.
+   They return on any movement, key or keyboard focus, and never fade under the pointer, while focused, or on touch screens. ---- */
+.credits { transition: opacity .6s ease; }
+@media (hover: hover) { :root:root:root[data-start-quiet] :is(.focus-center .quote, .credits):not(:hover, :focus-within) { opacity: 0; } }
+.reduce-motion .credits { transition: none; }
+@media (prefers-reduced-motion: reduce) { .credits { transition: none; } }
