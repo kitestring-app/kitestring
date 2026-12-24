@@ -8,9 +8,10 @@ import { RemoteBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { Icon } from "./icons";
 import { IslandPlayer } from "./IslandPlayer";
+import { createIslandDrag } from "./islandDrag";
 import { useLook } from "./Look";
 import { useFloatingScheme } from "./MiniTimer";
-import { quickTimer } from "./quickControls";
+import { quickTimer, ringProgress } from "./quickControls";
 import "./QuickIsland.css";
 
 const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "target", short: "coffee", long: "moon" };
@@ -22,6 +23,8 @@ const HARD = "Hard mode: this block runs to the end";
  * hover Skip, the task and the full player. The main process opens it only while something is live, and sizes the window
  * to whatever this pill measures.
  */
+// One pill per window, so one drag tracker for the module.
+const drag = createIslandDrag((phase, x, y) => window.desktop?.dragIsland?.(phase, x, y));
 export function TopIsland() {
   const v = useTimerView();
   const mode = useStore(settings, s => s.timer.mode);
@@ -43,6 +46,11 @@ export function TopIsland() {
     window.desktop?.requestAudioState?.();
     return off;
   }, []);
+  // Parked near an edge, the pill keeps its place and the player opens away from that edge.
+  useEffect(() => window.desktop?.onIslandSide?.(side => {
+    const { dataset } = document.documentElement;
+    dataset.islandOpens = side.up ? "up" : "down"; dataset.islandAlign = side.align;
+  }), []);
   // The window follows the pill: report its size whenever it grows or shrinks (hover, a longer track name).
   useLayoutEffect(() => {
     const el = pill.current;
@@ -51,7 +59,7 @@ export function TopIsland() {
     const report = () => {
       const r = el.getBoundingClientRect(), p = player.current?.getBoundingClientRect();
       const open = !!p && p.width > 0 && p.height > 0;
-      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? p.bottom - r.top : r.height) + 12);
+      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? Math.max(r.bottom, p.bottom) - Math.min(r.top, p.top) : r.height) + 12);
     };
     const observer = new ResizeObserver(report);
     observer.observe(el); if (player.current) observer.observe(player.current); report();
@@ -66,12 +74,13 @@ export function TopIsland() {
   const open = () => window.desktop?.showMain?.();
   return (
     <main className="top-island-root">
-      <div ref={pill} className={`island top-island is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Kitestring island">
+      <div ref={pill} className={`island top-island is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Kitestring island"
+        onPointerDown={drag.onPointerDown} onPointerMove={drag.onPointerMove} onPointerUp={drag.onPointerUp} onPointerCancel={drag.onPointerCancel} onClickCapture={drag.onClickCapture}>
         <div className="island-part island-timer">
           <button type="button" className="island-time" onClick={open} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Kitestring`}>
             <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
             <span className="island-digits">{time}</span>
-            {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: String(v.progress) }} />}
+            {!v.hiddenTime && v.total !== null && <span className="island-ring" aria-hidden="true" style={{ ["--p" as string]: ringProgress(v.progress) }} />}
           </button>
           <button type="button" className="island-btn primary" disabled={v.hardLocked && v.running} title={v.hardLocked && v.running ? HARD : undefined}
             aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", true)}>

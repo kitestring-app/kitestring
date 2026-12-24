@@ -22,8 +22,10 @@
 .island-digits { font-family: var(--user-timer-font, var(--timer-font)); font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .island:not(.is-running) .island-digits { color: var(--fg-dim); }
 /* A hairline under the time fills as the block runs. */
+/* No transition on the fill: the timer ticks four times a second, so a 0.3s ease here never came to rest and kept the
+   compositor (and every blurred surface over it) drawing 60 frames a second for the whole block. */
 .island-ring { position: absolute; left: 34px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: hidden; }
-.island-ring::after { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--state); transition: transform .3s linear; }
+.island-ring::after { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--state); }
 
 .island-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
 .island-btn svg { width: 16px; height: 16px; }
@@ -58,8 +60,8 @@
 @keyframes island-bar { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
 .island-bars i { transform-origin: bottom; }
 
-@media (prefers-reduced-motion: reduce) { .island, .island-extra, .island-ring::after { transition: none; } .island-bars i { animation: none; } }
-.reduce-motion :is(.island, .island-extra, .island-ring::after) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .island, .island-extra { transition: none; } .island-bars i { animation: none; } }
+.reduce-motion :is(.island, .island-extra) { transition: none; }
 .reduce-motion .island-bars i { animation: none; }
 
 /* Narrow windows: the island takes its own row under the dashboard switch. */
@@ -79,7 +81,7 @@
    It reads as a solid surface over any app, using the look's own solid surface rather than glass. */
 .top-island-root { display: grid; place-items: start center; width: 100%; height: 100%; padding: 2px 8px 0; box-sizing: border-box; -webkit-app-region: no-drag; }
 .island.top-island { position: static; transform: none; max-width: none;
-  background: var(--island-bg, color-mix(in srgb, var(--surface-solid, var(--surface)) 94%, transparent)); box-shadow: var(--shadow-lg, var(--shadow)); }
+  background: var(--island-bg, var(--surface-solid, var(--surface))); box-shadow: var(--shadow-lg, var(--shadow)); }
 .top-island .island-track { cursor: default; }
 /* The task chip has its own width cap; keep it folded until the island opens (touch screens: always open). */
 .island-task.island-extra { max-width: 0; }
@@ -187,6 +189,14 @@
 .island-player-host { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; display: none; }
 .top-island:hover .island-player-host { display: block; }
 .island-player-host::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+/* Parked near an edge: the pill stays put and its player opens the other way. The bottom padding matches the room under a resting pill. */
+[data-island-opens="up"] .top-island-root { align-items: end; padding-bottom: 10px; }
+[data-island-opens="up"] .island-player-host { top: auto; bottom: calc(100% + 6px); }
+[data-island-opens="up"] .island-player-host::before { top: auto; bottom: -8px; }
+[data-island-align="left"] .top-island-root { justify-items: start; }
+[data-island-align="left"] .island-player-host { left: 0; transform: none; }
+[data-island-align="right"] .top-island-root { justify-items: end; }
+[data-island-align="right"] .island-player-host { left: auto; right: 0; transform: none; }
 .island.top-island .island-player.island-player { position: static; opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: none; box-shadow: none; }
 .top-island .ip-art { cursor: pointer; }
 
@@ -195,3 +205,5 @@
 .reduce-motion .is-on.is-radio .ip-state::before { animation: none; }
 /* Phones: the pill keeps to tile, bars and pause; the name is in the player. */
 @media (max-width: 600px) { .island-song { display: none; } }
+/* The Mac pill's own window is never wider than 560px, so the phone rule above would always hide the name there. */
+.island.top-island .island-song { display: block; max-width: 120px; }

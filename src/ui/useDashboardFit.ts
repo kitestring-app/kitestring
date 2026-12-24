@@ -32,7 +32,9 @@ export function useDashboardFit() {
         const next = `${Math.floor(available * 100) / 100}px`;
         if (center.style.getPropertyValue("--fit-height") !== next) center.style.setProperty("--fit-height", next);
       }
-      center.dataset.fitScroll = String(chrome + row.getBoundingClientRect().height > center.clientHeight + .5);
+      // Written only on a change: this runs on every tick of the timer text.
+      const scroll = String(chrome + row.getBoundingClientRect().height > center.clientHeight + .5);
+      if (center.dataset.fitScroll !== scroll) center.dataset.fitScroll = scroll;
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     const resize = new ResizeObserver(schedule);

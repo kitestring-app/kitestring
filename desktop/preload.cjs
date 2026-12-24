@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   onAudioLevels: (callback) => subscribe('desktop:audio-levels', callback),
   floatTimer: (open) => open === false ? floatTimer(false) : Promise.resolve(false),
   showMain: () => ipcRenderer.send('desktop:show-main'),
+  onIslandSide: (callback) => subscribe('desktop:island-side', callback),
+  dragIsland: (phase, x, y) => { if (['start', 'move', 'end'].includes(phase) && Number.isFinite(x) && Number.isFinite(y)) ipcRenderer.send('desktop:island-drag', { phase, x, y }); },
   resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
   timerControl: (action) => { if (validTimerCommand(action) || action === 'endSession') return ipcRenderer.invoke('desktop:timer-control', action); return Promise.resolve({ ok: false, reason: 'invalid-command' }); },
 } : {

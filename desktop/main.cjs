@@ -9,7 +9,7 @@ const { createNativeServices } = require('./native-services.cjs');
 const { createParking } = require('./parking.cjs');
 const { createGlobalHotkeys, registerGlobalHotkeys } = require('./global-hotkeys.cjs');
 const { createFloating } = require('./floating.cjs');
-const { createIsland, islandWanted } = require('./island.cjs');
+const { createIsland, islandWanted, islandResumable } = require('./island.cjs');
 const { createFloatingControls, registerFloatingControls } = require('./floating-controls.cjs');
 const { applicationMenu, registerMenuCommands, validMenuCommand, timerMenuItems, validTimerState } = require('./menu.cjs');
 const { createQuitGuard } = require('./quit.cjs');
@@ -77,7 +77,7 @@ let floating;
 let floatingControls;
 let island;
 let islandAudio = null;
-const refreshIsland = () => island?.setWanted(islandWanted(timerMenuState, islandAudio));
+const refreshIsland = () => island?.setWanted(islandWanted(timerMenuState, islandAudio), islandResumable(timerMenuState, islandAudio));
 let parking;
 let hotkeys;
 let native;
@@ -186,6 +186,9 @@ function createWindow() {
     if (!quitting) { event.preventDefault(); fullscreen.hideSafely(() => { if (!createdWindow.isDestroyed()) createdWindow.hide(); }); }
   });
   window.on('hide', () => changeAttention('hide'));
+  // The top-of-screen pill steps aside while this window is the one in front: it already shows the same pill.
+  window.on('focus', () => island?.setCovered(true));
+  for (const name of ['blur', 'hide', 'minimize', 'closed']) window.on(name, () => island?.setCovered(false));
   window.on('closed', () => { if (window !== createdWindow) return; if (smokeTest) console.log('Smoke window closed'); changeAttention('release'); window = null; });
   if (smokeTest) window.webContents.on('destroyed', () => console.log('Smoke web contents destroyed'));
   window.webContents.on('render-process-gone', () => {
@@ -394,7 +397,11 @@ if (!app.requestSingleInstanceLock()) {
         floatingControls?.opened(open);
         if (window && !window.isDestroyed()) window.webContents.send('desktop:floating-state', open);
       } });
-    island = createIsland({ BrowserWindow, screen, smokeTest });
+    island = createIsland({ BrowserWindow, screen, smokeTest, stateFile: path.join(app.getPath('userData'), 'island.json') });
+    island.setCovered(!!window && !window.isDestroyed() && window.isFocused());
+    // Belt and braces for the pill: whatever window events were missed, leaving the app always uncovers it.
+    app.on('did-resign-active', () => island?.setCovered(false));
+    app.on('did-become-active', () => island?.setCovered(!!window && !window.isDestroyed() && window.isVisible() && window.isFocused()));
     // The floating timer and the top-of-screen island are both remotes: same bridge, same trust, same state feed.
     const remotes = { trusted: event => floating.trusted(event) || island.trusted(event), send: (channel, value) => { floating.send(channel, value); island.send(channel, value); } };
     const sendMain = (channel, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); };
@@ -402,9 +409,10 @@ if (!app.requestSingleInstanceLock()) {
       stateFile: path.join(app.getPath('userData'), 'menu-bar.json'), setMenuBarVisible, sendAudio: value => sendMain('desktop:audio-action', value) });
     registerMenuCommands(ipcMain, trustedSender, menuCommand);
     registerFloatingControls(ipcMain, { trustedMain: trustedSender, floating: remotes, controls: floatingControls, sendMain });
-    ipcMain.on('desktop:audio-state', (event, value) => { if (trustedSender(event) && value && typeof value === 'object') { islandAudio = { available: value.available === true }; refreshIsland(); } });
+    ipcMain.on('desktop:audio-state', (event, value) => { if (trustedSender(event) && value && typeof value === 'object') { islandAudio = { available: value.available === true, playing: value.playing === true }; refreshIsland(); } });
     ipcMain.on('desktop:island-enabled', (event, value) => { if (trustedSender(event)) island.setEnabled(value); });
     ipcMain.on('desktop:island-size', (event, value) => { if (island.trusted(event)) island.resize(value); });
+    ipcMain.on('desktop:island-drag', (event, value) => { if (island.trusted(event)) island.drag(value); });
     registerWindowEvents(ipcMain, { trustedMain: trustedSender, events: createWindowEvents({
       mainWindow: () => window, floatingControls: () => floatingControls, fullscreen: () => fullscreen, showWorkspaces }) });
     parking = createParking({ BrowserWindow, screen, globalShortcut, deliver: text => {
