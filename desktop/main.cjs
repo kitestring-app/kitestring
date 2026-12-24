@@ -399,6 +399,9 @@ if (!app.requestSingleInstanceLock()) {
       } });
     island = createIsland({ BrowserWindow, screen, smokeTest, stateFile: path.join(app.getPath('userData'), 'island.json') });
     island.setCovered(!!window && !window.isDestroyed() && window.isFocused());
+    // Belt and braces for the pill: whatever window events were missed, leaving the app always uncovers it.
+    app.on('did-resign-active', () => island?.setCovered(false));
+    app.on('did-become-active', () => island?.setCovered(!!window && !window.isDestroyed() && window.isVisible() && window.isFocused()));
     // The floating timer and the top-of-screen island are both remotes: same bridge, same trust, same state feed.
     const remotes = { trusted: event => floating.trusted(event) || island.trusted(event), send: (channel, value) => { floating.send(channel, value); island.send(channel, value); } };
     const sendMain = (channel, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); };
