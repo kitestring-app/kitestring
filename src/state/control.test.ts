@@ -5,6 +5,7 @@ vi.mock("../audio/startChime", () => ({ playStartChime: vi.fn(), shouldStartChim
 vi.mock("../audio/companion", () => ({ armCompanionWithSpeech: vi.fn(), cancelCompanionSpeech: vi.fn(), companionAvailable: vi.fn().mockResolvedValue(false), companionKnownUp: vi.fn(() => false), disarmCompanion: vi.fn() }));
 const MIN = 60_000, T0 = 1_800_000_000_000;
 const published: DesktopControlSession[] = [];
+const setPixelSync = vi.fn<(on: boolean | null) => Promise<PixelSyncStatus | null>>();
 let request: ((command: DesktopControlCommand | DesktopCliRequest) => Promise<DesktopControlResult | DesktopCliResult>) | undefined;
 
 beforeEach(() => {
@@ -13,9 +14,10 @@ beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(T0); vi.clearAllMocks();
   vi.spyOn(performance, "now").mockImplementation(() => Date.now() - T0);
   published.length = 0; request = undefined;
+  setPixelSync.mockImplementation(async on => on ? "waiting" : "off");
   vi.stubGlobal("navigator", {});
   vi.stubGlobal("document", { addEventListener: vi.fn() });
-  vi.stubGlobal("window", { addEventListener: vi.fn(), desktop: { armAlarm: vi.fn().mockResolvedValue(true), disarmAlarm: vi.fn(),
+  vi.stubGlobal("window", { addEventListener: vi.fn(), desktop: { armAlarm: vi.fn().mockResolvedValue(true), disarmAlarm: vi.fn(), setPixelSync,
     publishControlSession: (s: DesktopControlSession) => published.push(s),
     onControlRequest: (fn: typeof request) => { request = fn; return () => { request = undefined; }; } } });
 });
@@ -140,6 +142,31 @@ it("adds and completes tasks", async () => {
   expect(stats.get().tasksDone).toHaveLength(1);
 });
 
+it("the Quillperch sync follows the default until chosen, and stays out of account sync and backups", async () => {
+  const { control } = await setup();
+  await control.connectPixelSync();
+  expect(setPixelSync.mock.calls).toEqual([[null]]);
+  control.pixelSync.set({ enabled: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(setPixelSync).toHaveBeenLastCalledWith(true);
+  expect(control.pixelSyncStatus.get()).toBe("waiting");
+  expect((await import("../lib/sync")).SYNC_KEYS).not.toContain("pixelSync");
+  expect((await import("../lib/backup")).BACKUP_KEYS).not.toContain("pixelSync");
+});
+
+it("the command line reads and switches the sync, and the choice is kept", async () => {
+  const { control, run } = await setup();
+  setPixelSync.mockImplementation(async on => on === false ? "off" : "connected");
+  await control.connectPixelSync();
+  expect(await run({ command: "kindle" })).toMatchObject({ ok: true, kindle: { on: true, status: "connected" } });
+  expect(control.pixelSync.get()).toEqual({ enabled: null });
+  expect(await run({ command: "kindle", on: false })).toMatchObject({ kindle: { on: false, status: "off" } });
+  expect(control.pixelSync.get()).toEqual({ enabled: false });
+  setPixelSync.mockResolvedValue("waiting");
+  const reply = run({ command: "kindle", on: true });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await reply).toMatchObject({ kindle: { on: true, status: "waiting" } });
+});
 
 it("the loopback timer API comes in the same way", async () => {
   const { control } = await setup();

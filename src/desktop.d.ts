@@ -71,7 +71,8 @@ declare global {
     | { command: "resume"; endsAt?: number }
     | { command: "pause" | "stop" | "skip" | "reset" }
     | { command: "add-task"; title: string }
-    | { command: "complete-task"; task?: string };
+    | { command: "complete-task"; task?: string }
+    | { command: "kindle"; on?: boolean };
   /** A request from the loopback timer API (desktop/timer-http.cjs). */
   interface DesktopCliRequest { cli: string; expires: number }
   type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
@@ -79,11 +80,13 @@ declare global {
   type DesktopControlOutcome = {
     ok: true;
     taskId?: string;
+    kindle?: { on: boolean; status: PixelSyncStatus };
     lengths?: DesktopLengths;
     settings?: Partial<DesktopTimerSettings>;
     tasks?: { id: string; title: string; current: boolean }[];
     stats?: { minutes: number; blocks: number };
   } | { ok: false; reason: string; message: string };
+  type PixelSyncStatus = "off" | "waiting" | "connected";
   interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {
@@ -139,6 +142,9 @@ declare global {
       onTimerRequest?: (callback: (action: DesktopTimerCommand, origin?: DesktopTimerOrigin) => Promise<DesktopTimerResult>) => () => void;
       publishControlSession?: (session: DesktopControlSession) => void;
       onControlRequest?: (callback: (command: DesktopControlCommand | DesktopCliRequest) => Promise<DesktopControlResult | DesktopCliResult>) => () => void;
+      /** Turns the Quillperch sync on or off in the main process. null: on if Quillperch is on this Mac. */
+      setPixelSync?: (on: boolean | null) => Promise<PixelSyncStatus | null>;
+      onPixelSyncStatus?: (callback: (status: PixelSyncStatus) => void) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */

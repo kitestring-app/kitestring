@@ -1,12 +1,13 @@
-import { canWriteClockStore } from "../lib/store";
+import { canWriteClockStore, createStore } from "../lib/store";
 import { sanitizeSettings, settings, settingsUpdate } from "./settings";
 import { dayKey, focusRecordDays, startOfDay, stats } from "./stats";
 import { addTask, currentTask, focusPick, tasks, toggleTaskGroup } from "./tasks";
 import { HARD_MODE_MESSAGE, hardModeLocked, resumeOutsideBlock, runCliTimer, runTimerCommand, startOutsideBlock, timer, timerActions, timerHydrationReady, totalMs } from "./timer";
 
-// The page's half of the Mac app's outside interface (desktop/control.cjs). Commands use the buttons' own functions, so every timer rule still applies.
+// The page's half of the Mac app's outside interface (desktop/control.cjs) and of the Quillperch sync
+// (desktop/pixel-sync.cjs). Commands use the buttons' own functions, so every timer rule still applies.
 
-/** Read from the saved history, so it holds across a relaunch and for several blocks that end while nothing is listening. */
+/** Read from the saved history, so it holds across a relaunch and for several blocks that end while the desk is closed. */
 function lastFinished() {
   const { chunks } = stats.get(), ids: string[] = [];
   for (let i = chunks.length - 1; i >= 0 && ids.length < 16; i--) {
@@ -136,11 +137,18 @@ async function execute(command: DesktopControlCommand): Promise<DesktopControlOu
       if (!task.done) toggleTaskGroup(task.id); // The same as ticking its box.
       return { ok: true, taskId: task.id };
     }
+    case "kindle": {
+      if (command.on !== undefined) pixelSync.set({ enabled: command.on });
+      await applied;
+      // Give a desk that is open a moment to answer, so the reply is the settled state.
+      for (let i = 0; command.on && i < 20 && status === "waiting"; i++) await new Promise(resolve => setTimeout(resolve, 50));
+      return { ok: true, kindle: { on: status !== "off", status } };
+    }
     default: return invalid();
   }
 }
 
-/** Everything from outside the app comes in here: the socket and the loopback timer API. */
+/** Everything from outside the app comes in here: the socket, the desk sync and the loopback timer API. */
 export async function runControlCommand(command: DesktopControlCommand | DesktopCliRequest): Promise<DesktopControlResult | DesktopCliResult> {
   if ("cli" in command) return runCliTimer(command.cli, command.expires);
   await timerHydrationReady;
@@ -170,3 +178,39 @@ export async function connectControl() {
   return () => off.forEach(fn => fn());
 }
 
+/** Mac app only, and only for this Mac: never synced, exported or imported. null until the user chooses; the main process
+ *  then turns it on if Quillperch is on this Mac. */
+export const pixelSync = createStore<{ enabled: boolean | null }>("pixelSync", { enabled: null }, stored => {
+  const enabled = (stored as { enabled?: unknown } | null)?.enabled;
+  return { enabled: typeof enabled === "boolean" ? enabled : null };
+});
+
+let status: PixelSyncStatus = "off";
+let applied: Promise<void> = Promise.resolve(); // Settles once the main process has the latest choice.
+const listeners = new Set<() => void>();
+export const pixelSyncStatus = {
+  get: () => status,
+  subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+};
+function setStatus(next: PixelSyncStatus | null) {
+  if (next === null || next === status) return;
+  status = next;
+  listeners.forEach(fn => fn());
+}
+
+export async function connectPixelSync() {
+  const bridge = typeof window === "undefined" ? undefined : window.desktop;
+  if (!bridge?.setPixelSync || bridge.mini) return () => {};
+  await pixelSync.ready;
+  const offStatus = bridge.onPixelSyncStatus?.(setStatus);
+  let sent: boolean | null | undefined;
+  const sync = () => {
+    const { enabled } = pixelSync.get();
+    if (enabled === sent) return;
+    sent = enabled;
+    applied = bridge.setPixelSync!(enabled).then(setStatus, () => { sent = undefined; });
+  };
+  const off = pixelSync.subscribe(sync);
+  sync();
+  return () => { off(); offStatus?.(); };
+}

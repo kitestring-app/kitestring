@@ -402,6 +402,7 @@ Send one JSON object per line, at most 4096 bytes, and read one per line back:
 | `stats-today` | No fields. Returns `stats` with `minutes` and `blocks` |
 | `add-task` | `title` |
 | `complete-task` | `task`, a title or ID; without it, the current task |
+| `kindle` | `on` (true or false) switches the sync below; without it, the answer only reports `kindle: {on, status}` |
 
 Commands run in the dashboard page through the same functions as its buttons. A
 refusal is `{"ok":false,"reason":...,"message":...}`. A Hard mode block cannot be
@@ -411,10 +412,67 @@ request, and at most 16 can be connected. `totalMs`, `endsAt` and `remainingMs` 
 null for a stopwatch.
 
 `scripts/kitestring.mjs` uses it for `timer start --for`, `timer reset`, `timer watch`,
-`lengths`, `settings`, `task`, `stats today`, `open` and `quit`.
+`lengths`, `settings`, `task`, `stats today`, `open`, `quit` and `kindle`.
 Its other timer commands use the loopback timer API
 (`timer-http.cjs`, port 4748). Both reach the page through one channel,
 `desktop:control-request`. `--timer-port=<port>` moves the API, so a throwaway profile
 does not take the port from the real app.
 
-Add `--use-mock-keychain` to a throwaway-profile run so it does not touch the real Keychain item.
+## Sync with Quillperch
+
+"Sync with Kindle (Quillperch)" is in Settings > Focus Timer, and `kitestring
+kindle on` and `off` switch it too. Until one of them is used, it is on if the Pixel
+Companion folder exists on this Mac and off elsewhere. `pixel-sync.cjs` connects to the desk app's
+socket at `~/Library/Application Support/Pixel Companion Pilot/control.sock`. It uses
+only the desk's timer fields and day, and sends only timer edits, clock samples and,
+when a block ends after midnight, the desk's change of day.
+
+A desk whose status lists the feature `follow`:
+
+- Every countdown here shows on the desk at once with its real length and time left,
+  joined midway if needed. A stopwatch never shows.
+- The desk adds the minutes of such a block only when this app has counted it as
+  finished, once, even if the desk app was closed at that moment. A block that was
+  reset, stopped or skipped here adds nothing there. A block joined midway is worth the
+  minutes left at that point.
+- A block that begins and ends here while the desk app is closed is not added there.
+- After a reset on the desk in Hard mode the block comes back with its full worth.
+- A block started on the desk and resumed or finished here while the desk app was closed
+  still adds its full minutes there, once.
+- While the desk refuses to count a block, such as with its clock on hold, the block is
+  kept and offered again at each change of the desk.
+
+An older desk:
+
+- It can show focus blocks of 25 and 50 minutes and breaks of 5. It joins when the time
+  left equals one of those: a 52-minute block joins at 50 minutes left, a 15-minute break
+  at 5. A 15-minute focus block never shows there.
+- If a block is ended early here while the desk app is closed, it is reset there on the
+  next connection, unless the desk page has already finished it by itself.
+- After a reset on the desk in Hard mode, the desk rejoins at the next length it can show.
+
+Both:
+
+- A block started on the desk runs here at its length and is counted by the desk itself.
+  If this app finds it more than a minute late, it plans and counts only the time left.
+- Each app counts its own finished minutes, once. Ending a block early keeps the partial
+  time here; the desk counts only finished blocks.
+- A block started on the desk whose time is up is finished there, even if it was ended
+  early here in the meantime.
+- A pause made here while the desk app was closed holds, also after a relaunch.
+- A paused desk block that did not come from this app is left alone. If each side already
+  runs a different block, both are left alone.
+- Every write names the desk revision it was worked out from, so a tap that lands first
+  is never overwritten unseen (an older desk ignores this). If both sides changed the
+  same block, this app wins.
+- An edit the desk refuses three times is not sent again until either side changes.
+- Hard mode holds. A pause on the desk is undone there.
+- Quitting this app leaves the desk running. After a relaunch the block goes on here if
+  the desk still runs it. `pixel-sync.json` in the profile (block IDs, times and minutes,
+  mode 0600) tells that pause apart from one made by hand. Switching the sync off drops it.
+- Tasks are not synced. The desk has four numbered lines that start fresh each day;
+  tasks here have IDs, subtasks and recorded completions, so a renamed line could not
+  be told from a new task and a new day would reopen finished ones.
+
+`--pixel-companion-socket=<path>` points a throwaway profile at a stand-in desk; without it such a profile leaves the sync off. Add
+`--use-mock-keychain` to such a run so it does not touch the real Keychain item.
