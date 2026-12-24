@@ -11,7 +11,7 @@ import { themeStyle } from "../Background";
 import { formatClock, useClock } from "../ClockView";
 import { Toggle } from "./SettingsDrawer";
 import "./ThemesTab.css";
-import { PAPER_LOOKS } from "../Look";
+import { drawsLookArt, PAPER_LOOKS } from "../Look";
 import { LookSection, LOOK_INFO } from "./LookSection";
 
 const MODES: { id: DashMode; label: string }[] = [
@@ -63,13 +63,14 @@ export function ThemesTab() {
   const customUrl = useBackgroundUrl(ref.kind === "custom" ? ref.id : null);
   const { style, cls } = themeStyle(ref, customUrl, s.extras.disableAnimated || s.extras.reduceMotion);
   const now = useClock(s.clock.seconds);
-  const name = ref.kind === "library" ? findTheme(ref.id)?.name ?? "Dusk Glass"
+  const art = drawsLookArt(s.appearance.look, ref, s.appearance.lookBackdrop);
+  const name = art ? `${LOOK_INFO[s.appearance.look].name} default` : ref.kind === "library" ? findTheme(ref.id)?.name ?? "Dusk Glass"
     : ref.kind === "color" ? ref.id : saved.find((bg) => bg.id === ref.id)?.name ?? "Custom background";
   const paper = PAPER_LOOKS.includes(s.appearance.look);
   const defaultRef = DEFAULT_SETTINGS.themes[mode];
-  const atDefault = paper ? s.appearance.lookBackdrop : ref.kind === defaultRef.kind && ref.id === defaultRef.id;
+  const atDefault = paper ? s.appearance.lookBackdrop : art || (ref.kind === defaultRef.kind && ref.id === defaultRef.id && !drawsLookArt(s.appearance.look, ref, true));
   const defaultLabel = `Use ${LOOK_INFO[s.appearance.look].name} default`;
-  const selected = (kind: ThemeRef["kind"], id: string) => ref.kind === kind && ref.id === id;
+  const selected = (kind: ThemeRef["kind"], id: string) => !art && ref.kind === kind && ref.id === id;
   const pick = (next: ThemeRef) => {
     settings.set(current => ({ ...current, themes: { ...current.themes, [mode]: next }, appearance: { ...current.appearance, lookBackdrop: false } }));
     setMessage(`Applied to ${mode}.`);
@@ -114,7 +115,7 @@ export function ThemesTab() {
       <div className="seg theme-modes" aria-label="Dashboard theme mode">
         {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} disabled={busy} onClick={() => { setMode(m.id); setMessage(""); }}>{m.label}</button>)}
       </div>
-      <div key={`${ref.kind}:${ref.id}`} className={`theme-preview ${cls}`} style={style} aria-label={`${mode} theme preview: ${name}`}>
+      <div key={`${ref.kind}:${ref.id}`} className={`theme-preview ${cls}`} data-look-art={art || undefined} style={style} aria-label={`${mode} theme preview: ${name}`}>
         <div className="theme-preview-content">
           <span className="theme-preview-mode">{mode} preview</span>
           <time className="theme-preview-clock">{formatClock(now, s.clock.format, s.clock.seconds)}</time>
@@ -130,7 +131,7 @@ export function ThemesTab() {
           setMessage(`${LOOK_INFO[s.appearance.look].name} default restored.`);
         }}>{defaultLabel}</button>}
         <button className="btn primary" disabled={!ready || busy} onClick={() => {
-          settings.set(current => ({ ...current, themes: { home: ref, focus: ref, ambient: ref }, appearance: { ...current.appearance, lookBackdrop: false } })); setMessage("Applied to all modes.");
+          settings.set(current => ({ ...current, themes: { home: ref, focus: ref, ambient: ref }, appearance: { ...current.appearance, lookBackdrop: art } })); setMessage("Applied to all modes.");
         }}>Apply to all modes</button>
         <button className="btn" disabled={!ready || busy} onClick={() => {
           const pool = THEMES.filter((t) => (!s.extras.disableAnimated || !t.animated) && !(ref.kind === "library" && ref.id === t.id));

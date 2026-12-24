@@ -5,7 +5,7 @@ import { settings, type LookId, type Scheme, type ThemeRef, type WallpaperFx } f
 import { findTheme, THEMES } from "../data/themes";
 import { useBackgroundMotion } from "./BackgroundMotion";
 import { useTimerView } from "../state/timer";
-import { DeskLamp, LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
+import { DeskLamp, drawsLookArt, LookBackdrop, PAPER_LOOKS, syncThemeColor, WallpaperEffect } from "./Look";
 
 /** Tells the backdrops how far the focus block is (`--session`, 0 to 1), so a look's light can move with it. It changes in
  *  whole percents, never as a running animation, and stays at 0 in breaks and while the time is hidden. */
@@ -148,6 +148,7 @@ export function Background() {
   const { look, fx, fxStrength, lookBackdrop, scheme } = s.appearance;
   const paper = PAPER_LOOKS.includes(look);
   const builtin = paper && lookBackdrop;
+  const art = drawsLookArt(look, ref, lookBackdrop);
   const photo = paper && !lookBackdrop && isPhotoTheme(ref);
   const systemDark = useSystemDark(scheme === "system");
   const nightPaper = paper && paperIsDark(scheme, systemDark);
@@ -173,8 +174,8 @@ export function Background() {
   }, [light, forced, paperDimmed, nightPaper, paper, lookBackdrop, photo, look, builtin, darkInk]);
   return (
     <>
-      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} style={style} />}
-      {look === "classic" && ref.kind === "library" && ref.id === "dusk-glass" && <DeskLamp />}
+      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} data-look-art={art || undefined} style={style} />}
+      {look === "classic" && art && <DeskLamp />}
       <SessionLight />
       <WallpaperEffect fx={fx} strength={fxStrength} />
       <div className="scrim" />

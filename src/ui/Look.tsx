@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useStore } from "../lib/store";
-import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type WallpaperFx } from "../state/settings";
+import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type ThemeRef, type WallpaperFx } from "../state/settings";
 import "./Look.css";
 import "./LiquidGlass.css";
 import "./Polish.css";
@@ -66,6 +66,12 @@ export function InkFilters() {
       ))}
     </svg>
   );
+}
+
+/** Classic and Glass draw their own artwork in place of the stock wallpaper, and only there: once somebody picks a
+ *  wallpaper (`lookBackdrop` turns off), what they picked is drawn as it is, Dusk Glass included. */
+export function drawsLookArt(look: LookId, ref: ThemeRef, lookBackdrop: boolean): boolean {
+  return lookBackdrop && (look === "classic" || look === "glass") && ref.kind === "library" && ref.id === "dusk-glass";
 }
 
 /** Classic's own light: a lamp hanging over the page. The beam narrows as the focus block runs (`--session`). */
