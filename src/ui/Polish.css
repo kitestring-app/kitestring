@@ -18,17 +18,17 @@
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 
-/* ---- 3. On Focus the island does not repeat the big timer and its Start button. ----
+/* ---- 3. On Focus and Ambient the island does not repeat the big timer and its Start button. ----
    Its music half stays. The timer half comes back whenever a panel has taken the focus column's place. */
 .island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer) .island :is(.island-timer, .island-sep) { display: none; }
 .island.island-on-focus:not(:has(.island-audio)), #root:has(.ambient-timer) .island:not(:has(.island-audio)) { visibility: hidden; }
 @media (max-width: 1499px) {
-  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
-  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus { visibility: visible; }
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer):has(> .panel.wide:not([hidden])) .island :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus, #root:has(.ambient-timer):has(> .panel.wide:not([hidden])) .island { visibility: visible; }
 }
 @media (max-width: 1099px) {
-  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
-  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus { visibility: visible; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer):has(> .panel:not([hidden]):not(.alarm-toast)) .island :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus, #root:has(.ambient-timer):has(> .panel:not([hidden]):not(.alarm-toast)) .island { visibility: visible; }
 }
 
 /* ---- 4. A running block goes quiet after a few seconds without the pointer or keyboard. ----
@@ -52,7 +52,7 @@
 }
 /* A short window has no room to spare for a recovery card or a pinned action, so there only the plain screen keeps it. */
 @media (max-height: 759.98px) and (min-width: 701px) {
-  .focus-center.is-running:has(.time-display):has(.headline.prompt):not(:has(.recovery-card, .next-action-text, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center.is-running:has(.time-display):has(.headline.prompt):not(:has(.recovery-card, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 
 /* ---- 5. Task rows: one completion control at rest. The extras show on hover, focus, or when they hold a value. ---- */
@@ -88,12 +88,18 @@ html.paper-dark .look-bg-chessboard { --cb-rule: rgb(239 230 210 / 3.5%); --cb-g
 :root[data-look="chessboard"] :is(.panel-body, .card) { background-image: none; }
 /* The two clock dials stand clear of the digits, read as drawn on purpose, and leave when there is no room. */
 :root:root[data-look="chessboard"] .face-clock .clock-art { inset: 0 -124px; opacity: 0.8; }
-@media (max-width: 1000px) { :root[data-look="chessboard"] .face-clock .clock-art { display: none; } }
-#root:has(> .panel:not([hidden]):not(.alarm-toast)) .face-clock .clock-art { display: none; }
+@media (max-width: 1000px) { :root[data-look="chessboard"] .face-clock:has(.face-time) .clock-art { display: none; } }
+#root:has(> .panel:not([hidden]):not(.alarm-toast)) .face-clock:has(.face-time) .clock-art { display: none; }
 
 /* ---- 8. Sweet Tape ---- */
-/* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone. */
-:root[data-look="sweet-tape"] .face-tape .hero-art { display: none; }
+/* The small tape roll beside the digits read as a stray mark at every size, so the digits stand alone.
+   With Show numbers off it is the timer, so it stays. */
+:root[data-look="sweet-tape"] .face-tape:has(.face-time) .hero-art { display: none; }
+/* Show numbers off: the drawing takes the digits' place in the column. Without them the face had no height of its own,
+   so the clocks lay over the tabs and Start. */
+:root:root:root[data-look] :is(.face-tape, .face-clock).is-big:not(:has(.face-time)) .hero-art { position: static; inset: auto; transform: none; opacity: 1; display: flex; gap: 28px; padding: 6px 0; }
+:root:root .face-tape.is-big:not(:has(.face-time)) .tape-art { width: min(240px, 60vw); }
+:root:root .face-clock.is-big:not(:has(.face-time)) .clock-dial svg { width: clamp(72px, 9vw, 96px); }
 
 /* ---- 9. Glass in the light scheme keeps the wallpaper's colour, so the panes have something to be glass over. ---- */
 html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 62%), rgb(246 244 250 / 68%)); }
@@ -232,16 +238,16 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
 /* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
    stack. It stays in the tab order and shows itself when a keyboard reaches it. */
 @media (min-width: 701px) {
-  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
   /* "Leave a next step" mirrors More on the other side of Start. It sits above the controls row, whose empty side covers it in short windows. */
-  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); z-index: 1; }
+  :root:root .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); z-index: 1; }
   /* While a block runs it stands beside Park, on Pause's own line. */
-  :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 92px); }
+  :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-leave { right: calc(50% + 92px); }
   /* A stopwatch and hard mode keep two buttons on that side, Reset and Finish or Skip, so it stands one place further out. */
-  :root:root .focus-center.is-running:has(.headline.prompt):has(.controls-before > :nth-child(2)):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { right: calc(50% + 138px); }
+  :root:root .focus-center.is-running:has(.headline.prompt):has(.controls-before > :nth-child(2)):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-leave { right: calc(50% + 138px); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }

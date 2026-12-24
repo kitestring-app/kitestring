@@ -32,7 +32,7 @@
 .face-tape .tape-core { stroke: var(--fg); stroke-width: 3; }
 .face-tape .tape-strip { fill: var(--tape-lime, var(--accent)); transform-box: fill-box; transform-origin: left center; transform: scaleX(max(0.16, var(--tape-progress, 0))); }
 .face-tape .tape-sheen { fill: rgb(255 255 255 / 30%); transform-box: fill-box; transform-origin: left center; transform: scaleX(max(0.16, var(--tape-progress, 0))); }
-.face-tape .tape-tear { fill: var(--tape-yellow, var(--accent)); transform: translateX(calc((var(--tape-progress, 0) * 132px) - 8px)); }
+.face-tape .tape-tear { fill: var(--tape-yellow, var(--accent)); transform: translateX(calc(max(0.16, var(--tape-progress, 0)) * 132px - 130px)); } /* the torn end stays on the strip */
 .face-tape .face-time { background: transparent; padding: 0; border-radius: 8px; }
 
 /* Reduced motion: no transitions anywhere in these faces (art is driven by progress, not animation). */

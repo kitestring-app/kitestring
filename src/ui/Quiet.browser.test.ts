@@ -203,6 +203,42 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 40000);
 
+  it("keeps the running time and Pause within reach when a panel covers Ambient", async () => {
+    await chrome.evaluate("import('/src/state/settings.ts').then(s => s.settings.set({ ...s.settings.get(), dash: 'ambient' }))");
+    await chrome.waitFor("document.querySelector('.ambient-timer')");
+    await size(900, 820);
+    await chrome.evaluate("document.querySelector('[data-panel=tasks]').click()");
+    await chrome.waitFor("document.querySelector('.tasks-panel')");
+    await pause(400);
+    expect(await chrome.evaluate(`['.app > .center', '.island .island-timer'].map(s => { const e = document.querySelector(s); return !!e && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0; })`)).toEqual([false, true]);
+  }, 30000);
+
+  it("keeps room for a pinned reason that has no action", async () => {
+    await chrome.evaluate("import('/src/state/intent.ts').then(i => i.updateIntent({ action: '', why: 'So the first draft is easy to review' }))");
+    await chrome.waitFor("document.querySelector('.next-action-copy > *')");
+    await pause(400);
+    const gap = await chrome.evaluate("document.querySelector('.focus-center .controls').getBoundingClientRect().top - document.querySelector('.next-action-copy').getBoundingClientRect().bottom");
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(await chrome.evaluate("document.querySelector('.next-action-copy').getBoundingClientRect().height"), "the reason is on screen").toBeGreaterThan(10);
+  }, 30000);
+
+  it("still draws a timer in every look with Show numbers off", async () => {
+    for (const width of [1280, 900]) for (const look of ["classic", "glass", "sketch", "companion", "sunrise", "chessboard", "sweet-tape"]) {
+      await size(width, 820);
+      await chrome.evaluate(`import('/src/state/settings.ts').then(s => { s.settingsUpdate('appearance', { look: '${look}' }); s.settingsUpdate('timer', { showNumbers: false }); })`);
+      await chrome.waitFor(`document.documentElement.dataset.look === '${look}'`);
+      await pause(300);
+      // The face, digits or drawing, has a place of its own between the tabs and the controls.
+      const face = await chrome.evaluate(`(() => {
+        const box = e => e.getBoundingClientRect(), art = [...document.querySelectorAll('.time-display :is(svg, .timer)')].filter(e => e.checkVisibility()).map(box);
+        return { height: Math.max(0, ...art.map(r => r.height)), above: Math.min(...art.map(r => r.top)) - box(document.querySelector('.focus-center .tabs')).bottom, below: box(document.querySelector('.focus-center .controls')).top - Math.max(...art.map(r => r.bottom)) };
+      })()`);
+      const why = JSON.stringify({ look, width, face });
+      expect(face.height, why).toBeGreaterThan(30);
+      expect(Math.min(face.above, face.below), why).toBeGreaterThanOrEqual(-4);
+    }
+  }, 40000);
+
   it("opens a footer link with the first tap on a tablet, where the footer never fades", async () => {
     await chrome.evaluate("import('/src/state/timer.ts').then(t => t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false }))");
     await chrome.send("Emulation.setEmulatedMedia", { features: [{ name: "hover", value: "none" }] });
