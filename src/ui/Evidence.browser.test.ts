@@ -134,6 +134,13 @@ describe.skipIf(process.env.EVIDENCE_BROWSER !== "1")("bundled evidence page", (
     await chrome.evaluate("document.querySelector('.credits-made').click()");
     await chrome.waitFor("document.querySelector('.about-contact[open]')");
     expect(await chrome.evaluate("[...document.querySelectorAll('.about-contact a')].every(a => a.protocol === 'https:' && a.target === '_blank')")).toBe(true);
+    // With focus on the page body (after clicking plain text), app shortcuts must not reach the dashboard behind.
+    await chrome.evaluate("document.activeElement.blur()");
+    expect(await chrome.evaluate("document.activeElement === document.body")).toBe(true);
+    for (const [key, code, windowsVirtualKeyCode] of [[" ", "Space", 32], ["s", "KeyS", 83]] as const) {
+      for (const type of ["keyDown", "keyUp"]) await chrome.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode });
+    }
+    expect(await chrome.evaluate("!!document.querySelector('.drawer') || !!document.querySelector('[aria-label=\"Pause · Space\"]')")).toBe(false);
     await escape();
     expect(await chrome.evaluate("document.activeElement.className")).toBe("credits-made");
     await chrome.evaluate("document.querySelector('[aria-label=\"Settings (S)\"]').click()");
