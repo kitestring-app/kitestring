@@ -11,6 +11,11 @@ describe("Pomodoro presets", () => {
       expect(matchPreset({ ...p.lengths, short: p.lengths.short + 1 })).toBe("custom");
     }
   });
+  it("is custom when the lengths match a preset but the long break comes at another round", () => {
+    const lengths = { pomodoro: 25, short: 5, long: 15 };
+    expect(matchPreset(lengths, 4)).toBe("25-5-15");
+    expect(matchPreset(lengths, 3)).toBe("custom");
+  });
   it("treats arbitrary and fractional focus lengths as custom", () => {
     expect(matchPreset({ pomodoro: 26, short: 5, long: 15 })).toBe("custom");
     expect(matchPreset({ pomodoro: 25.5, short: 5, long: 15 })).toBe("custom");

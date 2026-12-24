@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { dbGet } from "../lib/db";
 import { useStore } from "../lib/store";
-import { settings, type LookId, type Scheme, type ThemeRef, type WallpaperFx } from "../state/settings";
+import { settings, showsLookArt, type LookId, type Scheme, type ThemeRef, type WallpaperFx } from "../state/settings";
 import { findTheme, THEMES } from "../data/themes";
 import { useBackgroundMotion } from "./BackgroundMotion";
 import { useTimerView } from "../state/timer";
@@ -145,7 +145,8 @@ export function Background() {
   const ref = s.themes[s.dash];
   const url = useCustomUrl(ref);
   const { style, cls } = themeStyle(ref, url, s.extras.disableAnimated);
-  const { look, fx, fxStrength, lookBackdrop, scheme } = s.appearance;
+  const { look, fx, fxStrength, scheme } = s.appearance;
+  const lookBackdrop = showsLookArt(s.appearance, s.dash);
   const paper = PAPER_LOOKS.includes(look);
   const builtin = paper && lookBackdrop;
   const art = drawsLookArt(look, ref, lookBackdrop);

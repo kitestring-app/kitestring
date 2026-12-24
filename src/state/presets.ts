@@ -13,8 +13,8 @@ export const PRESETS = [
   { id: "custom", label: "Custom", lengths: null, longEvery: 4 },
 ] as const;
 
-export function matchPreset(lengths: Pick<Settings["timer"]["lengths"], "pomodoro" | "short" | "long">): (typeof PRESETS)[number]["id"] {
-  return PRESETS.find((p) => p.lengths && p.lengths.pomodoro === lengths.pomodoro && p.lengths.short === lengths.short && p.lengths.long === lengths.long)?.id ?? "custom";
+export function matchPreset(lengths: Pick<Settings["timer"]["lengths"], "pomodoro" | "short" | "long">, longEvery?: number): (typeof PRESETS)[number]["id"] {
+  return PRESETS.find((p) => p.lengths && p.lengths.pomodoro === lengths.pomodoro && p.lengths.short === lengths.short && p.lengths.long === lengths.long && (longEvery === undefined || p.longEvery === longEvery))?.id ?? "custom";
 }
 
 interface TimerPatch {

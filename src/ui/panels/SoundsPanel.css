@@ -109,6 +109,9 @@
   background: var(--tile);
   overflow: hidden;
 }
+/* The tile clips what leaves its box, so the focus ring sits inside it. */
+.sound-toggle:focus-visible { outline-offset: -3px; }
+.sound-tile.active .sound-toggle:focus-visible { outline-color: currentColor; }
 .sound-tile.active {
   border-color: transparent;
   background: var(--tile-on);

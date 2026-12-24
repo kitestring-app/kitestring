@@ -185,7 +185,7 @@ test('remembers the dragged spot across launches and ignores a damaged file', ()
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'island-')), 'island.json');
   const screen = Object.assign(new EventEmitter(), { getPrimaryDisplay: () => ({ id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } }) });
   class W extends EventEmitter {
-    constructor(o) { super(); this.bounds = { x: o.x, y: o.y, width: o.width, height: o.height }; this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} }); }
+    constructor(o) { super(); this.bounds = { x: o.x, y: o.y, width: o.width, height: o.height }; this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send() {} }); }
     setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} setBounds(b) { this.bounds = b; } getBounds() { return this.bounds; } isDestroyed() { return false; } isVisible() { return true; } loadURL() { return Promise.resolve(); }
   }
   const make = () => { const windows = []; class T extends W { constructor(o) { super(o); windows.push(this); } }
@@ -213,4 +213,34 @@ test('shows as soon as it is ready when nothing covers it, and other platforms g
   const other = createIsland({ BrowserWindow: Plain, screen: h.screen, platform: 'linux' });
   other.setEnabled(true); other.setWanted(true);
   assert.equal('type' in windows[0].options, false);
+});
+
+test('parks at the very bottom and in the corners even while the player is open, and opens away from the edge', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  const side = () => w.webContents.sent.filter(([channel]) => channel === 'desktop:island-side').at(-1)[1];
+  h.island.resize({ width: 200, height: 54 });
+  assert.deepEqual(side(), { up: false, align: 'center' });
+  h.island.resize({ width: 352, height: 282 }); // the pointer is on the pill, so its player is open
+  h.island.drag({ phase: 'start', x: 756, y: 50 });
+  h.island.drag({ phase: 'end', x: 756, y: 5000 });
+  // Work area ends at 945: the resting pill's lowest spot is 891, and that is what is saved.
+  assert.equal(h.island.snapshot().anchor.y, 891);
+  assert.deepEqual(side(), { up: true, align: 'center' });
+  assert.deepEqual(w.bounds, { width: 352, height: 282, x: 580, y: 663 }, 'opens upwards, bottom edge on the pill');
+  h.island.resize({ width: 200, height: 54 });
+  assert.deepEqual(w.bounds, { width: 200, height: 54, x: 656, y: 891 });
+
+  h.island.resize({ width: 352, height: 282 });
+  h.island.drag({ phase: 'start', x: 756, y: 900 });
+  h.island.drag({ phase: 'end', x: 5000, y: 900 });
+  assert.deepEqual(side(), { up: true, align: 'right' });
+  assert.equal(w.bounds.x + w.bounds.width, 1512);
+  h.island.resize({ width: 200, height: 54 });
+  assert.deepEqual(w.bounds, { width: 200, height: 54, x: 1312, y: 891 }, 'flush in the corner once closed');
+  h.island.drag({ phase: 'start', x: 1400, y: 900 });
+  h.island.drag({ phase: 'end', x: -5000, y: 300 });
+  assert.deepEqual(side(), { up: false, align: 'left' });
+  assert.equal(w.bounds.x, 0);
 });

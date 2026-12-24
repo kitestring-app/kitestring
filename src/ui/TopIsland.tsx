@@ -46,6 +46,11 @@ export function TopIsland() {
     window.desktop?.requestAudioState?.();
     return off;
   }, []);
+  // Parked near an edge, the pill keeps its place and the player opens away from that edge.
+  useEffect(() => window.desktop?.onIslandSide?.(side => {
+    const { dataset } = document.documentElement;
+    dataset.islandOpens = side.up ? "up" : "down"; dataset.islandAlign = side.align;
+  }), []);
   // The window follows the pill: report its size whenever it grows or shrinks (hover, a longer track name).
   useLayoutEffect(() => {
     const el = pill.current;
@@ -54,7 +59,7 @@ export function TopIsland() {
     const report = () => {
       const r = el.getBoundingClientRect(), p = player.current?.getBoundingClientRect();
       const open = !!p && p.width > 0 && p.height > 0;
-      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? p.bottom - r.top : r.height) + 12);
+      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? Math.max(r.bottom, p.bottom) - Math.min(r.top, p.top) : r.height) + 12);
     };
     const observer = new ResizeObserver(report);
     observer.observe(el); if (player.current) observer.observe(player.current); report();

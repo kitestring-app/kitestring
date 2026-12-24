@@ -165,7 +165,7 @@
   --shadow: var(--highlight), 0 8px 22px -16px rgb(20 28 23 / 30%);
   --shadow-lg: var(--highlight), 0 24px 50px -30px rgb(20 28 23 / 38%);
   --accent: #C6A15B; --accent-fg: #141C17; --accent-soft: rgb(198 161 91 / 18%); --accent-ink: #7A5B1E;
-  --sel: #1E3B2F; --sel-fg: #F5EFE1; --ring: #C6A15B;
+  --sel: #1E3B2F; --sel-fg: #F5EFE1; --ring: #7A5B1E;
   --tile: #E2D7BE; --tile-border: transparent; --tile-on: #1E3B2F; --tile-on-fg: #F5EFE1; --tile-icon: #3B4A3E;
   --track: #D8CCB2; --progress: #C6A15B;
   --good: #1E3B2F; --warn: #7A5B1E; --danger: #8C3A3A; --danger-bg: #F0DAD4; --danger-fg: #5E1F1F;
