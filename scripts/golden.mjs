@@ -79,7 +79,8 @@ export class Chrome {
         const permitted = local || /^(data:|blob:|about:)/.test(request.url);
         if (!permitted) this.blocked.add(new URL(request.url).origin);
         void this.send(permitted ? 'Fetch.continueRequest' : 'Fetch.failRequest', permitted ? { requestId } : { requestId, errorReason: 'BlockedByClient' })
-          .catch(error => { this.errors.push({ description: error.message }); });
+          // A page that navigates away cancels its own paused requests, so there is nothing left to answer. Not a page error.
+          .catch(error => { if (!/Invalid InterceptionId/.test(error.message)) this.errors.push({ description: error.message }); });
       }
       const request = this.pending.get(message.id);
       if (!request) return;

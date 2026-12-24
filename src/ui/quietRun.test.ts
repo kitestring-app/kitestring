@@ -14,7 +14,7 @@ it("goes quiet only after the wait, and any pointer or key brings the screen bac
   expect(root.dataset.focusQuiet).toBeUndefined();
   vi.advanceTimersByTime(1);
   expect(root.dataset.focusQuiet).toBe("true");
-  for (const name of ["pointermove", "pointerdown", "keydown", "focusin"]) {
+  for (const name of ["pointermove", "pointerdown", "keydown", "focusin", "wheel", "touchmove"]) {
     target.dispatchEvent(new Event(name));
     expect(root.dataset.focusQuiet).toBeUndefined();
     vi.advanceTimersByTime(QUIET_AFTER_MS);

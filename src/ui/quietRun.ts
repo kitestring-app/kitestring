@@ -1,6 +1,6 @@
 /** How long a running block waits without pointer or keyboard before the screen steps back to the time alone. */
 export const QUIET_AFTER_MS = 4000;
-const WAKE_EVENTS = ["pointermove", "pointerdown", "keydown", "focusin"] as const;
+const WAKE_EVENTS = ["pointermove", "pointerdown", "keydown", "focusin", "wheel", "touchmove"] as const;
 const LIFT_EVENTS = ["pointerup", "pointercancel"] as const;
 
 type Mark = "focusQuiet" | "startQuiet";
