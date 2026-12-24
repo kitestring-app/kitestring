@@ -3,6 +3,7 @@ import { useStore } from "../lib/store";
 import { LOOKS, SCHEMES, WALLPAPER_FX, calmFoundationReady, settings, settingsUpdate, type LookId, type Scheme, type Settings, type WallpaperFx } from "../state/settings";
 import "./Look.css";
 import "./LiquidGlass.css";
+import { installLiquidLens } from "./liquidLens";
 import { installFullscreenTransition } from "./fullscreenTransition";
 
 /** Looks drawn on paper bring their own backdrop instead of the photo wallpaper. Light paper by default; html.paper-dark turns it to night paper. */
@@ -21,6 +22,8 @@ export function useLook() {
     const root = typeof document === "undefined" ? null : document.documentElement;
     if (root?.dataset) { root.dataset.look = look; syncThemeColor(); }
   }, [look]);
+  // Glass bends the wallpaper along the rim of its controls where the engine allows it (Chromium, so the Mac app).
+  useEffect(() => (look === "glass" ? installLiquidLens() : undefined), [look]);
   useEffect(() => {
     const subscribe = typeof window === "undefined" ? undefined : window.desktop?.onFullScreenTransition;
     if (subscribe) return installFullscreenTransition(subscribe);
