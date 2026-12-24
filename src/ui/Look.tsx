@@ -105,14 +105,13 @@ export function LookBackdrop({ look }: { look: LookId }) {
       <svg className="look-bg look-bg-companion" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="valley-sky" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--v-sky-top)" /><stop offset=".8" stopColor="var(--v-sky-low)" /></linearGradient>
-          <filter id="valley-cut" x="-5%" y="-20%" width="110%" height="140%"><feDropShadow dx="0" dy="-3" stdDeviation="7" floodColor="#2a130a" floodOpacity=".2" /></filter>
+          <filter id="valley-cut" x="-5%" y="-20%" width="110%" height="140%"><feDropShadow dx="0" dy="-3" stdDeviation="7" floodColor="var(--v-shade)" /></filter>
         </defs>
         <rect width="1200" height="800" fill="url(#valley-sky)" />
         <g className="valley-sun">
-          <circle cx="1040" cy="270" r="152" opacity=".22" /><circle cx="1040" cy="270" r="108" opacity=".38" /><circle cx="1040" cy="270" r="68" />
+          <circle cx="1040" cy="270" r="118" opacity=".22" /><circle cx="1040" cy="270" r="86" opacity=".38" /><circle cx="1040" cy="270" r="56" />
         </g>
         <path filter="url(#valley-cut)" d="M-20 560 C90 500 190 520 300 585 C420 650 560 660 700 630 C840 600 930 500 1060 520 C1130 530 1180 560 1220 550 V820 H-20Z" fill="var(--v-far)" />
-        <path filter="url(#valley-cut)" d="M-20 640 C120 580 260 610 400 660 C560 712 720 690 860 632 C980 584 1110 600 1220 640 V820 H-20Z" fill="var(--v-mid)" />
         <g className="valley-house">
           <path d="M196 612 V578 H244 V612Z" fill="var(--v-wall)" /><path d="M188 581 L220 555 L252 581Z" fill="var(--v-roof)" />
           <path d="M213 612 V595 H227 V612Z" fill="var(--v-window)" />
@@ -121,6 +120,7 @@ export function LookBackdrop({ look }: { look: LookId }) {
           <path d="M160 616 C140 590 150 556 163 548 C176 556 186 590 166 616Z" /><path d="M1012 600 C988 568 1000 526 1016 516 C1032 526 1044 568 1020 600Z" />
           <path d="M1056 604 C1038 580 1046 550 1059 542 C1072 550 1080 580 1062 604Z" />
         </g>
+        <path filter="url(#valley-cut)" d="M-20 640 C120 580 260 610 400 660 C560 712 720 690 860 632 C980 584 1110 600 1220 640 V820 H-20Z" fill="var(--v-mid)" />
         <path filter="url(#valley-cut)" d="M-20 668 C150 640 330 706 600 700 C860 694 1040 640 1220 664 V820 H-20Z" fill="var(--v-near)" />
       </svg>
     );
@@ -129,7 +129,6 @@ export function LookBackdrop({ look }: { look: LookId }) {
     // The sun comes up out of the water as the block runs. The water is one plain colour, so the quote stays readable on it.
     return (
       <div className="look-bg look-bg-sunrise" aria-hidden="true">
-        <span className="sr-cloud sr-cloud-a" /><span className="sr-cloud sr-cloud-b" /><span className="sr-cloud sr-cloud-c" />
         <span className="sr-place"><span className="sr-sun" /></span>
         <span className="sr-sea" />
         <span className="sr-place sr-glints"><i /><i /><i /></span>
