@@ -9,7 +9,7 @@ import {
   FOCUS_PRESETS,
   SOUNDS,
 } from "../../data/sounds";
-import type { MixLayer } from "../../data/sounds";
+import type { MixLayer, SoundDefinition } from "../../data/sounds";
 import { Glyph, glyphFor, type GlyphName } from "../Glyph";
 import { STATIONS, stationEmbed, toEmbedUrl } from "../../data/stations";
 import type { MusicEmbed } from "../../data/stations";
@@ -332,6 +332,39 @@ function MixerControls({
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState("");
+  const tile = (s: SoundDefinition) => {
+      const layer = layers.find((l) => l.id === s.id);
+      return (
+        <div className={`sound-tile${layer ? " active" : ""}`} key={s.id}>
+          <button
+            className="sound-toggle"
+            aria-pressed={!!layer}
+            onClick={() => onToggle(s.id)}
+          >
+            <span className="sound-emoji">
+              <Glyph name={s.glyph} size={26} />
+            </span>
+            <b>{s.name}</b>
+            {s.beat ? <span className="sound-note" title="Binaural: use headphones"><Glyph name="headphones" size={13} /><span className="sr-only">Headphones</span></span> : null}
+          </button>
+          {layer && (
+            <label className="sound-volume small">
+              Volume <output>{Math.round(layer.volume * 100)}%</output>
+              <input
+                className="range"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                aria-label={`${s.name} volume`}
+                value={layer.volume}
+                onChange={(e) => onVolume(s.id, Number(e.target.value))}
+              />
+            </label>
+          )}
+        </div>
+      );
+  };
   return (
     <>
       <div className="sounds-toolbar">
@@ -489,42 +522,29 @@ function MixerControls({
           </button>
         ))}
       </div>
-      <div className="sounds-grid">
-        {SOUNDS.filter(
-          (s) => category === "All" || s.category === category,
-        ).map((s) => {
-          const layer = layers.find((l) => l.id === s.id);
-          return (
-            <div className={`sound-tile${layer ? " active" : ""}`} key={s.id}>
-              <button
-                className="sound-toggle"
-                aria-pressed={!!layer}
-                onClick={() => onToggle(s.id)}
-              >
-                <span className="sound-emoji">
-                  <Glyph name={s.glyph} size={26} />
-                </span>
-                <b>{s.name}</b>
-                {s.beat ? <span className="sound-note" title="Binaural: use headphones"><Glyph name="headphones" size={13} /><span className="sr-only">Headphones</span></span> : null}
-              </button>
-              {layer && (
-                <label className="sound-volume small">
-                  Volume <output>{Math.round(layer.volume * 100)}%</output>
-                  <input
-                    className="range"
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.01"
-                    aria-label={`${s.name} volume`}
-                    value={layer.volume}
-                    onChange={(e) => onVolume(s.id, Number(e.target.value))}
-                  />
-                </label>
-              )}
+      {/* One short row per kind of sound, so a choice starts from a kind instead of a wall of tiles. */}
+      <div className="sounds-groups">
+        {category === "All" && (
+          <section className="sounds-group" aria-labelledby="sounds-group-mixes">
+            <h3 id="sounds-group-mixes">Ready mixes</h3>
+            <div className="sounds-grid">
+              {FOCUS_PRESETS.map((p) => (
+                <div className="sound-tile sound-mix" key={p.name}>
+                  <button className="sound-toggle" onClick={() => onApply(p.layers)}>
+                    <span className="sound-emoji"><Icon.play /></span>
+                    <b>{p.name}</b>
+                  </button>
+                </div>
+              ))}
             </div>
-          );
-        })}
+          </section>
+        )}
+        {CATEGORIES.filter((c) => c !== "All" && (category === "All" || c === category)).map((c) => (
+          <section className="sounds-group" key={c} aria-labelledby={`sounds-group-${c}`}>
+            <h3 id={`sounds-group-${c}`}>{c}</h3>
+            <div className="sounds-grid">{SOUNDS.filter((s) => s.category === c).map(tile)}</div>
+          </section>
+        ))}
       </div>
     </>
   );

@@ -161,7 +161,7 @@ export function Background() {
   }, [light, forced, paperDimmed, nightPaper, paper, lookBackdrop, photo, look, builtin, darkInk]);
   return (
     <>
-      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} style={style} />}
+      {builtin ? <LookBackdrop look={look} /> : <div key={`${ref.kind}:${ref.id}`} className={`bg ${cls}`} data-theme-id={ref.kind === "library" ? ref.id : undefined} style={style} />}
       <WallpaperEffect fx={fx} strength={fxStrength} />
       <div className="scrim" />
     </>

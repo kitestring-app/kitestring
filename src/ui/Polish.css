@@ -13,15 +13,23 @@
 
 /* ---- 2. The Sounds list ends in a fade, never through the middle of a row of labels. ---- */
 .sounds-panel .panel-body {
-  padding-bottom: 40px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+  padding-bottom: 30px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 
 /* ---- 3. On Focus the island does not repeat the big timer and its Start button. ----
    Its music half stays. The timer half comes back whenever a panel has taken the focus column's place. */
-#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus :is(.island-timer, .island-sep) { display: none; }
-#root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus:not(:has(.island-audio)) { visibility: hidden; }
+.island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer) .island :is(.island-timer, .island-sep) { display: none; }
+.island.island-on-focus:not(:has(.island-audio)), #root:has(.ambient-timer) .island:not(:has(.island-audio)) { visibility: hidden; }
+@media (max-width: 1499px) {
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel.wide:not([hidden])) .island.island-on-focus { visibility: visible; }
+}
+@media (max-width: 1099px) {
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus :is(.island-timer, .island-sep) { display: flex; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus { visibility: visible; }
+}
 
 /* ---- 4. A running block goes quiet after a few seconds without the pointer or keyboard. ----
    The time, the task and the round markers stay. Everything else steps back and returns on any movement. */
@@ -119,7 +127,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 :root:root:root .focus-center .tiny-chip .btn {
   background: transparent; background-image: none; border-color: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
-  color: color-mix(in srgb, var(--on-bg) 66%, transparent); font-weight: 550; text-shadow: none;
+  color: color-mix(in srgb, var(--on-bg) 84%, transparent); font-weight: 550; text-shadow: none;
 }
 :root:root:root .focus-center > .next-action .next-action-buttons > .btn::before,
 :root:root:root .focus-center > .next-action .next-action-buttons > .btn::after,
@@ -134,7 +142,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
   :root:root:root .focus-center .tiny-chip:hover .btn { color: var(--on-bg); }
 }
 /* The quote is an aside: clear of the last action, and lighter than it. */
-.focus-center > .quote { margin-top: clamp(18px, 4dvh, 40px); opacity: .7; }
+.focus-center > .quote { margin-top: clamp(18px, 4dvh, 40px); }
 
 /* ---- 13. Once a block has started, Pause is the one filled control. Everything beside it is the same quiet
    round button, whether it holds a glyph or the word Stop. ---- */
@@ -143,7 +151,7 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
   width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 999px;
   background: transparent; background-image: none; border-color: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
-  color: color-mix(in srgb, var(--on-bg) 70%, transparent);
+  color: color-mix(in srgb, var(--on-bg) 84%, transparent);
 }
 :root:root:root .focus-center .controls .controls-side > .btn { width: auto; padding-inline: 12px; font-weight: 600; font-size: 13px; }
 :root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn)::before,
@@ -181,16 +189,6 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 .task-row .task-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; box-shadow: none; }
 .tasks-progress[aria-valuenow="0"] { display: none; }
 
-/* ---- 16. Sounds: tiles short enough that five rows fit a laptop window, so no row is cut. ---- */
-@media (min-width: 701px) {
-  .sounds-panel .sound-tile { min-height: 0; }
-  .sounds-panel .sound-tile .sound-toggle { min-height: 70px; padding-block: 9px; gap: 4px; }
-}
-
-/* ---- 17. Number fields use the app's own look in every theme: no browser steppers. Arrow keys still step. ---- */
-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-@media (min-width: 701px) { .sounds-panel .sounds-grid { gap: 8px; } }
 /* The timer is already hidden behind this panel below 1500px, so the panel takes the whole row and every sound shows. */
 @media (min-width: 701px) and (max-width: 1499px) { .panel.wide.sounds-panel { width: calc(100vw - 44px); } }
 
@@ -225,14 +223,121 @@ html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #5a2d0e; }
 html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #a4541a; }
 html.paper-dark .look-bg-sunrise .pb-cloud { fill: #261910; }
 
-/* ---- 22. Sound tiles share one height and one icon line, whether the name takes one line or two. ---- */
-@media (min-width: 701px) {
-  .sounds-panel .sound-tile .sound-toggle { height: 76px; min-height: 76px; justify-content: flex-start; padding-top: 12px; }
-  .sounds-panel .sound-tile .sound-toggle b { font-size: 12.5px; line-height: 1.15; }
-}
-.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear)) { display: none; }
+/* ==== Round 4 ==== */
 
-/* ---- 23. Glass in the light scheme: a dark wallpaper is lifted and kept colourful under a thinner veil,
-   so the page reads as tinted daylight instead of grey. ---- */
-html.theme-forced.theme-light.wallpaper-light[data-look="glass"] .bg { filter: brightness(1.45) saturate(1.4); }
-html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(250 248 255 / 46%), rgb(250 248 255 / 54%)); }
+/* ---- 22. Sounds: one row per kind, its name on the left, compact tiles beside it. ---- */
+.sounds-groups { display: grid; gap: 12px; }
+.sounds-group { display: grid; gap: 8px; }
+.sounds-group h3 { margin: 0; font: 650 13px/1.3 var(--ui); color: var(--fg-dim); }
+@media (min-width: 701px) {
+  .sounds-group { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+  .sounds-group + .sounds-group { border-top: 1px solid var(--line); padding-top: 12px; }
+  .sounds-group h3 { padding-top: 11px; }
+  .sounds-panel .sounds-grid { grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)); gap: 6px; }
+  .sounds-panel .sound-toggle { flex-direction: row; justify-content: flex-start; min-height: 38px; gap: 9px; padding: 6px 12px; text-align: left; }
+  .sounds-panel .sound-emoji svg { width: 18px; height: 18px; }
+  .sounds-panel .sound-toggle b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sounds-panel .sound-note { position: static; margin-left: auto; }
+  .sounds-panel .sound-tile, .sounds-panel .sound-tile::before { border-radius: min(var(--r-ctl), 11px); }
+  .sounds-panel .sound-volume { padding: 0 12px 8px; }
+}
+.sounds-panel .sound-tile.sound-mix { background: var(--accent-soft); }
+
+/* ---- 23. The rows around Start hug their labels: an icon always sits against the words it belongs to. ---- */
+@media (min-width: 701px) {
+  :root:root .focus-center .tiny-chip { width: fit-content; margin-inline: auto; }
+  :root:root .focus-center .tiny-chip .btn:first-child { flex: 0 1 auto; padding-inline: 14px 4px; }
+  :root:root .focus-center .tiny-chip .tiny-menu-toggle { width: 28px; padding-right: 6px; }
+  :root:root .focus-center > .next-action .next-action-buttons { width: fit-content; }
+  :root:root .focus-center > .next-action .next-action-buttons > .btn:not(.next-action-leave) { flex: 0 1 auto; padding-inline: 14px; }
+  :root:root .focus-center > .next-action .next-action-buttons-closeout > .next-action-leave { left: calc(100% + 2px); }
+}
+/* With nothing chosen, the question above the timer already opens the same field, so the pin button leaves the
+   stack. It stays in the tab order and shows itself when a keyboard reaches it. */
+@media (min-width: 701px) {
+  .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) { height: 0; min-height: 0; margin: 0; overflow: visible; width: var(--focus-col); max-width: 100%; position: relative; }
+  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons { position: static; width: 100%; height: 0; overflow: visible; }
+  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave) { position: absolute; left: 0; right: 0; bottom: 0; }
+  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-buttons > .btn:not(.next-action-leave):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  /* "Leave a next step" mirrors More on the other side of Start. */
+  :root:root .focus-center:has(.headline.prompt) > .next-action:not(:has(input, .next-action-text)) .next-action-leave { position: absolute; left: auto; right: calc(100% + 8px); top: calc(var(--focus-gap) + 26px); }
+}
+/* The question looks like the field it is. */
+.headline-ask { cursor: text; }
+
+/* The quote belongs to the page, not to the stack of actions: on a full window it rests on the bottom line. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .focus-center > .quote { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); margin: 0; width: min(680px, 48vw); max-width: none; font-size: 13px; line-height: 1.45; }
+  .focus-center > .quote cite { font-size: 12px; margin-top: 2px; }
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .focus-center > .quote { visibility: hidden; }
+}
+
+/* ---- 24. During a block the segment tabs are words, never a faded fill. ---- */
+:root:root:root .focus-center.is-running .tabs { opacity: .62; }
+:root:root:root .focus-center.is-running .tabs button, :root:root:root .focus-center.is-running .tabs button[aria-pressed="true"] { background: transparent; background-image: none; box-shadow: none; color: var(--on-bg); transform: none; }
+:root:root:root .focus-center.is-running .tabs button::before, :root:root:root .focus-center.is-running .tabs button::after { display: none; }
+
+/* ---- 25. Home: the digits are centred on the page and AM/PM hangs off them. ---- */
+@media (min-width: 701px) {
+  .clock-row { position: relative; }
+  .clock-row .ampm { position: absolute; left: calc(100% + .5em); bottom: .35em; }
+}
+
+/* ---- 26. One selected colour per look, everywhere something can be selected. ---- */
+:root:root { --tile-on: var(--sel); --tile-on-fg: var(--sel-fg); }
+:root:root:root .drawer :is(.btn, .seg button, .segmented button, .quick-picks button)[aria-pressed="true"],
+:root:root:root .sounds-categories .btn[aria-pressed="true"] { background: var(--sel); background-image: none; color: var(--sel-fg); border-color: transparent; box-shadow: none; }
+
+/* ---- 27. Settings: one chip shape, no orphan chips, and an off switch that looks off. ---- */
+.drawer .quick-picks button { min-width: 38px; height: 32px; padding-inline: 8px; border-radius: calc(var(--r-ctl) - 4px); }
+.drawer .length-field .quick-picks { gap: 4px; }
+@media (min-width: 701px) { .length-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } }
+.switch:not(:checked)::after { background: color-mix(in srgb, var(--fg) 62%, var(--surface-solid)); box-shadow: none; transform: scale(.86); }
+
+/* ---- 28. Classic has its own page: one violet lamp in a navy room, or on lavender paper by day.
+   Only the stock wallpaper changes. Any other wallpaper a person picked is drawn as it is. ---- */
+:root[data-look="classic"] .bg[data-theme-id="dusk-glass"] {
+  background: radial-gradient(70vmax 46vmax at 50% -8%, #6a50f0 0%, #33298a 38%, transparent 74%), linear-gradient(#0f0e24, #0a0a1a) !important;
+}
+:root[data-look="classic"].theme-light .bg[data-theme-id="dusk-glass"] {
+  background: radial-gradient(70vmax 46vmax at 50% -8%, #cfc5ff 0%, #e4defe 40%, transparent 74%), linear-gradient(#f6f4ff, #efedfa) !important;
+}
+/* ---- 29. Glass by day: the same four lights on a bright page, so ink stays dark on light and panes have colour behind them. ---- */
+:root[data-look="glass"].theme-light .bg[data-theme-id="dusk-glass"] {
+  background: radial-gradient(62vmax 62vmax at 12% 6%, #c3b4ff 0%, transparent 62%), radial-gradient(58vmax 58vmax at 96% 66%, #ffb9d2 0%, transparent 60%), radial-gradient(46vmax 46vmax at 66% 22%, #a5e2f0 0%, transparent 60%), radial-gradient(40vmax 40vmax at 26% 96%, #ffd3b0 0%, transparent 58%), #f3f1fc !important;
+}
+html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: linear-gradient(rgb(246 244 250 / 80%), rgb(246 244 250 / 84%)); }
+html.theme-forced.theme-light:is([data-look="glass"], [data-look="classic"]) .bg[data-theme-id="dusk-glass"] ~ .scrim { background: none; }
+
+/* ---- 30. Sunrise at night: light, not discs. ---- */
+html.paper-dark .look-bg-sunrise .pb-cloud { display: none; }
+html.paper-dark .look-bg-sunrise .pb-ring1 { fill: #6b2f12; filter: blur(70px); }
+html.paper-dark .look-bg-sunrise .pb-ring2 { fill: #b4541a; filter: blur(48px); }
+html.paper-dark .look-bg-sunrise .pb-ring3 { fill: #ffa14d; filter: blur(34px); }
+
+/* ---- 31. Sketchbook: panels and cards are drawn by hand, corners included. ---- */
+:root[data-look="sketch"] :is(.card, .panel, .sound-tile, .iconbtn, .seg, .btn.small, .focus-center .controls .iconbtn.primary)::before { border-radius: 22px 9px 19px 11px / 10px 21px 9px 18px; }
+:root[data-look="sketch"] .drawer :is(select.input, .num-field) { border: 1.6px solid var(--ink); border-radius: 13px 8px 12px 9px / 9px 12px 8px 13px; }
+
+/* ---- 32. Chessboard: square controls all the way through, and the board's frame around Settings. ---- */
+:root[data-look="chessboard"] :is(.island, .island-btn, .island-dot) { border-radius: 4px; }
+:root[data-look="chessboard"] .switch, :root[data-look="chessboard"] .range { border-radius: 5px; }
+:root[data-look="chessboard"] .switch::after { border-radius: 3px; }
+:root[data-look="chessboard"] .drawer { box-sizing: border-box; border: 6px solid var(--board-dark); }
+html.paper-dark[data-look="chessboard"] .drawer { border-color: var(--brass-lo); }
+:root:root[data-look="chessboard"] .time-display::before, :root:root[data-look="chessboard"] .time-display::after { display: none; }
+:root:root:is([data-look="chessboard"], [data-look="sweet-tape"]) .focus-center .tabs button { padding-inline: 12px; }
+:root[data-look="chessboard"] select.input { background-image: var(--chevron); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+
+/* ---- 33. Glass by day marks the open Settings page with the same ink pill as every other choice. ---- */
+:root:root.theme-light[data-look="glass"] .drawer nav button.tab[aria-current="true"] { background: var(--sel); color: var(--sel-fg); }
+:root:root.theme-light[data-look="glass"] .drawer nav button.tab[aria-current="true"] svg { color: inherit; }
+/* An empty footer is not a row. */
+.tasks-panel:has(.task-title:placeholder-shown) .tasks-footer:not(:has(.tasks-clear, .tasks-summary)) { display: none; }
+
+/* ---- 34. Small text over the page clears 4.5:1 in every look (measured on the drawn pixels). ---- */
+:root:root:root .focus-center .tiny-chip .tiny-menu-toggle { opacity: 1; }
+:root:root .focus-center > .quote { color: color-mix(in srgb, var(--on-bg) 88%, transparent); }
+:root:root .focus-center > .quote cite { opacity: 1; color: inherit; }
+:root:root .focus-center :is(.headline.prompt, .headline-ask) { color: color-mix(in srgb, var(--on-bg) 86%, transparent); }
+:root:root[data-look="sketch"] .focus-center .tabs button:not([aria-pressed="true"]) { color: color-mix(in srgb, var(--on-bg) 92%, transparent); opacity: 1; }
