@@ -5,6 +5,9 @@ import { AboutContact } from "./AboutContact";
 import { Credits } from "./Credits";
 import { AboutTab } from "./settings/AboutTab";
 
+// The live timer has no server snapshot. AboutContact.browser.test.ts covers the alarm.
+vi.mock("./AlarmToast", () => ({ AlarmToast: () => null }));
+
 it("opens from the footer credit and Settings on web and Mac", () => {
   try {
     for (const desktop of [undefined, {}]) {

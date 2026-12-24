@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CONTACT_LINKS, MAKER_LINKS, SUPPORT_LINKS } from "../data/maker";
+import { AlarmToast } from "./AlarmToast";
 import { Glyph } from "./Glyph";
 import { useModalReader } from "./useModalReader";
 import "./AboutContact.css";
@@ -24,11 +25,10 @@ export function AboutContactButton({ className, children }: { className?: string
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 export function AboutContact({ close, opener }: { close: () => void; opener: HTMLElement | null }) {
-  const dialog = useModalReader(close, opener);
+  const { dialog, backdrop } = useModalReader(close, opener);
   return (
     <dialog ref={dialog} className="about-contact" aria-labelledby="about-contact-title"
-      onCancel={event => { event.preventDefault(); close(); }}
-      onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      onCancel={event => { event.preventDefault(); close(); }} {...backdrop}>
       <div className="about-contact-page">
         <header>
           <h2 id="about-contact-title">About and contact</h2>
@@ -36,7 +36,7 @@ export function AboutContact({ close, opener }: { close: () => void; opener: HTM
           <button type="button" className="btn" autoFocus onClick={close}>Close</button>
         </header>
         <p className="about-contact-made"><MadeBy /></p>
-        <p>Kitestring is a free, open-source focus timer. Your timer, tasks, notes and stats stay on this device unless you turn on account sync.</p>
+        <p>Kitestring is a free focus timer, and its source code is public. Your timer, tasks, notes and stats stay on this device unless you turn on account sync.</p>
         <section aria-labelledby="about-contact-find">
           <h3 id="about-contact-find">Find Prax</h3>
           <ul>
@@ -57,6 +57,8 @@ export function AboutContact({ close, opener }: { close: () => void; opener: HTM
           </p>
         </section>
       </div>
+      {/* The dashboard's own copy is inert behind this dialog. */}
+      <AlarmToast />
     </dialog>
   );
 }

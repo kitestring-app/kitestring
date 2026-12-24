@@ -4,6 +4,7 @@ import { settings, settingsUpdate } from "../state/settings";
 import { timer } from "../state/timer";
 import { THEMES } from "../data/themes";
 import { installTooltips } from "./tooltips";
+import { WAKE_EVENT } from "./useModalReader";
 
 /** Applies Extras settings. Returns `idle` for clear mode (hide chrome when the mouse is away). */
 export function useExtras(): boolean {
@@ -27,6 +28,7 @@ export function useExtras(): boolean {
     window.addEventListener("pointerdown", wake);
     window.addEventListener("touchstart", wake, { passive: true });
     window.addEventListener("keydown", wake);
+    window.addEventListener(WAKE_EVENT, wake);
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       clearTimeout(t);
@@ -34,6 +36,7 @@ export function useExtras(): boolean {
       window.removeEventListener("pointerdown", wake);
       window.removeEventListener("touchstart", wake);
       window.removeEventListener("keydown", wake);
+      window.removeEventListener(WAKE_EVENT, wake);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
   }, [x.clearMode]);
