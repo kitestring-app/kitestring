@@ -35,7 +35,7 @@ export const THEMES: ThemeDef[] = [
     name: "Dusk Glass",
     category: "gradients",
     background:
-      "radial-gradient(62vmax 62vmax at 12% 6%, #5b43c4 0%, transparent 62%), radial-gradient(58vmax 58vmax at 94% 90%, #c04a78 0%, transparent 60%), radial-gradient(46vmax 46vmax at 66% 22%, #1c7f96 0%, transparent 60%), radial-gradient(40vmax 40vmax at 26% 96%, #b8663a 0%, transparent 58%), #14112a",
+      "radial-gradient(62vmax 62vmax at 12% 6%, #5b43c4 0%, transparent 62%), radial-gradient(58vmax 58vmax at 96% 66%, #c04a78 0%, transparent 60%), radial-gradient(46vmax 46vmax at 66% 22%, #1c7f96 0%, transparent 60%), radial-gradient(40vmax 40vmax at 26% 96%, #b8663a 0%, transparent 58%), #14112a",
   },
   { id: "thermal", name: "Thermal", category: "gradients", background: "radial-gradient(120% 120% at 100% 100%, #f7c6a3 0%, #e96f5b 28%, #6a1fd1 62%, #12062e 100%)" },
   { id: "cotton", light: true, name: "Cotton", category: "gradients", background: "radial-gradient(70% 60% at 30% 40%, #f6c9e4 0%, transparent 60%), radial-gradient(60% 70% at 70% 60%, #9fb9f2 0%, transparent 60%), #eef0fb" },

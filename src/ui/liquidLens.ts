@@ -44,6 +44,8 @@ const isChromium = () => typeof navigator !== "undefined" && /Chrome\/\d+/.test(
 export function installLiquidLens(): () => void {
   if (typeof document === "undefined" || typeof ResizeObserver === "undefined" || typeof MutationObserver === "undefined" || !isChromium()) return () => {};
   if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-transparency: reduce)").matches) return () => {};
+  // The floating timer and the Mac island are their own windows with no wallpaper behind their controls.
+  if (!document.querySelector(".app")) return () => {};
   const probe = document.createElement("canvas");
   if (!probe.getContext?.("2d")) return () => {};
 
@@ -52,7 +54,7 @@ export function installLiquidLens(): () => void {
   host.style.position = "absolute";
   document.body.appendChild(host);
   const filters = new Map<string, string>(), lensed = new Set<HTMLElement>();
-  let serial = 0;
+  let serial = 0, refit = 0;
 
   const filterFor = (w: number, h: number, r: number) => {
     const key = `${w}x${h}x${r}`, known = filters.get(key);
@@ -61,7 +63,8 @@ export function installLiquidLens(): () => void {
       // Start over rather than grow without end (the island changes width with every song title). Everything
       // else is refitted on the next tick; this call makes the first filter of the new set.
       filters.clear(); host.replaceChildren();
-      window.setTimeout(() => { for (const el of lensed) if (el.isConnected) fit(el); }, 0);
+      clearTimeout(refit);
+      refit = window.setTimeout(() => { for (const el of lensed) if (el.isConnected) fit(el); }, 0);
     }
     const bezel = Math.max(4, Math.min(14, h * 0.32)), id = `lg-lens-${++serial}`;
     probe.width = w; probe.height = h;
@@ -90,6 +93,8 @@ export function installLiquidLens(): () => void {
   const timers = new Map<Element, number>();
   const sizes = new ResizeObserver(entries => {
     for (const { target } of entries) {
+      // Mid-resize the old map's rim would sit inside the control, so it goes back to plain blur until it settles.
+      if (timers.has(target) || lensed.has(target as HTMLElement)) (target as HTMLElement).style.removeProperty("--lg-lens");
       clearTimeout(timers.get(target));
       timers.set(target, window.setTimeout(() => { timers.delete(target); if (target.isConnected) fit(target as HTMLElement); }, 140));
     }
@@ -107,7 +112,7 @@ export function installLiquidLens(): () => void {
   scan();
 
   return () => {
-    tree.disconnect(); sizes.disconnect(); clearTimeout(pending);
+    tree.disconnect(); sizes.disconnect(); clearTimeout(pending); clearTimeout(refit);
     for (const timer of timers.values()) clearTimeout(timer);
     for (const el of lensed) { el.removeAttribute("data-lens"); el.style.removeProperty("--lg-lens"); }
     host.remove();
