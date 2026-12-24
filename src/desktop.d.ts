@@ -133,6 +133,8 @@ declare global {
       showMain?: () => void;
       /** Top-of-screen island only: asks the main process to fit the window to the pill. */
       resizeIsland?: (width: number, height: number) => void;
+      /** Top-of-screen island only: which way the parked pill opens, so its player stays on screen. */
+      onIslandSide?: (callback: (side: { up: boolean; align: "left" | "center" | "right" }) => void) => () => void;
       /** Top-of-screen island only: reports a drag of the pill in screen points, so the main process moves the window. */
       dragIsland?: (phase: "start" | "move" | "end", x: number, y: number) => void;
       /** Mac app: turns the top-of-screen island on or off (device setting). */
