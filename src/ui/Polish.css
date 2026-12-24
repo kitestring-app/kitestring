@@ -109,3 +109,92 @@ html.paper-dark .look-bg-sunrise .pb-cloud { fill: #2c1d13; }
 
 /* ---- 11. The Chess rhythm suggestion belongs to the Chessboard look; its 45 · 12 chip stays in every look. ---- */
 :root:not([data-look="chessboard"]) #chess-rhythm { display: none; }
+
+/* ==== Round 2: one clear action, one button system, a quieter run ==== */
+
+/* ---- 12. Before a block, Start is the only button with a body. The pin and the short start sit either side of it
+   as plain text actions: same column, same hit area, no outline until pointed at or focused. ---- */
+:root:root:root .focus-center > .next-action .next-action-buttons > .btn,
+:root:root:root .focus-center .tiny-chip,
+:root:root:root .focus-center .tiny-chip .btn {
+  background: transparent; background-image: none; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
+  color: color-mix(in srgb, var(--on-bg) 66%, transparent); font-weight: 550; text-shadow: none;
+}
+:root:root:root .focus-center > .next-action .next-action-buttons > .btn::before,
+:root:root:root .focus-center > .next-action .next-action-buttons > .btn::after,
+:root:root:root .focus-center .tiny-chip::before, :root:root:root .focus-center .tiny-chip::after { display: none; }
+:root:root:root .focus-center .tiny-chip { border-radius: var(--r-pill, 999px); }
+:root:root:root .focus-center .tiny-chip .tiny-menu-toggle { box-shadow: none; opacity: .7; }
+@media (hover: hover) {
+  :root:root:root .focus-center > .next-action .next-action-buttons > .btn:hover,
+  :root:root:root .focus-center .tiny-chip:hover {
+    background: color-mix(in srgb, var(--on-bg) 9%, transparent); color: var(--on-bg);
+  }
+  :root:root:root .focus-center .tiny-chip:hover .btn { color: var(--on-bg); }
+}
+/* The quote is an aside: clear of the last action, and lighter than it. */
+.focus-center > .quote { margin-top: clamp(18px, 4dvh, 40px); opacity: .7; }
+
+/* ---- 13. Once a block has started, Pause is the one filled control. Everything beside it is the same quiet
+   round button, whether it holds a glyph or the word Stop. ---- */
+:root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn),
+:root:root:root .focus-center .controls .iconbtn.controls-more-toggle {
+  width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 999px;
+  background: transparent; background-image: none; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
+  color: color-mix(in srgb, var(--on-bg) 70%, transparent);
+}
+:root:root:root .focus-center .controls .controls-side > .btn { width: auto; padding-inline: 12px; font-weight: 600; font-size: 13px; }
+:root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn)::before,
+:root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn)::after { display: none; }
+:root:root:root .focus-center .controls.idle .iconbtn.controls-more-toggle { width: var(--focus-extra); min-width: 0; height: var(--focus-extra); min-height: 0; }
+@media (hover: hover) {
+  :root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn):hover:not(:disabled),
+  :root:root:root .focus-center .controls .iconbtn.controls-more-toggle:hover {
+    background: color-mix(in srgb, var(--on-bg) 11%, transparent); color: var(--on-bg);
+  }
+}
+:root:root:root .focus-center .controls .controls-side :is(.iconbtn, .btn):disabled { opacity: .35; }
+.focus-center .controls:not(.idle) { gap: 10px; }
+.focus-center .controls:not(.idle) .controls-side { gap: 4px; }
+/* The segment tabs matter when choosing a block, not during one. */
+.focus-center.is-running .tabs { opacity: .4; }
+
+/* ---- 14. Settled: Pause becomes an outline in the page's own ink, so it reads as resting, not disabled.
+   The look's own decoration steps back with the rest. ---- */
+:root:root:root[data-focus-quiet] .focus-center .controls .iconbtn.primary {
+  opacity: .62; background: transparent; background-image: none; color: var(--on-bg);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-bg) 55%, transparent);
+}
+.face-clock .clock-art, .look-bg-chessboard, .look-bg-sweet-tape, .tallies { transition: opacity .6s ease; }
+:root:root:root[data-focus-quiet][data-look="chessboard"] .face-clock .clock-art { opacity: .22; }
+:root[data-focus-quiet] .look-bg-chessboard { opacity: .55; }
+:root[data-focus-quiet] .look-bg-sweet-tape { opacity: .4; }
+:root[data-focus-quiet] .focus-center .tallies { opacity: .45; }
+.reduce-motion :is(.face-clock .clock-art, .look-bg-chessboard, .look-bg-sweet-tape, .tallies) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .face-clock .clock-art, .look-bg-chessboard, .look-bg-sweet-tape, .tallies { transition: none; } }
+
+/* ---- 15. A new task row is one field until it has a name. Its tools arrive with the first letter. ---- */
+.task-row:has(.task-title:placeholder-shown) :is(.task-drag, .task-check, .task-emoji, .task-focus, .task-color, .task-eta, .task-more) { display: none; }
+.task-row .task-title { padding-inline: 8px; }
+.task-row .task-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; box-shadow: none; }
+.tasks-progress[aria-valuenow="0"] { display: none; }
+
+/* ---- 16. Sounds: tiles short enough that five rows fit a laptop window, so no row is cut. ---- */
+@media (min-width: 701px) {
+  .sounds-panel .sound-tile { min-height: 0; }
+  .sounds-panel .sound-tile .sound-toggle { min-height: 70px; padding-block: 9px; gap: 4px; }
+}
+
+/* ---- 17. Number fields use the app's own look in every theme: no browser steppers. Arrow keys still step. ---- */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+@media (min-width: 701px) { .sounds-panel .sounds-grid { gap: 8px; } }
+/* The timer is already hidden behind this panel below 1500px, so the panel takes the whole row and every sound shows. */
+@media (min-width: 701px) and (max-width: 1499px) { .panel.wide.sounds-panel { width: calc(100vw - 44px); } }
+
+/* ---- 18. One selected state per look: the look's own selection colour, in the dock and in Settings alike. ---- */
+:root:root[data-look="sweet-tape"] .dock .iconbtn[aria-pressed="true"] { background: var(--sel); color: var(--sel-fg); }
+:root:not([data-look="glass"]) .drawer nav button.tab[aria-current="true"] { background: var(--sel); color: var(--sel-fg); }
+:root:not([data-look="glass"]) .drawer nav button.tab[aria-current="true"] svg { color: inherit; }
