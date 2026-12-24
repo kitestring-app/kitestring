@@ -19,6 +19,25 @@ function islandBounds(size, display, anchor = null) {
 const validPoint = value => !!value && typeof value === 'object' && Number.isFinite(value.x) && Number.isFinite(value.y) && Math.abs(value.x) < 1e6 && Math.abs(value.y) < 1e6;
 /** Dropped this close to its home under the menu bar, the pill snaps back and follows the default again. */
 const SNAP_HOME = 28;
+/** Anything taller than this is the pill with its player open; the resting pill is about 54 points. */
+const REST_MAX_HEIGHT = 90;
+/** Which way a parked pill opens, so its player stays on screen and the pill itself does not move under the pointer. */
+function islandSide(rest, area) {
+  const middle = rest.x + rest.width / 2, reach = LIMITS.maxWidth / 2;
+  return {
+    up: rest.y + LIMITS.maxHeight > area.y + area.height && rest.y + rest.height - LIMITS.maxHeight >= area.y,
+    align: middle + reach > area.x + area.width ? 'right' : middle - reach < area.x ? 'left' : 'center',
+  };
+}
+/** The window for a parked pill: it grows away from the near edges and keeps the pill's own edge where it rests. */
+function parkedBounds(size, rest, area) {
+  const { up, align } = islandSide(rest, area);
+  const width = Math.round(Math.min(area.width, size.width)), height = Math.round(Math.min(area.height, size.height));
+  const x = align === 'right' ? rest.x + rest.width - width : align === 'left' ? rest.x : rest.x + (rest.width - width) / 2;
+  const y = up ? rest.y + rest.height - height : rest.y;
+  const within = (value, low, span) => Math.round(Math.min(Math.max(value, low), low + span));
+  return { width, height, x: within(x, area.x, area.width - width), y: within(y, area.y, area.height - height) };
+}
 
 /**
  * The Mac's top-of-screen island: a small always-on-top pill with the timer and music, on every Space and over
@@ -31,7 +50,7 @@ const LINGER_MS = 8000;
 function safeRead(file) { try { return readJSON(file); } catch { return null; } }
 function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout, stateFile = null }) {
   // enabled is unknown until the dashboard reports the saved setting, so a person who turned it off never sees a flash.
-  let window = null, enabled = null, wanted = false, covered = false, linger = null, shown = null, size = { width: 240, height: 44 }, displayId = null, drag = null;
+  let window = null, enabled = null, wanted = false, covered = false, linger = null, shown = null, size = { width: 240, height: 44 }, rest = size, displayId = null, drag = null;
   // Where the person dragged the pill (its top centre, in screen points), or null for the default spot. Remembered across launches.
   const saved = stateFile ? safeRead(stateFile) : null;
   let anchor = validPoint(saved?.anchor) ? { x: saved.anchor.x, y: saved.anchor.y } : null;
@@ -44,14 +63,20 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
   const safely = (fn, fallback) => { try { return fn(); } catch (error) { failed = true; try { close(); } catch { window = null; } console.error('[island]', error); return fallback; } };
   // A dragged pill belongs to whichever display is nearest its spot now, so unplugging a monitor brings it back on screen.
   const home = () => anchor ? (screen.getDisplayNearestPoint?.({ x: Math.round(anchor.x), y: Math.round(anchor.y) }) ?? display()) : display();
-  const bounds = () => islandBounds(size, home(), anchor);
-  const place = () => safely(() => { if (window && !window.isDestroyed()) window.setBounds(bounds()); });
+  // Where the pill sits when closed. Dragging, clamping and saving all use this, never the taller window of an open player.
+  const resting = () => islandBounds(rest, home(), anchor);
+  const bounds = () => anchor ? parkedBounds(size, resting(), home().workArea) : islandBounds(size, display());
+  const place = () => safely(() => {
+    if (!window || window.isDestroyed()) return;
+    window.setBounds(bounds());
+    window.webContents.send('desktop:island-side', anchor ? islandSide(resting(), home().workArea) : { up: false, align: 'center' });
+  });
   const remember = () => { if (stateFile) { try { writeJSON(stateFile, { anchor }); } catch { /* A position that fails to save must not disturb the timer. */ } } };
   /** The pill reports a drag in screen points: start, each move, end. Only the island's own window may call this. */
   function dragTo(value) {
     if (!value || typeof value !== 'object' || !validPoint(value) || !window || window.isDestroyed()) return false;
     if (value.phase === 'start') {
-      const b = window.getBounds();
+      const b = resting();
       drag = { from: { x: b.x + b.width / 2, y: b.y }, pointer: { x: value.x, y: value.y } };
       return true;
     }
@@ -59,9 +84,9 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     anchor = { x: drag.from.x + value.x - drag.pointer.x, y: drag.from.y + value.y - drag.pointer.y };
     if (value.phase === 'end') {
       drag = null;
-      const rest = islandBounds(size, display(), null);
-      if (Math.hypot(anchor.x - (rest.x + rest.width / 2), anchor.y - rest.y) <= SNAP_HOME) anchor = null;
-      else { const b = bounds(); anchor = { x: b.x + b.width / 2, y: b.y }; }
+      const start = islandBounds(rest, display());
+      if (Math.hypot(anchor.x - (start.x + start.width / 2), anchor.y - start.y) <= SNAP_HOME) anchor = null;
+      else { const b = resting(); anchor = { x: b.x + b.width / 2, y: b.y }; }
       remember();
     }
     place();
@@ -124,7 +149,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
     /** The main window came to the front (true) or left it (false). */
     setCovered(value) { covered = !!value; sync(); },
     drag: dragTo,
-    resize(value) { if (!validSize(value)) return false; size = clampSize(value); place(); return true; },
+    resize(value) { if (!validSize(value)) return false; size = clampSize(value); if (size.height <= REST_MAX_HEIGHT) rest = size; place(); return true; },
     close() { stopLinger(); close(); },
     send(channel, value) { safely(() => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); }); },
     trusted(event) { return safely(() => !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL, false); },
