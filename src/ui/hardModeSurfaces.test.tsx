@@ -12,6 +12,7 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
 vi.mock("../audio/core", () => ({ cancelAllChimes: vi.fn(), playTimerTick: vi.fn(), cancelChime: vi.fn(), cancelEnd: vi.fn(), releaseChime: vi.fn(), scheduleChime: vi.fn(), scheduleEnd: vi.fn() }));
 vi.mock("../audio/companion", () => ({ armCompanionWithSpeech: vi.fn().mockResolvedValue(false), cancelCompanionSpeech: vi.fn(), companionAvailable: vi.fn().mockResolvedValue(false), companionKnownUp: vi.fn(() => false), disarmCompanion: vi.fn() }));
 vi.mock("./useExtras", () => ({ useExtras: () => false }));
+vi.mock("./useSheetRoom", () => ({ useSheetRoom: () => {} }));
 import App from "../App";
 import { MiniTimer } from "./MiniTimer";
 import { FocusView } from "./FocusView";
