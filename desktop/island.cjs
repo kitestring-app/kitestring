@@ -60,6 +60,8 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
   // The island is an extra: nothing it does may throw into the timer feed or the main window's IPC.
   // A window that fails to open is not retried until the person turns the setting off and on again.
   let failed = false;
+  // Set once the app starts quitting. A pill opened after that is a window nobody closes, which keeps the app running.
+  let disposed = false;
   const safely = (fn, fallback) => { try { return fn(); } catch (error) { failed = true; try { close(); } catch { window = null; } console.error('[island]', error); return fallback; } };
   // A dragged pill belongs to whichever display is nearest its spot now, so unplugging a monitor brings it back on screen.
   const home = () => anchor ? (screen.getDisplayNearestPoint?.({ x: Math.round(anchor.x), y: Math.round(anchor.y) }) ?? display()) : display();
@@ -127,7 +129,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
   }
   const stopLinger = () => { if (linger !== null) { clearTimer(linger); linger = null; } };
   const sync = () => safely(() => {
-    if (!(enabled === true && (wanted || linger !== null) && !failed)) { stopLinger(); close(); return; }
+    if (disposed || !(enabled === true && (wanted || linger !== null) && !failed)) { stopLinger(); close(); return; }
     open();
     // In front of its own app the pill would sit on top of its twin: keep the window, just out of sight.
     if (!window || window.isDestroyed() || !window.islandReady?.()) return;
@@ -143,14 +145,15 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
       const next = !!value, was = wanted || linger !== null;
       wanted = next;
       if (next || !resumable || !was) stopLinger();
-      else if (linger === null) linger = setTimer(() => { linger = null; sync(); }, lingerMs);
+      else if (linger === null && !disposed) linger = setTimer(() => { linger = null; sync(); }, lingerMs);
       sync();
     },
     /** The main window came to the front (true) or left it (false). */
     setCovered(value) { covered = !!value; sync(); },
     drag: dragTo,
     resize(value) { if (!validSize(value)) return false; size = clampSize(value); if (size.height <= REST_MAX_HEIGHT) rest = size; place(); return true; },
-    close() { stopLinger(); close(); },
+    /** The app is quitting: close the pill and never open another, whatever still arrives while it shuts down. */
+    dispose() { disposed = true; stopLinger(); close(); },
     send(channel, value) { safely(() => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); }); },
     trusted(event) { return safely(() => !!window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === ISLAND_URL, false); },
     snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible(), enabled, anchor } : { enabled, open: false, anchor },
