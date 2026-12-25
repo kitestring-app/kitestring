@@ -161,8 +161,8 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 30000);
 
-  it("does not move the time or the button when a block starts, in any look", async () => {
-    const tops = () => chrome.evaluate("['.time-display', '.focus-center .controls .primary'].map(s => document.querySelector(s).getBoundingClientRect().y)");
+  it("does not move the time when a task is chosen, or the time and the button when a block starts, in any look", async () => {
+    const tops = () => chrome.evaluate("['.time-display', '.focus-center .controls .primary'].map(s => document.querySelector(s).getBoundingClientRect().y).concat(document.querySelector('.headline').offsetHeight)");
     // A new window size settles over a few frames, so read until two readings in a row agree.
     const settled = async () => {
       let last = await tops();
@@ -174,17 +174,27 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
       }
       throw new Error("The layout never settled");
     };
-    for (const [width, height] of [[1440, 900], [1000, 700]]) for (const look of ["classic", "glass", "sketch", "companion", "sunrise", "chessboard", "sweet-tape"]) {
+    for (const [width, height] of [[1440, 900], [1000, 700], [390, 844], [390, 664]]) for (const look of ["classic", "glass", "sketch", "companion", "sunrise", "chessboard", "sweet-tape"]) {
       await size(width, height);
-      await chrome.evaluate(`Promise.all([import('/src/state/settings.ts'), import('/src/state/timer.ts')]).then(([s, t]) => { t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, reentry: undefined, boundary: undefined }); s.settingsUpdate('appearance', { look: '${look}' }); })`);
+      await chrome.evaluate(`Promise.all([import('/src/state/settings.ts'), import('/src/state/timer.ts'), import('/src/state/tasks.ts')]).then(([s, t, k]) => { k.tasks.set([]); t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, reentry: undefined, boundary: undefined }); s.settingsUpdate('appearance', { look: '${look}' }); })`);
       await chrome.waitFor(`document.documentElement.dataset.look === '${look}' && document.querySelector('.controls.idle')`);
-      const before = await settled();
-      await chrome.evaluate("document.querySelector('.focus-center .controls .primary').click()");
-      await chrome.waitFor("document.querySelector('.focus-center.is-running')");
-      const after = await settled();
-      for (const i of [0, 1]) expect(Math.abs(after[i] - before[i]), JSON.stringify({ look, width, before, after })).toBeLessThanOrEqual(2);
+      const start = async (task: boolean) => {
+        const before = await settled();
+        await chrome.evaluate("document.querySelector('.focus-center .controls .primary').click()");
+        await chrome.waitFor("document.querySelector('.focus-center.is-running')");
+        const after = await settled();
+        for (const i of [0, 1]) expect(Math.abs(after[i] - before[i]), JSON.stringify({ look, width, height, task, before, after })).toBeLessThanOrEqual(2);
+        return before;
+      };
+      const plain = await start(false);
+      await chrome.evaluate("Promise.all([import('/src/state/timer.ts'), import('/src/state/tasks.ts')]).then(([t, k]) => { t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, reentry: undefined, boundary: undefined }); k.addTask({ title: 'Draft the launch email' }); })");
+      await chrome.waitFor("document.querySelector('.headline.task') && document.querySelector('.controls.idle')");
+      const chosen = await start(true);
+      // Half of any difference in the heading itself is fair: in a wide font the question can need a second line.
+      const heading = Math.abs(chosen[2] - plain[2]) / 2;
+      expect(Math.abs(chosen[0] - plain[0]), JSON.stringify({ look, width, height, plain, chosen })).toBeLessThanOrEqual(2 + heading);
     }
-  }, 60000);
+  }, 180000);
 
   it("keeps every running control clear of the others in stopwatch, hard mode and the default timer", async () => {
     for (const patch of ["{}", "{ mode: 'stopwatch' }", "{ hardMode: true }"]) for (const [width, height] of [[1280, 820], [760, 820], [1280, 680], [760, 600]]) {
@@ -212,6 +222,32 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     await pause(400);
     expect(await chrome.evaluate(`['.app > .center', '.island .island-timer'].map(s => { const e = document.querySelector(s); return !!e && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0; })`)).toEqual([false, true]);
   }, 30000);
+
+  it("keeps the running time and Pause above every sheet on a phone", async () => {
+    await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await chrome.evaluate("import('/src/state/tasks.ts').then(k => { k.tasks.set([]); k.addTask({ title: 'Draft the launch email to every early customer' }); })");
+    for (const [width, height] of [[390, 844], [390, 664], [320, 568]]) for (const dash of ["focus", "ambient"]) for (const panel of ["tasks", "sounds", "notes"]) {
+      await size(width, height, true);
+      await chrome.evaluate(`import('/src/state/settings.ts').then(s => s.settings.set({ ...s.settings.get(), dash: '${dash}' }))`);
+      await chrome.waitFor(dash === "focus" ? "document.querySelector('.focus-center')" : "document.querySelector('.ambient-timer')");
+      await chrome.evaluate(`document.querySelector('[data-panel=${panel}]').click()`);
+      await chrome.waitFor("document.querySelector('#root > .panel:not([hidden])')");
+      await pause(500);
+      // On top means a tap at its middle reaches it, and it fits inside the screen.
+      const seen = await chrome.evaluate(`['.island-time', '.island-timer .island-btn.primary'].map(s => {
+        const e = document.querySelector(s), r = e.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })`);
+      expect(seen, JSON.stringify({ width, height, dash, panel })).toEqual([true, true]);
+      const sheet = await chrome.evaluate("({ top: document.querySelector('#root > .panel:not([hidden])').getBoundingClientRect().top, header: document.querySelector('.topbar').getBoundingClientRect().bottom })");
+      expect(sheet.top, JSON.stringify({ width, height, dash, panel, sheet })).toBeGreaterThanOrEqual(sheet.header - .5);
+      await chrome.evaluate(`document.querySelector('[data-panel=${panel}]').click()`);
+      await chrome.waitFor("!document.querySelector('#root > .panel:not([hidden])')");
+    }
+    await chrome.evaluate("import('/src/state/settings.ts').then(s => s.settings.set({ ...s.settings.get(), dash: 'focus' }))");
+    await chrome.waitFor("document.querySelector('.focus-center')");
+    expect(await chrome.evaluate("getComputedStyle(document.querySelector('.island')).display"), "no second clock once the sheet closes").toBe("none");
+  }, 60000);
 
   it("keeps room for a pinned reason that has no action", async () => {
     await chrome.evaluate("import('/src/state/intent.ts').then(i => i.updateIntent({ action: '', why: 'So the first draft is easy to review' }))");

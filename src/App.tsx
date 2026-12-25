@@ -23,6 +23,7 @@ import { boundaryAlert } from "./audio/boundaryAlert";
 import { TransitionScreen } from "./ui/timer/TransitionScreen";
 import { alertTypingGuard } from "./lib/alertTypingGuard";
 import { QuickIsland } from "./ui/QuickIsland";
+import { useSheetRoom } from "./ui/useSheetRoom";
 import { openPip } from "./ui/pip";
 import { MediaSessionSync } from "./ui/mediaSession";
 
@@ -70,6 +71,7 @@ export default function App() {
     lastPanel.current = panel;
   }, [panel, parking]);
 
+  useSheetRoom(panel, dash);
   useEffect(() => { startTicker(); }, []);
   useEffect(() => window.desktop?.onParked?.((text) => {
     void Promise.all([parked.ready, timer.ready, tasks.ready]).then(() => saveThought(text));

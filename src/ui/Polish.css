@@ -26,6 +26,10 @@
   #root:has(> .panel.wide:not([hidden])) .island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer):has(> .panel.wide:not([hidden])) .island :is(.island-timer, .island-sep) { display: flex; }
   #root:has(> .panel.wide:not([hidden])) .island.island-on-focus, #root:has(.ambient-timer):has(> .panel.wide:not([hidden])) .island { visibility: visible; }
 }
+/* On a phone the sheet covers Focus, so the island takes its own row above the sheet, as it does on Home. */
+@media (max-width: 600px) {
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus { display: inline-flex; }
+}
 @media (max-width: 1099px) {
   #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus :is(.island-timer, .island-sep), #root:has(.ambient-timer):has(> .panel:not([hidden]):not(.alarm-toast)) .island :is(.island-timer, .island-sep) { display: flex; }
   #root:has(> .panel:not([hidden]):not(.alarm-toast)) .island.island-on-focus, #root:has(.ambient-timer):has(> .panel:not([hidden]):not(.alarm-toast)) .island { visibility: visible; }
@@ -46,13 +50,22 @@
 /* While a block runs, the unanswered question is not asked again and the quote waits for the break. */
 .focus-center.is-running .headline.prompt { opacity: 0.74; }
 .focus-center.is-running .quote { visibility: hidden; }
-/* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place. */
+/* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place.
+   Hard mode puts its own note there instead. */
 @media (min-height: 760px) and (min-width: 701px) {
-  .focus-center:has(.time-display) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center:has(.time-display):not(:has(.hard-mode-badge)) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
-/* A short window has no room to spare for a recovery card or a pinned action, so there only the plain screen keeps it. */
+/* Phones too: the short-start row leaves when a block starts, so the controls keep its place. */
+@media (max-width: 700px) {
+  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .next-action input, .hard-mode-badge)) .controls { margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+}
+/* A stopwatch has a control more, which wraps to a second row on a phone and fills that place by itself. */
+@media (max-width: 600px) {
+  .focus-center.is-running:has(.time-display):has(.controls-before > :nth-child(2)) .controls.controls { margin-bottom: 0; }
+}
+/* A short window has no room to spare for a recovery card or a pinned action, so there only a screen without them keeps it. */
 @media (max-height: 759.98px) and (min-width: 701px) {
-  .focus-center.is-running:has(.time-display):has(.headline.prompt):not(:has(.recovery-card, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .hard-mode-badge, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 
 /* ---- 5. Task rows: one completion control at rest. The extras show on hover, focus, or when they hold a value. ---- */
@@ -248,6 +261,10 @@ html.theme-forced.theme-light.wallpaper-light[data-look="glass"] { --scrim: line
   :root:root .focus-center.is-running:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-leave { right: calc(50% + 92px); }
   /* A stopwatch and hard mode keep two buttons on that side, Reset and Finish or Skip, so it stands one place further out. */
   :root:root .focus-center.is-running:has(.headline.prompt):has(.controls-before > :nth-child(2)):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)) .next-action-leave { right: calc(50% + 138px); }
+}
+/* Choosing a task brings the pin button back under the time. Its place is kept below the stack until then, so the time does not move. */
+@media (min-width: 701px) {
+  .focus-center:has(.time-display):has(.headline.prompt):not(:has(.recovery-card)):not(:has(.next-action :is(input, .next-action-text, .next-action-copy > *))) { padding-bottom: calc(12px + 40px + clamp(8px, calc(8px + (100dvh - 820px) * .05), 12px)); }
 }
 /* The question looks like the field it is. */
 .headline-ask { cursor: text; }
