@@ -50,17 +50,22 @@
 /* While a block runs, the unanswered question is not asked again and the quote waits for the break. */
 .focus-center.is-running .headline.prompt { opacity: 0.74; }
 .focus-center.is-running .quote { visibility: hidden; }
-/* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place. */
+/* Starting must not move the time. Once a block has started the short-start row is gone, so the controls keep its place.
+   Hard mode puts its own note there instead. */
 @media (min-height: 760px) and (min-width: 701px) {
-  .focus-center:has(.time-display) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center:has(.time-display):not(:has(.hard-mode-badge)) .controls:not(.idle) { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 /* Phones too: the short-start row leaves when a block starts, so the controls keep its place. */
 @media (max-width: 700px) {
-  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .next-action input)) .controls { margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .next-action input, .hard-mode-badge)) .controls { margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+}
+/* A stopwatch has a control more, which wraps to a second row on a phone and fills that place by itself. */
+@media (max-width: 600px) {
+  .focus-center.is-running:has(.time-display):has(.controls-before > :nth-child(2)) .controls.controls { margin-bottom: 0; }
 }
 /* A short window has no room to spare for a recovery card or a pinned action, so there only a screen without them keeps it. */
 @media (max-height: 759.98px) and (min-width: 701px) {
-  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .hard-mode-badge, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 
 /* ---- 5. Task rows: one completion control at rest. The extras show on hover, focus, or when they hold a value. ---- */
