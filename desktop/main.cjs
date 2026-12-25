@@ -329,7 +329,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow);
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release');
-    floating?.close(); island?.close(); parking?.dispose(); native?.releasePower();
+    floating?.close(); island?.dispose(); parking?.dispose(); native?.releasePower();
     quitGuard.beforeQuit(event);
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
