@@ -244,3 +244,16 @@ test('parks at the very bottom and in the corners even while the player is open,
   assert.deepEqual(side(), { up: false, align: 'left' });
   assert.equal(w.bounds.x, 0);
 });
+
+test('once the app is quitting the pill is gone for good, whatever arrives while the app shuts down', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setCovered(true); h.island.setWanted(true);
+  assert.equal(h.windows.length, 1);
+  h.island.dispose();
+  assert.equal(h.windows[0].destroyed, true);
+  // The main window closing uncovers the pill, and timer, audio and setting updates still arrive while data is flushed.
+  h.island.setCovered(false); h.island.setWanted(true); h.island.setWanted(false, true); h.island.setEnabled(false); h.island.setEnabled(true); h.island.setWanted(true);
+  h.elapse();
+  assert.equal(h.windows.length, 1, 'a window opened now would keep the app from quitting');
+  assert.equal(h.timers.length, 0);
+});
