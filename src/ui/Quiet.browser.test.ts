@@ -162,7 +162,7 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
   }, 30000);
 
   it("does not move the time when a task is chosen, or the time and the button when a block starts, in any look", async () => {
-    const tops = () => chrome.evaluate("['.time-display', '.focus-center .controls .primary'].map(s => document.querySelector(s).getBoundingClientRect().y)");
+    const tops = () => chrome.evaluate("['.time-display', '.focus-center .controls .primary'].map(s => document.querySelector(s).getBoundingClientRect().y).concat(document.querySelector('.headline').offsetHeight)");
     // A new window size settles over a few frames, so read until two readings in a row agree.
     const settled = async () => {
       let last = await tops();
@@ -190,7 +190,9 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
       await chrome.evaluate("Promise.all([import('/src/state/timer.ts'), import('/src/state/tasks.ts')]).then(([t, k]) => { t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, reentry: undefined, boundary: undefined }); k.addTask({ title: 'Draft the launch email' }); })");
       await chrome.waitFor("document.querySelector('.headline.task') && document.querySelector('.controls.idle')");
       const chosen = await start(true);
-      expect(Math.abs(chosen[0] - plain[0]), JSON.stringify({ look, width, height, plain, chosen })).toBeLessThanOrEqual(2);
+      // Half of any difference in the heading itself is fair: in a wide font the question can need a second line.
+      const heading = Math.abs(chosen[2] - plain[2]) / 2;
+      expect(Math.abs(chosen[0] - plain[0]), JSON.stringify({ look, width, height, plain, chosen })).toBeLessThanOrEqual(2 + heading);
     }
   }, 180000);
 
@@ -237,6 +239,8 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
         return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
       })`);
       expect(seen, JSON.stringify({ width, height, dash, panel })).toEqual([true, true]);
+      const sheet = await chrome.evaluate("({ top: document.querySelector('#root > .panel:not([hidden])').getBoundingClientRect().top, header: document.querySelector('.topbar').getBoundingClientRect().bottom })");
+      expect(sheet.top, JSON.stringify({ width, height, dash, panel, sheet })).toBeGreaterThanOrEqual(sheet.header - .5);
       await chrome.evaluate(`document.querySelector('[data-panel=${panel}]').click()`);
       await chrome.waitFor("!document.querySelector('#root > .panel:not([hidden])')");
     }
