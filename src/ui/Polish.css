@@ -721,8 +721,7 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
 
 /* ---- 85. Very short windows: a phone on its side, or a small window zoomed in. Start is always in view. ---- */
 @media (max-height: 480px) and (min-width: 560px) {
-  :root .app > .topbar { padding-block: calc(8px + env(safe-area-inset-top, 0px)) 6px; }
-  :root .app > .bottombar { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .app > .topbar { padding-block: 8px 6px; }
   .focus-center { padding-block: 4px; }
   .focus-center .headline { margin-block: 0 4px; }
   .focus-center .tabs { margin-bottom: 0; }

@@ -83,7 +83,7 @@ try {
     assert.equal((await state()).themes.focus.kind,'custom');assert.equal((await state()).appearance.lookBackdrop,false);
     await c.waitFor(`document.querySelector('.bg')?.style.background.includes('blob:')`);
     await restore(names[(i+1)%5]);
-    await click('.theme-delete');await c.waitFor(`!document.querySelector('.theme-delete') && !document.querySelector('input[type="file"]').disabled`);
+    await ev(`window.confirm=text=>{window.asked=text;return true}`);await click('.theme-delete');assert.match(await ev('window.asked'),/^Delete /);await c.waitFor(`!document.querySelector('.theme-delete') && !document.querySelector('input[type="file"]').disabled`);
     console.log(`PASS: ${mac?'Mac bridge':'Web'} ${width} ${look}`);
   }
   c.assertHealthy();await writeFile(`${shots}/contrast.json`,JSON.stringify(contrastResults,null,2)+'\n');
