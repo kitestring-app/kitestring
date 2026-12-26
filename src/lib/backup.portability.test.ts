@@ -173,7 +173,7 @@ it('round-trips every task leaf and its recorded work with Focus data, including
   await Promise.all([tasks.ready, stats.ready]);
   await (await import('../state/timer')).timerHydrationReady;
   const at = Date.now();
-  const value = [{ id: 'estimated', title: 'Write project outline', emoji: 'pen-line', color: '#abcdef', etaMin: 20, transitionAllowanceMin: 10,
+  const value = [{ id: 'parent', title: 'Write', done: false, createdAt: at, transitionAllowanceMin: null }, { id: 'estimated', title: 'Write project outline', emoji: 'pen-line', color: '#abcdef', etaMin: 20, transitionAllowanceMin: 10,
     done: true, parentId: 'parent', createdAt: at }];
   const recorded = { chunks: [{ id: 'work', taskId: 'estimated', kind: 'focus' as const, segment: 'focus' as const,
     start: at, ms: 900000, completed: false }], tasksDone: [{ taskId: 'estimated', at }] };

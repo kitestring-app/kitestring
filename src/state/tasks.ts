@@ -28,9 +28,20 @@ export function leafAllowances(all: Task[]): Task[] {
     return rest;
   });
 }
+/** Subtasks go one level deep. A subtask whose parent is gone or is itself a subtask would never be shown. */
+function visibleRows(rows: Task[]): Task[] {
+  const seen = new Set<string>();
+  const all = rows.filter(t => !seen.has(t.id) && seen.add(t.id));
+  const top = new Set(all.filter(t => !t.parentId).map(t => t.id));
+  return all.map(t => {
+    if (!t.parentId || top.has(t.parentId)) return t;
+    const { parentId: _lost, ...rest } = t;
+    return rest;
+  });
+}
 export const tasks = createStore<Task[]>("tasks", [], (stored) =>
   Array.isArray(stored)
-    ? leafAllowances((stored as Task[]).filter((t) => t && typeof t.id === "string" && typeof t.title === "string").map((t) => (t.color && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color) ? { ...t, color: undefined } : t)))
+    ? leafAllowances(visibleRows((stored as Task[]).filter((t) => t && typeof t.id === "string" && typeof t.title === "string").map((t) => (t.color && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color) ? { ...t, color: undefined } : t))))
     : [],
 );
 

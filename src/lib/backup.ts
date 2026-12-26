@@ -14,6 +14,7 @@ import { canWriteClockStore, flushReadyStores, requestClockAction, restoreStoreE
 import { isNotesValue, migrateNotes, notesInterruptionPreference } from "../state/notesModel";
 import { DEFAULT_SETTINGS, sanitizeSettings, settings } from "../state/settings";
 import { captureTimerRestore, hardModeLocked } from "../state/timer";
+import { readTimer } from '../state/timerEngine';
 import { validStopOutcomes } from '../state/stopOutcomes';
 import { validHotkeys } from "../state/globalHotkeys";
 import { isIdleNudge } from "../state/idleNudge";
@@ -74,13 +75,17 @@ const optional = (v: unknown, check: (x: unknown) => boolean) => v === undefined
 export const isHexColor = (v: unknown): v is string => typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
 
 const DAY = 86_400_000;
-const EPOCH_MIN = Date.UTC(2015, 0, 1);
+// A device with a flat battery starts in 1970. Those entries are odd, but they are still the person's own.
+const EPOCH_MIN = 0;
+// A stopwatch can be left running for days.
+const LONGEST_RUN = 366 * DAY;
+const TITLE_LIMIT = 10_000;
 const EPOCH_MAX = Date.UTC(2100, 0, 1);
 
 function checkTask(t: unknown): string | null {
   if (!isObj(t)) return "task is not an object";
   if (!isStr(t.id, 64) || !t.id) return "task id";
-  if (!isStr(t.title, 500)) return "task title";
+  if (!isStr(t.title, TITLE_LIMIT)) return "task title";
   if (typeof t.done !== "boolean") return "task done flag";
   if (!isNum(t.createdAt, EPOCH_MIN, EPOCH_MAX)) return "task createdAt";
   if (!optional(t.emoji, (x) => isStr(x, 16))) return "task emoji";
@@ -97,7 +102,7 @@ function checkChunk(c: unknown): string | null {
   if (c.segment !== "focus" && c.segment !== "short" && c.segment !== "long") return "stats segment";
   if (!isNum(c.start, EPOCH_MIN, EPOCH_MAX)) return "stats start";
   if (!optional(c.away, x => typeof x === "boolean") || (c.away === true && c.kind !== "break")) return "away flag";
-  if (!isNum(c.ms, 0, c.kind === "break" ? Number.MAX_SAFE_INTEGER : DAY)) return "stats duration";
+  if (!isNum(c.ms, 0, c.kind === "break" ? Number.MAX_SAFE_INTEGER : LONGEST_RUN)) return "stats duration";
   if (!optional(c.earlyEndReason, (x) => isStr(x, 500) && (x as string).trim().length >= 3 && !/[\r\n]/.test(x as string))) return "session exit reason";
   if (typeof c.completed !== "boolean") return "stats completed flag";
   if (!optional(c.segId, (x) => isStr(x, 64)) || !optional(c.taskId, (x) => isStr(x, 64))) return "stats ids";
@@ -116,7 +121,7 @@ const checks: Record<BackupKey, (v: unknown) => string | null> = {
   menuBarText: value => isObj(value) && ["task", "breakTime", "seconds"].every(key => typeof value[key] === "boolean") && isNum(value.maxLength, 8, 40) ? null : "menu bar text",
   intent: value => parseIntentDocument(value) ? null : "next action",
   settings: (v) => (isObj(v) ? null : "settings"), // shape and ranges are enforced by sanitizeSettings on load
-  timer: (v) => (isObj(v) && ["focus", "short", "long"].includes(v.segment as string) && isNum(v.elapsedBefore, 0, DAY) && isNum(v.round, 0, 1000) &&
+  timer: (v) => (isObj(v) && ["focus", "short", "long"].includes(v.segment as string) && isNum(v.elapsedBefore, 0, LONGEST_RUN) && isNum(v.round, 0, 1000) &&
     optional(v.context, isSessionContext) && optional(v.boundary, isRecoveryBoundary) && optional(v.reentry, x => isStr(x, 64)) ? null : "timer"),
   tasks: (v) => {
     if (!validTaskAllowances(v)) return "transition allowance";
@@ -299,6 +304,31 @@ async function assertImageDecodes(blob: Blob, name: string): Promise<void> {
   }
 }
 
+/** One odd saved entry must not stop someone from exporting everything else. Import stays strict. */
+function exportable(key: BackupKey, value: unknown): unknown {
+  if (key === "timer") { const state = readTimer(value); return checks.timer(state) ? undefined : state; }
+  if (key === "parked" && Array.isArray(value)) return [...new Map(value.filter(isParkedItem).map(item => [item.id, item])).values()].slice(-PARKED_LIMIT);
+  if (key === "tasks" && Array.isArray(value)) return value.map(row => {
+    if (!isObj(row)) return row;
+    const task = { ...row };
+    if (typeof task.title === "string") task.title = task.title.slice(0, TITLE_LIMIT);
+    if (!isNum(task.createdAt, EPOCH_MIN, EPOCH_MAX)) task.createdAt = Date.now();
+    if (typeof task.done !== "boolean") task.done = Boolean(task.done);
+    if (!optional(task.emoji, x => isStr(x, 16))) delete task.emoji;
+    if (!optional(task.color, isHexColor)) delete task.color;
+    if (!optional(task.etaMin, x => isNum(x, 0, 600))) { if (isNum(task.etaMin, 600, Infinity)) task.etaMin = 600; else delete task.etaMin; }
+    return task;
+  }).filter(row => checkTask(row) === null);
+  if (key === "stats" && isObj(value) && Array.isArray(value.chunks) && Array.isArray(value.tasksDone)) return { ...value,
+    chunks: value.chunks.map(row => {
+      if (!isObj(row) || row.earlyEndReason === undefined || checkChunk(row) !== "session exit reason") return row;
+      const { earlyEndReason: _invalid, ...rest } = row;
+      return rest;
+    }).filter(row => checkChunk(row) === null),
+    tasksDone: value.tasksDone.filter(t => isObj(t) && isNum(t.at, EPOCH_MIN, EPOCH_MAX) && isStr(t.taskId, 64)) };
+  return value;
+}
+
 export interface BackupOptions { sections?: readonly BackupSection[]; includeName?: boolean }
 /** The boolean overload keeps existing full-backup callers working. Images stay opt-in. */
 export async function createBackup(options: BackupOptions | boolean = false): Promise<string> {
@@ -328,7 +358,7 @@ export async function createBackup(options: BackupOptions | boolean = false): Pr
   if (includeImages) await flushReadyStores();
   const data: Partial<Record<BackupKey, unknown>> = {};
   for (const key of keysForSections(sections)) {
-    const value = await dbGet(key);
+    const saved = await dbGet(key), value = saved === undefined ? undefined : exportable(key, saved);
     if (value !== undefined) data[key] = value;
   }
   if (hardModeLocked()) delete data.timer;

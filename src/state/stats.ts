@@ -1,4 +1,5 @@
-import { canWriteClockStore, createStore, registerClockAction, requestClockAction, uid } from "../lib/store";
+import { mergeDefaults, canWriteClockStore, createStore, registerClockAction, requestClockAction, uid } from "../lib/store";
+import { dayKey } from "../lib/day";
 import type { Chunk } from "./timerEngine";
 
 export interface LoggedChunk extends Chunk {
@@ -15,7 +16,18 @@ export interface StatsData {
   tasksDone: TaskDone[];
 }
 
-export const stats = createStore<StatsData>("stats", { chunks: [], tasksDone: [] });
+const NO_STATS: StatsData = { chunks: [], tasksDone: [] };
+const isTime = (value: unknown) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 8.64e15;
+const readableChunk = (c: LoggedChunk | null | undefined) => !!c && typeof c === "object" && typeof c.id === "string" &&
+  (c.kind === "focus" || c.kind === "break") && isTime(c.start) && typeof c.ms === "number" && Number.isFinite(c.ms) && c.ms >= 0;
+const readableDone = (t: TaskDone | null | undefined) => !!t && typeof t === "object" && isTime(t.at) && typeof t.taskId === "string";
+/** One damaged entry must not blank the whole Stats page. */
+function readStats(stored: unknown): StatsData {
+  const data = mergeDefaults(NO_STATS, stored);
+  return data.chunks.every(readableChunk) && data.tasksDone.every(readableDone) ? data
+    : { chunks: data.chunks.filter(readableChunk), tasksDone: data.tasksDone.filter(readableDone) };
+}
+export const stats = createStore<StatsData>("stats", NO_STATS, readStats);
 
 const matchesSession = (chunk: LoggedChunk, session: Pick<SessionLogEntry, "id" | "segId">) =>
   session.id === JSON.stringify([chunk.segId ? "session" : "entry", chunk.segId ?? chunk.id, chunk.kind, chunk.segment]);
@@ -64,19 +76,17 @@ export function unlogTaskDone(taskId: string) {
 }
 
 // ---------- dates ----------
-export const dayKey = (t: number | Date) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+export { dayKey };
 export const startOfDay = (t: number) => {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 };
+/** The start of the day `n` days away. Where clocks change at midnight, that day may begin at 01:00. */
 export const addDays = (t: number, n: number) => {
   const d = new Date(t);
   d.setDate(d.getDate() + n);
-  return d.getTime();
+  return startOfDay(d.getTime());
 };
 
 export type Range = "today" | "week" | "month" | "3m" | "6m" | "1y" | "all";
@@ -89,7 +99,7 @@ export function rangeStart(r: Range, now: number, data: StatsData): number {
     case "3m": return addDays(today, -89);
     case "6m": return addDays(today, -181);
     case "1y": return addDays(today, -364);
-    case "all": return data.chunks.length ? startOfDay(Math.min(...data.chunks.map((c) => c.start))) : today;
+    case "all": return data.chunks.length ? startOfDay(data.chunks.reduce((first, c) => Math.min(first, c.start), Infinity)) : today;
   }
 }
 

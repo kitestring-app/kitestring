@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { dbGet, dbGetMany, dbKeys, dbSetMany, storageMode } from "./db";
+import { dbGet, dbGetMany, dbKeys, dbSet, dbSetMany, storageMode } from "./db";
 
 // Persisted stores: one value each, many subscribers.
 // - Writes are batched across all stores into one IndexedDB transaction (so related values commit together).
@@ -118,6 +118,8 @@ export function registerPersistenceGroup(keys: string[]) {
   persistenceGroups.push(keys);
 }
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryDelay = 0;
 let inflight: Promise<void> = Promise.resolve();
 const channel: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("custom-pomodoro") : null;
 
@@ -126,11 +128,13 @@ export interface PersistStatus {
   ok: boolean;
   volatile: boolean; // IndexedDB unavailable: data lives only in this tab
   error?: string;
+  unreadable?: readonly string[]; // stores whose saved value this version can't read; the original is set aside
 }
 let status: PersistStatus = { ok: true, volatile: false };
 const statusSubs = new Set<() => void>();
-const setStatus = (s: PersistStatus) => {
-  if (s.ok === status.ok && s.volatile === status.volatile && s.error === status.error) return;
+const setStatus = (next: PersistStatus) => {
+  const s = { ...next, unreadable: next.unreadable ?? status.unreadable };
+  if (s.ok === status.ok && s.volatile === status.volatile && s.error === status.error && s.unreadable === status.unreadable) return;
   status = s;
   statusSubs.forEach((fn) => fn());
 };
@@ -145,6 +149,8 @@ export function flushAll(): Promise<void> {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
   const changed = [...dirty];
   const selected = new Set(changed);
   let previousSize: number;
@@ -173,12 +179,17 @@ export function flushAll(): Promise<void> {
       return dbSetMany(entries);
     })
     .then(() => {
+      retryDelay = 0;
       setStatus({ ok: true, volatile: storageMode() === "memory" });
       channel?.postMessage({ type: "write", entries: entries.filter(([key]) => edited.includes(key)) });
       persistListeners.forEach((fn) => fn(edited));
     })
     .catch((e: unknown) => {
-      edited.forEach((k) => dirty.add(k)); // retry genuine edits on the next flush
+      edited.forEach((k) => dirty.add(k));
+      // Nothing else may happen for minutes, so don't leave the only copy waiting for the next edit.
+      retryDelay = Math.min(60_000, retryDelay * 2 || 5_000);
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => void flushAll(), retryDelay);
       const name = (e as DOMException)?.name;
       setStatus({
         ok: false,
@@ -209,6 +220,12 @@ if (typeof window !== "undefined") {
   // the page may be gone before the 150 ms debounce fires
   window.addEventListener("pagehide", () => void flushAll());
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void flushAll());
+}
+
+async function keepUnreadable(key: string, stored: unknown) {
+  const copy = `unreadable:${key}`;
+  try { if (await dbGet(copy) === undefined) await dbSet(copy, stored); } catch { /* The original stays until the next edit. */ }
+  setStatus({ ...status, unreadable: [...status.unreadable ?? [], key] });
 }
 
 export function createStore<T>(key: string, initial: T, migrate?: (stored: unknown) => T): Store<T> {
@@ -250,20 +267,28 @@ export function createStore<T>(key: string, initial: T, migrate?: (stored: unkno
     .then((stored) => {
       // start from the saved value (or the default), then replay edits made while loading, exactly once
       if (reg.source !== "received") {
-        value = stored !== undefined ? (migrate ? migrate(stored) : mergeDefaults(initial, stored)) : initial;
+        try { value = stored !== undefined ? (migrate ? migrate(stored) : mergeDefaults(initial, stored)) : initial; }
+        catch {
+          // Keep the app usable and the original recoverable. The copy lands before any edit can replace it.
+          reg.source = "error"; reg.readFailed = true; value = initial;
+          return keepUnreadable(key, stored).then(finish);
+        }
         if (reg.source !== "error") reg.source = stored === undefined ? "missing" : "disk";
       }
-      hydrated = true;
-      reg.hydrated = true;
-      // replay edits made while loading on top of the saved value
-      if (pending.length) {
-        reg.source = "edited";
-        pending.splice(0).forEach(apply);
-        dirty.add(key);
-        scheduleFlush();
-      }
-      emit();
+      finish();
     });
+  function finish() {
+    hydrated = true;
+    reg.hydrated = true;
+    // replay edits made while loading on top of the saved value
+    if (pending.length) {
+      reg.source = "edited";
+      pending.splice(0).forEach(apply);
+      dirty.add(key);
+      scheduleFlush();
+    }
+    emit();
+  }
   reg.ready = ready;
 
   return {

@@ -39,18 +39,25 @@ async function setup() {
   vi.stubGlobal('location', { protocol: 'https:', hostname: 'custom-pomodoro.custom-pomodoro.workers.dev' });
   vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' });
   const puts: unknown[] = [];
+  type Entry = { key: string; value: unknown; updatedAt: number };
+  const account = new Map<string, Entry>([['notes', { key: 'notes', value: 'account notes', updatedAt: Date.now() - 1000 }]]);
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/me') return Response.json({ ok: false }, { status: 401 });
     if (url === '/api/auth/login') return Response.json({ ok: true, email: 'test@example.invalid' });
-    if (url === '/api/sync' && init.method === 'GET') return Response.json({ entries: [{ key: 'notes', value: 'account notes', updatedAt: Date.now() - 1000 }] });
-    if (url === '/api/sync' && init.method === 'PUT') puts.push(JSON.parse(init.body as string));
+    if (url === '/api/sync' && init.method === 'GET') return Response.json({ entries: [...account.values()] });
+    if (url === '/api/sync' && init.method === 'PUT') {
+      const body = JSON.parse(init.body as string) as { entries: Entry[] };
+      puts.push(body);
+      // Like the real server: an older entry is ignored without an error.
+      for (const entry of body.entries) if (entry.updatedAt > (account.get(entry.key)?.updatedAt ?? 0)) account.set(entry.key, entry);
+    }
     return Response.json({ ok: true });
   });
   vi.stubGlobal('fetch', fetch);
   vi.useFakeTimers({ toFake: ["setInterval"] });
   await sync.startSync();
   await sync.signIn('test@example.invalid', crypto.randomUUID());
-  return { sync, store, db, notes, tasks, fetch, puts };
+  return { sync, store, db, notes, tasks, fetch, puts, account };
 }
 it('waits for an explicit first-device choice and keep uploads the device data', async () => {
   const { sync, notes, fetch, puts } = await setup();
@@ -315,4 +322,134 @@ it('N2: upgraded task uploads identify their writer and null remote rows do not 
   expect(tasks.get()).toEqual([{ ...task, transitionAllowanceMin: 10 }]);
   expect(notes.get()).toBe('Later key retained');
   expect(sync.syncStatus.get().state).toBe('ok'); await sync.signOut();
+});
+
+const row = (id: string, extra: object = {}) => ({ id, title: id, done: false, createdAt: 1, ...extra });
+/** Another device writes straight to the account. */
+const elsewhere = (account: Map<string, { key: string; value: unknown; updatedAt: number }>, key: string, value: unknown, ahead = 5) =>
+  account.set(key, { key, value, updatedAt: (account.get(key)?.updatedAt ?? Date.now()) + ahead });
+
+it("combines tasks and sessions added on two devices since the last sync", async () => {
+  const { sync, store, tasks, account } = await setup();
+  const { stats } = await import("../state/stats"); await stats.ready;
+  const chunk = (id: string) => ({ id, kind: "focus" as const, segment: "focus" as const, start: 1, ms: 60_000, completed: true });
+  tasks.set([row("shared"), row("finished")]); stats.set({ chunks: [chunk("old")], tasksDone: [] });
+  await store.flushAll();
+  await sync.chooseInitialData("keep");
+  elsewhere(account, "tasks", [row("shared", { etaMin: 25 }), row("finished"), row("phone")]);
+  elsewhere(account, "stats", { chunks: [chunk("old"), chunk("phone")], tasksDone: [] });
+  tasks.set([row("shared", { done: true }), row("laptop")]); // "finished" deleted here
+  stats.set({ chunks: [chunk("old"), chunk("laptop")], tasksDone: [] });
+  await store.flushAll();
+  await sync.syncNow();
+  const byId = (value: unknown) => [...value as { id: string }[]].sort((a, b) => a.id.localeCompare(b.id));
+  expect(byId(tasks.get())).toEqual([row("laptop"), row("phone"), row("shared", { done: true, etaMin: 25 })]);
+  expect(byId(stats.get().chunks).map(c => c.id)).toEqual(["laptop", "old", "phone"]);
+  expect(account.get("tasks")!.value).toEqual(tasks.get());
+  expect(account.get("stats")!.value).toEqual(stats.get());
+  const settled = account.get("tasks")!.updatedAt;
+  await sync.syncNow();
+  expect(account.get("tasks")!.updatedAt).toBe(settled);
+  expect(sync.syncStatus.get().state).toBe("ok"); await sync.signOut();
+});
+it("keeps this device's new task when the server silently ignored its upload", async () => {
+  const { sync, store, tasks, account, fetch } = await setup();
+  tasks.set([row("a")]); await store.flushAll();
+  await sync.chooseInitialData("keep");
+  const server = fetch.getMockImplementation()!;
+  fetch.mockImplementation(async (url, init) => {
+    // The phone writes between this device's read and its upload.
+    if (url === "/api/sync" && init.method === "PUT") elsewhere(account, "tasks", [row("a"), row("phone")], 60_000);
+    return server(url, init);
+  });
+  tasks.set([row("a"), row("laptop")]); await store.flushAll();
+  await sync.syncNow();
+  expect((account.get("tasks")!.value as { id: string }[]).map(t => t.id)).toEqual(["a", "phone"]);
+  fetch.mockImplementation(server);
+  await sync.syncNow();
+  expect((tasks.get() as { id: string }[]).map(t => t.id).sort()).toEqual(["a", "laptop", "phone"]);
+  expect((account.get("tasks")!.value as { id: string }[]).map(t => t.id).sort()).toEqual(["a", "laptop", "phone"]);
+  await sync.signOut();
+});
+it("stays signed in when the app opens offline, and syncs once the connection is back", async () => {
+  const { sync, store, notes, db, account, fetch } = await setup();
+  await sync.chooseInitialData("keep");
+  await store.flushAll();
+  const server = fetch.getMockImplementation()!;
+  vi.resetModules();
+  const network = new EventTarget();
+  vi.stubGlobal("window", network);
+  const next = await import("./sync"), nextStore = await import("./store"), nextDb = await import("./db");
+  for (const key of await db.dbKeys()) await nextDb.dbSet(key, await db.dbGet(key));
+  await (await import("../state/settings")).calmFoundationReady;
+  const nextNotes = nextStore.createStore("notes", ""); await nextNotes.ready;
+  expect(nextNotes.get()).toBe(notes.get());
+  fetch.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+  await next.startSync();
+  expect(next.syncStatus.get()).toMatchObject({ state: "error", email: "test@example.invalid", error: expect.stringMatching(/sync when you're back online/) });
+  nextNotes.set("written offline"); await nextStore.flushAll();
+  fetch.mockImplementation(async (url, init) => url === "/api/me" ? Response.json({ ok: true, email: "test@example.invalid" }) : server(url, init));
+  network.dispatchEvent(new Event("online"));
+  await vi.waitFor(() => expect(next.syncStatus.get().state).toBe("ok"));
+  expect(account.get("notes")!.value).toBe("written offline");
+  await next.signOut();
+});
+it("explains a sign-in page answering instead of the account, and does not sign out", async () => {
+  const { sync, fetch } = await setup();
+  await sync.chooseInitialData("keep");
+  fetch.mockImplementation(async () => new Response("<html>Hotel Wi-Fi</html>", { headers: { "Content-Type": "text/html" } }));
+  await sync.syncNow();
+  expect(sync.syncStatus.get()).toMatchObject({ state: "error", email: "test@example.invalid", error: expect.stringMatching(/Can't reach your account/) });
+});
+it("uploads with the server's time when this device's clock runs ahead", async () => {
+  const { sync, store, notes, puts, fetch } = await setup();
+  const server = fetch.getMockImplementation()!;
+  const actual = Date.now() - 3 * 3_600_000;
+  fetch.mockImplementation(async (url, init) => {
+    const reply = await server(url, init);
+    const body = await reply.json() as { entries?: { updatedAt: number }[] };
+    body.entries?.forEach(entry => { entry.updatedAt = Math.min(entry.updatedAt, actual - 1000); });
+    return Response.json(body, { status: reply.status, headers: { Date: new Date(actual).toUTCString() } });
+  });
+  await sync.chooseInitialData("keep");
+  notes.set("clock is three hours fast"); await store.flushAll();
+  await sync.syncNow();
+  const sent = (puts.at(-1) as { entries: { key: string; updatedAt: number }[] }).entries.find(entry => entry.key === "notes")!;
+  expect(sent.updatedAt).toBeLessThan(actual + 60_000);
+  await sync.signOut();
+});
+it("names a value that is too large and still syncs the rest", async () => {
+  const { sync, store, notes, tasks, account } = await setup();
+  await sync.chooseInitialData("keep");
+  notes.set("x".repeat(1_900_001)); tasks.set([row("small")]); await store.flushAll();
+  await sync.syncNow();
+  expect(sync.syncStatus.get()).toMatchObject({ state: "ok", warnings: { notes: expect.stringMatching(/^Notes are too large to sync/) } });
+  expect(account.get("tasks")!.value).toEqual([row("small")]);
+  expect(account.get("notes")!.value).toBe("local notes");
+  await sync.signOut();
+});
+it("splits uploads only when they don't fit in one request", async () => {
+  const { uploadBatches } = await import("./sync");
+  expect(uploadBatches(["aa", "bb", "cc"], 100)).toEqual([["aa", "bb", "cc"]]);
+  expect(uploadBatches(["a".repeat(60), "b".repeat(60), "c"], 100)).toEqual([["a".repeat(60)], ["b".repeat(60), "c"]]);
+});
+
+it("never uploads the empty stand-in for notes this device could not read", async () => {
+  const { sync, notes, db, account } = await setup();
+  await sync.chooseInitialData("keep");
+  await db.dbSet("notes", { from: "the future" });
+  const meta = await db.dbGet<Record<string, number>>("sync-meta");
+  const stored = new Map(await db.dbGetMany(await db.dbKeys()));
+  vi.resetModules();
+  const nextDb = await import("./db");
+  await nextDb.dbSetMany([...stored, ["sync-meta", { ...meta, notes: Date.now() + 500 }]]);
+  const next = await import("./sync"), nextStore = await import("./store");
+  await (await import("../state/settings")).calmFoundationReady;
+  const { migrateNotes } = await import("../state/notesModel");
+  const unread = nextStore.createStore("notes", "", migrateNotes); await unread.ready;
+  expect(unread.get()).toBe("");
+  await next.signIn("test@example.invalid", crypto.randomUUID());
+  expect(account.get("notes")!.value).toBe("local notes");
+  expect(unread.get()).toBe(notes.get());
+  await next.signOut();
 });
