@@ -4,6 +4,7 @@
   "private": true,
   "description": "Calm focus timer for macOS",
   "author": "Kitestring contributors",
+  "license": "MIT",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
