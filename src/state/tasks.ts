@@ -117,7 +117,8 @@ function removeTasks(gone: (t: Task, all: Task[]) => boolean): (() => void) | un
   if (!removed.length) return undefined;
   const ids = new Set(removed.map((t) => t.id));
   tasks.set((all) => all.filter((t) => !ids.has(t.id)));
-  return () => tasks.set((all) => {
+  const wasOpen = new Set(before.filter((t) => !t.done).map((t) => t.id));
+  const putBack = () => tasks.set((all) => {
     const next = [...all];
     for (const task of removed) {
       // Its parent may have been deleted since, and a subtask never stands alone.
@@ -128,6 +129,15 @@ function removeTasks(gone: (t: Task, all: Task[]) => boolean): (() => void) | un
     }
     return leafAllowances(next);
   });
+  return () => {
+    putBack();
+    // Finishing the other subtasks meanwhile finished the parent. With open work back under it, it is open again.
+    for (const parent of tasks.get().filter((t) => t.done && !ids.has(t.id) && wasOpen.has(t.id))) {
+      if (!removed.some((t) => t.parentId === parent.id && !t.done)) continue;
+      updateTask(parent.id, { done: false });
+      unlogTaskDone(parent.id);
+    }
+  };
 }
 
 export function deleteTask(id: string) {

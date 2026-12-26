@@ -6,6 +6,9 @@ import type { MixLayer, SoundDefinition, SoundMix } from "../data/sounds";
 import { musicFavouriteUrl, toEmbedUrl } from "../data/stations";
 import { createStore } from "../lib/store";
 
+/** Saved favourites past this are dropped on load. */
+export const MAX_FAVOURITES = 5;
+
 export interface MusicFavourite {
   id: string;
   name: string;
@@ -37,7 +40,7 @@ export function parseMixerData(input: unknown): MixerData {
               typeof f.url === "string" &&
               toEmbedUrl(f.url),
           )
-          .slice(0, 5)
+          .slice(0, MAX_FAVOURITES)
           .map((f) => ({
             id: f.id.slice(0, 80),
             name: f.name.slice(0, 60),
@@ -53,6 +56,22 @@ export const mixerStore = createStore<MixerData>(
   { layers: [], mixes: [], favourites: [] },
   parseMixerData,
 );
+
+/** Take one saved mix or favourite out of its list. The returned function puts it back in the same place. */
+export function removeSaved<K extends "mixes" | "favourites">(list: K, id: string, onFull?: () => void): (() => void) | undefined {
+  const index = mixerStore.get()[list].findIndex((item) => item.id === id);
+  if (index < 0) return undefined;
+  const item = mixerStore.get()[list][index];
+  mixerStore.set((s) => ({ ...s, [list]: s[list].filter((other) => other.id !== id) }));
+  return () => {
+    const now = mixerStore.get()[list];
+    if (now.some((other) => other.id === id)) return;
+    // Saving another favourite since may have filled the list or saved the same music. A sixth would be dropped on reload.
+    if (list === "favourites" && (now as MusicFavourite[]).some((other) => other.url === (item as MusicFavourite).url)) return;
+    if (list === "favourites" && now.length >= MAX_FAVOURITES) return onFull?.();
+    mixerStore.set((s) => ({ ...s, [list]: [...s[list].slice(0, index), item, ...s[list].slice(index)] }));
+  };
+}
 
 const FADE = 0.3;
 interface Layer {

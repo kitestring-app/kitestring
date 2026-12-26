@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getCtx, setMasterVolume } from "../../audio/core";
-import { mixerStore, SoundMixer } from "../../audio/mixer";
+import { MAX_FAVOURITES, mixerStore, removeSaved, SoundMixer } from "../../audio/mixer";
 import { useFloatingAudio } from "../../audio/floatingControls";
 import { nowPlaying, radioPlayer } from "../../audio/radio";
 import {
@@ -26,16 +26,6 @@ type Tab = "Sounds" | "My Music" | "Stations" | "Radio";
 type Player = MusicEmbed & { name: string; /** Built-in live stations carry their own icon and colour. */ glyph?: GlyphName; hue?: number; live?: boolean };
 /** A recognisable colour per provider, for the now-playing strip and the island. */
 const PROVIDER_HUE: Record<MusicEmbed["provider"], number> = { YouTube: 2, Spotify: 141, "Apple Music": 348, "Amazon Music": 192, SoundCloud: 24 };
-
-/** Take one saved mix or favourite out of its list. The returned function puts it back in the same place. */
-function removeSaved<K extends "mixes" | "favourites">(list: K, id: string): (() => void) | undefined {
-  const index = mixerStore.get()[list].findIndex((item) => item.id === id);
-  if (index < 0) return undefined;
-  const item = mixerStore.get()[list][index];
-  mixerStore.set((s) => ({ ...s, [list]: s[list].filter((other) => other.id !== id) }));
-  return () => mixerStore.set((s) => s[list].some((other) => other.id === id) ? s
-    : { ...s, [list]: [...s[list].slice(0, index), item, ...s[list].slice(index)] });
-}
 
 export function SoundsPanel({
   open,
@@ -655,11 +645,11 @@ function MyMusic({
         </div>
         <button
           className="btn small"
-          disabled={!player || !!duplicate || favourites.length >= 5}
+          disabled={!player || !!duplicate || favourites.length >= MAX_FAVOURITES}
           onClick={() => {
             if (!player) return;
             mixerStore.set((s) =>
-              s.favourites.length >= 5 ||
+              s.favourites.length >= MAX_FAVOURITES ||
               s.favourites.some((f) => f.url === (player.sourceUrl ?? player.url))
                 ? s
                 : {
@@ -689,7 +679,7 @@ function MyMusic({
           Load a player, then save it here for next time.
         </p>
       )}
-      {favourites.length >= 5 && (
+      {favourites.length >= MAX_FAVOURITES && (
         <p className="muted small">
           Five favourites saved. Remove one to make room.
         </p>
@@ -718,7 +708,8 @@ function MyMusic({
               className="iconbtn"
               aria-label={`Remove ${f.name} favourite`}
               onClick={() =>
-                showDeleteUndo("Favourite removed.", removeSaved("favourites", f.id))
+                showDeleteUndo("Favourite removed.", removeSaved("favourites", f.id,
+                  () => onStatus(`${f.name} was not put back: five favourites are already saved.`)))
               }
             >
               <Icon.trash />

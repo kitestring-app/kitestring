@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addSubtask, childrenOf, clearDone, currentTask, deleteTask, duplicateTask, etaOf,
-  insertTaskAfter, moveTaskAmongSiblings, remainingMinutes, tasks, toggleTaskGroup, updateTask,
+  insertTaskAfter, moveTaskAmongSiblings, remainingMinutes, tasks, toggleTask, toggleTaskGroup, updateTask,
 } from "./tasks";
 import type { Task } from "./tasks";
 import { stats } from "./stats";
@@ -131,6 +131,15 @@ describe("reordering and existing list actions", () => {
     undoClear();
     expect(ids()).toEqual(["a", "b", "b1", "c", "d"]);
     expect(deleteTask("missing")).toBeUndefined();
+  });
+  it("reopens a parent that was finished while its open subtask was deleted", () => {
+    tasks.set([task("a"), task("a1", { parentId: "a" }), task("a2", { parentId: "a" })]);
+    const undo = deleteTask("a1")!;
+    toggleTask("a2");
+    expect(tasks.get()[0].done).toBe(true);
+    undo();
+    expect(tasks.get().map((t) => t.done)).toEqual([false, false, true]);
+    expect(stats.get().tasksDone.map((t) => t.taskId)).toEqual(["a2"]);
   });
   it("does not bring back a subtask whose parent has gone since", () => {
     tasks.set([task("a"), task("a1", { parentId: "a" })]);
