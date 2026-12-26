@@ -132,7 +132,7 @@ export function DataTab() {
       <div className="card">
         <h3>Reset</h3>
         <p className="help">Start over from scratch.</p>
-        <button className="btn" style={{ color: "var(--danger)" }} onClick={() => void wipe()}>Delete all data</button>
+        <button className="btn danger" onClick={() => void wipe()}>Delete all data</button>
       </div>
     </>
   );

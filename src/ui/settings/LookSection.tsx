@@ -3,6 +3,7 @@ import { useStore } from "../../lib/store";
 import { LOOKS, SCHEMES, settings, settingsUpdate, WALLPAPER_FX, type LookId, type Scheme, type WallpaperFx } from "../../state/settings";
 import { PAPER_LOOKS } from "../Look";
 import { applyFont } from "./ClockTab";
+import { radioKeys } from "./SettingsControls";
 import "./LookSection.css";
 
 /** What each look is called and how its preview card is painted. Colours mirror index.css. */
@@ -44,14 +45,7 @@ const FX_INFO: Record<WallpaperFx, { name: string; blurb: string }> = {
 
 export function pickLook(look: LookId) {
   settingsUpdate("appearance", { look });
-  // A look brings its own timer face/tally on first pick, but never overrides an explicit user choice.
-  const timer = settings.get().timer;
-  if (look === "chessboard") {
-    if (timer.style === "default") settingsUpdate("timer", { style: "clock" });
-    if (timer.tally === "dots") settingsUpdate("timer", { tally: "chess" });
-  } else if (look === "sweet-tape") {
-    if (timer.style === "default") settingsUpdate("timer", { style: "tape" });
-  }
+  // Its timer face and tally are not saved here: FocusView draws them while the style is Default, so they leave with the look.
   // A look brings its own timer type; a font picked later in Clock still wins.
   settingsUpdate("clock", { font: "look" });
   applyFont("look");
@@ -64,11 +58,11 @@ export function LookSection() {
       <div className="card look-card">
         <h3>Look</h3>
         <p className="help">Changes the whole app: colours, type, surfaces, icons and motion. Your wallpapers, timer and tasks stay as they are.</p>
-        <div className="look-grid" role="radiogroup" aria-label="Look">
+        <div className="look-grid" role="radiogroup" aria-label="Look" onKeyDown={radioKeys}>
           {LOOKS.map((id) => {
             const l = LOOK_INFO[id];
             return (
-              <button key={id} type="button" role="radio" aria-checked={a.look === id} className={`look-option look-option-${id}`} onClick={() => pickLook(id)}>
+              <button key={id} type="button" role="radio" aria-checked={a.look === id} tabIndex={a.look === id ? 0 : -1} className={`look-option look-option-${id}`} onClick={() => pickLook(id)}>
                 <span className="look-preview" style={{ background: l.bg, color: l.ink }} aria-hidden="true">
                   <span className="look-preview-chip" style={{ background: l.chip, color: l.chipInk }}>Focus</span>
                   <span className="look-preview-digits" style={{ fontFamily: l.font, fontWeight: l.weight }}>25:00</span>
@@ -99,9 +93,9 @@ export function LookSection() {
       <div className="card look-card">
         <h3>Wallpaper effect</h3>
         <p className="help">Drawn over any wallpaper, in every look, on Home, Focus and Ambient.</p>
-        <div className="fx-grid" role="radiogroup" aria-label="Wallpaper effect">
+        <div className="fx-grid" role="radiogroup" aria-label="Wallpaper effect" onKeyDown={radioKeys}>
           {WALLPAPER_FX.map((fx) => (
-            <button key={fx} type="button" role="radio" aria-checked={a.fx === fx} className="fx-option" onClick={() => settingsUpdate("appearance", { fx })}>
+            <button key={fx} type="button" role="radio" aria-checked={a.fx === fx} tabIndex={a.fx === fx ? 0 : -1} className="fx-option" onClick={() => settingsUpdate("appearance", { fx })}>
               <span className="fx-sample" aria-hidden="true">
                 <span className="fx-scene" />
                 {fx !== "none" && <span className={`wall-fx wall-fx-${fx} in-tile`} style={{ ["--fx" as string]: String(fx === "dim" || fx === "vignette" ? Math.max(a.fxStrength, 0.8) : a.fxStrength) }} />}

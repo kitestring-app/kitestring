@@ -100,6 +100,7 @@ export function ThemesTab() {
   }
 
   async function remove(bg: CustomBackground) {
+    if (!confirm(`Delete ${bg.name}? Modes that use it go back to Dusk Glass. This cannot be undone.`)) return;
     setBusy(true); setError("");
     try {
       await removeCustomBackground(bg.id);

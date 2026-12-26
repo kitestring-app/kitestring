@@ -109,9 +109,29 @@ export function toggleTask(id: string) {
   }
 }
 
-export function deleteTask(id: string) {
+/** Remove rows and return a function that puts them back where they were, keeping any edits made since. */
+function removeTasks(gone: (t: Task, all: Task[]) => boolean): (() => void) | undefined {
   purposefulAction();
-  tasks.set((all) => all.filter((t) => t.id !== id && t.parentId !== id));
+  const before = tasks.get();
+  const removed = before.filter((t) => gone(t, before));
+  if (!removed.length) return undefined;
+  const ids = new Set(removed.map((t) => t.id));
+  tasks.set((all) => all.filter((t) => !ids.has(t.id)));
+  return () => tasks.set((all) => {
+    const next = [...all];
+    for (const task of removed) {
+      // Its parent may have been deleted since, and a subtask never stands alone.
+      if (next.some((t) => t.id === task.id) || (task.parentId && !next.some((t) => t.id === task.parentId))) continue;
+      const index = before.indexOf(task);
+      const previous = before.slice(0, index).findLast((t) => next.some((n) => n.id === t.id));
+      next.splice(previous ? next.findIndex((t) => t.id === previous.id) + 1 : 0, 0, task);
+    }
+    return leafAllowances(next);
+  });
+}
+
+export function deleteTask(id: string) {
+  return removeTasks((t) => t.id === id || t.parentId === id);
 }
 
 export function duplicateTask(id: string) {
@@ -135,11 +155,7 @@ export function moveTask(id: string, dir: -1 | 1) {
 }
 
 export function clearDone() {
-  purposefulAction();
-  tasks.set((all) => {
-    const doneParents = new Set(all.filter((t) => t.done && !t.parentId).map((t) => t.id));
-    return all.filter((t) => !t.done && !(t.parentId && doneParents.has(t.parentId)));
-  });
+  return removeTasks((t, all) => t.done || !!all.find((p) => p.id === t.parentId)?.done);
 }
 
 /** Insert a sibling directly below a row, keeping a parent's children together. */

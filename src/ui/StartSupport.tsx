@@ -4,6 +4,7 @@ import { recoveryCommand, requestLongerOffer, requestTinyBlock, useTimerView } f
 import { longerOfferAvailable, tinyStarts } from "../state/tinyStarts";
 import { useRecoveryOffer } from "./RecoveryCard";
 import { FocusCard } from "./FocusCard";
+import { focusPause } from "./focusPause";
 import { Icon } from "./icons";
 import "./StartSupport.css";
 
@@ -15,15 +16,20 @@ export function StartSupport() {
   if (!idle) return null;
   const command = recoveryCommand();
   const minutes = Number(choice === "custom" ? custom : choice);
+  const valid = Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440;
   return <div className="start-support chrome">
     <div className="tiny-start">
       <div className="tiny-chip">
-        <button className="btn small" disabled={busy} onClick={async () => {
+        <button className="btn small" disabled={busy || !valid} onClick={async () => {
           setBusy(true);
-          try { setError(await requestTinyBlock(command, minutes) ? "" : "Choose 1 to 1440 minutes, then start from the current idle block."); }
+          try {
+            const started = await requestTinyBlock(command, minutes);
+            setError(started ? "" : "Choose 1 to 1440 minutes, then start from the current idle block.");
+            if (started) focusPause();
+          }
           catch (cause) { setError((cause as Error).message); }
           finally { setBusy(false); }
-        }}>Start with {choice === "custom" && !custom ? "custom" : minutes} min</button>
+        }}>{valid ? `Start with ${minutes} min` : "Type 1 to 1440 minutes"}</button>
         <button className="btn small tiny-menu-toggle" aria-label="Tiny block length" aria-expanded={menu} aria-controls="tiny-length-menu" onClick={() => setMenu(value => !value)}><Icon.chevronDown /></button>
       </div>
       {menu && <div className="tiny-options" id="tiny-length-menu" role="group" aria-label="Tiny block length choices">

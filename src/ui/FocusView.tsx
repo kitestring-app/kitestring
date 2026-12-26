@@ -84,7 +84,7 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
   const filled = v.state.segment === "focus" ? v.state.round : v.state.segment === "long" ? n : v.state.round;
 
   return (
-    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}${v.running ? " is-running" : ""}`} aria-label="Focus timer">
+    <NextAction closeOutVisible={closeOutVisible}>{(pin, closeOut, editPin) => <section ref={fit} className={`center focus-center size-${size}${v.running ? " is-running" : ""}`} role="main" aria-label="Focus timer">
       <h1 className={`headline ${task?.title ? "task" : "prompt"}`}>
         {task?.title ? (
           <>
@@ -105,7 +105,7 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
           ))}
         </div>
       )}
-      <div className="tallies" aria-label={`${filled} of ${n} focus sessions this round`}>
+      <div className="tallies" role={n ? "img" : undefined} aria-label={n ? `${filled} of ${n} focus sessions this round` : undefined}>
         {Array.from({ length: n }, (_, i) => {
           const effectiveTally = t.tally === "dots" && look === "chessboard" ? "chess" : t.tally;
           const glyph = tallyGlyph(effectiveTally, i);
@@ -162,8 +162,9 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
       </div>
       <FocusCardSlot override={closeOut} onChooseTask={onChooseTask} onRecall={onRecall} />
       <StartSupport />
+      {/* Hard mode's note takes the place of the short-start row, at the same height. */}
+      {v.hardLocked && <div className="hard-row"><HardModeBadge pendingOff={v.hardModePendingOff} /><EndSessionControl /></div>}
       <QuickPicks />
-      {v.hardLocked && <><HardModeBadge pendingOff={v.hardModePendingOff} /><EndSessionControl /></>}
       <ParkCapture open={captureOpen} onClose={onCaptureClose} />
       {count > 0 && (v.running && v.state.segment === "focus" ? <span className="park-chip muted small">{count} parked</span> :
         <button className="btn small park-chip" onClick={openParkingReview}>{count} parked</button>)}

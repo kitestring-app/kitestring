@@ -2,3 +2,4 @@
 .quick-start-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .quick-start-label { color: var(--fg-dim); min-width: 44px; text-align: right; }
 .quick-start .btn.small { font-variant-numeric: tabular-nums; }
+.quick-start.is-kept { visibility: hidden; }

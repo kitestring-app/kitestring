@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addSubtask, childrenOf, clearDone, currentTask, deleteTask, duplicateTask, etaOf,
-  insertTaskAfter, moveTaskAmongSiblings, remainingMinutes, tasks, toggleTaskGroup,
+  insertTaskAfter, moveTaskAmongSiblings, remainingMinutes, tasks, toggleTaskGroup, updateTask,
 } from "./tasks";
 import type { Task } from "./tasks";
 import { stats } from "./stats";
@@ -116,6 +116,28 @@ describe("reordering and existing list actions", () => {
     expect(ids()).toEqual(["a", "a2"]);
     deleteTask("a");
     expect(tasks.get()).toEqual([]);
+  });
+  it("puts a deleted group and cleared rows back in place, keeping later edits", () => {
+    tasks.set([task("a"), task("b"), task("b1", { parentId: "b" }), task("c", { done: true }), task("d")]);
+    const undoDelete = deleteTask("b")!;
+    updateTask("d", { title: "Renamed" });
+    undoDelete();
+    expect(ids()).toEqual(["a", "b", "b1", "c", "d"]);
+    expect(tasks.get()[4].title).toBe("Renamed");
+    undoDelete();
+    expect(ids()).toHaveLength(5);
+    const undoClear = clearDone()!;
+    expect(ids()).toEqual(["a", "b", "b1", "d"]);
+    undoClear();
+    expect(ids()).toEqual(["a", "b", "b1", "c", "d"]);
+    expect(deleteTask("missing")).toBeUndefined();
+  });
+  it("does not bring back a subtask whose parent has gone since", () => {
+    tasks.set([task("a"), task("a1", { parentId: "a" })]);
+    const undo = deleteTask("a1")!;
+    deleteTask("a");
+    undo();
+    expect(ids()).toEqual([]);
   });
 });
 

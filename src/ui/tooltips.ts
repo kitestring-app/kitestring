@@ -89,7 +89,10 @@ export function installTooltips(doc: Document = document): () => void {
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !anchor) return;
+    // A tip on a close button promises that Escape closes, so there one press does both.
+    const closes = /\bEscape$/.test(anchor.getAttribute("aria-label") ?? "");
     hide();
+    if (closes) return;
     // Dismiss the tip first; a second Escape can close its panel or dialog.
     event.preventDefault();
     event.stopImmediatePropagation();

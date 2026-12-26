@@ -68,6 +68,11 @@ export default function App() {
       const target = notesReturn.current?.isConnected ? notesReturn.current : dockRef.current?.querySelector<HTMLElement>(`[data-panel="${lastPanel.current}"]`);
       target?.focus(); notesReturn.current = null; setRecallRequested(0);
     }
+    // An opened panel takes the keyboard's place, so the next Tab lands inside it. Notes puts it in the text itself.
+    if (panel === "tasks" || panel === "sounds") {
+      const opened = document.querySelector<HTMLElement>(`#root > .${panel}-panel`);
+      if (opened && !opened.contains(document.activeElement)) { opened.tabIndex = -1; opened.focus({ preventScroll: true }); }
+    }
     lastPanel.current = panel;
   }, [panel, parking]);
 
@@ -160,7 +165,7 @@ export default function App() {
           <div className="row">
             {sync.state !== "off" && !sync.email && <button className="btn small" onClick={() => { setOpenSync(true); setSettingsOpen(true); }}>Sign in to sync</button>}
             {canFloat() && <button className="iconbtn topbar-float" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}
-            <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>
+            {canFullscreen() && <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>}
             <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings (S)" title="Settings"><Icon.gear /></button>
           </div>
         </header>
@@ -205,6 +210,11 @@ function toggleFullscreen() {
   if (window.desktop?.toggleFullScreen) { void window.desktop.toggleFullScreen(); return; }
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen?.();
+}
+
+/** iPhone browsers have no Fullscreen API for pages, so there the button would do nothing. */
+function canFullscreen() {
+  return typeof window !== "undefined" && (!!window.desktop?.toggleFullScreen || document.fullscreenEnabled);
 }
 
 /** The floating timer needs the Mac app or Document Picture-in-Picture (Chrome, Edge). Elsewhere the button stays hidden. */

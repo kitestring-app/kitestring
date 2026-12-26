@@ -5,6 +5,7 @@ export function AboutTab() {
   return (
     <>
       <h1>About</h1>
+      <p className="lede">A free, local-first focus dashboard. Your timer, tasks, notes and stats are stored on this device, and the core tools work offline once the app has loaded. Optional account sync sends your saved data to your account. Internet radio, music embeds and photo themes use the network and connect to their providers when you use them.</p>
       <p><EvidenceLink /></p>
       <div className="card">
         <h3><MadeBy /></h3>
@@ -14,7 +15,6 @@ export function AboutTab() {
           {SUPPORT_LINKS.map((l) => <a key={l.label} className="btn small" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
         </div>
       </div>
-      <p className="lede">A free, local-first focus dashboard. Your timer, tasks, notes and stats are stored on this device, and the core tools work offline once the app has loaded. Optional account sync sends your saved data to your account. Internet radio, music embeds and photo themes use the network and connect to their providers when you use them.</p>
       <div className="card">
         <h3>Keyboard shortcuts</h3>
         <table className="muted" style={{ borderSpacing: "18px 6px", marginLeft: -18 }}>

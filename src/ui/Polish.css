@@ -59,13 +59,15 @@
 @media (max-width: 700px) {
   .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .next-action input, .hard-mode-badge)) .controls { margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
+/* A touch screen makes that row 44px tall, so its place is taller too. */
+@media (pointer: coarse) and (max-width: 600px) { :root:not([data-desktop="true"]) .focus-center { --run-keep: 10px; } }
 /* A stopwatch has a control more, which wraps to a second row on a phone and fills that place by itself. */
 @media (max-width: 600px) {
-  .focus-center.is-running:has(.time-display):has(.controls-before > :nth-child(2)) .controls.controls { margin-bottom: 0; }
+  .focus-center.is-running:has(.time-display):has(.controls-before > :nth-child(2)):not(:has(.hard-row)) .controls.controls { margin-bottom: calc(var(--focus-gap) - 6px); }
 }
 /* A short window has no room to spare for a recovery card or a pinned action, so there only a screen without them keeps it. */
 @media (max-height: 759.98px) and (min-width: 701px) {
-  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .hard-mode-badge, .next-action-text, .next-action-copy > *, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
+  .focus-center.is-running:has(.time-display):not(:has(.recovery-card, .hard-mode-badge, .next-action input)) .controls { min-height: 44px; margin-bottom: calc(var(--focus-pill) + var(--focus-gap) + var(--run-keep, 2px)); }
 }
 
 /* ---- 5. Task rows: one completion control at rest. The extras show on hover, focus, or when they hold a value. ---- */
@@ -700,3 +702,38 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
 @media (min-width: 701px) {
   :root.reduce-transparency:root:root:root:root[data-look="glass"] :is(.dock, .topbar > .row) { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ---- 82. The tools on the right stay at the right edge when the island is hidden or on its own row. ---- */
+.topbar > .row { margin-left: auto; }
+@media (max-width: 760px) {
+  #root:not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island.island-on-focus:not(:has(.island-audio)), #root:has(.ambient-timer):not(:has(> .panel:not([hidden]):not(.alarm-toast))) .island:not(:has(.island-audio)) { position: absolute; }
+}
+
+/* ---- 83. Panel details: one icon size in every panel header, and toolbar letters in the middle of their buttons. ---- */
+.panel-head .badge svg { width: 20px; height: 20px; }
+.note-toolbar .btn { justify-content: center; min-width: 40px; }
+/* Three ready mixes on a phone: the last one fills its row. */
+@media (max-width: 600px) { .sounds-group-mixes .sounds-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* ---- 84. Warning buttons use the ink made for warnings, which reads on every look's surfaces. ---- */
+:root:root:root .btn.danger { background: var(--danger-bg); color: var(--danger-fg); border-color: color-mix(in srgb, var(--danger-fg) 35%, transparent); }
+.task-delete { color: var(--danger-fg); }
+
+/* ---- 85. Very short windows: a phone on its side, or a small window zoomed in. Start is always in view. ---- */
+@media (max-height: 480px) and (min-width: 560px) {
+  :root .app > .topbar { padding-block: calc(8px + env(safe-area-inset-top, 0px)) 6px; }
+  :root .app > .bottombar { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .focus-center { padding-block: 4px; }
+  .focus-center .headline { margin-block: 0 4px; }
+  .focus-center .tabs { margin-bottom: 0; }
+  .focus-center { --focus-gap: 6px; }
+  /* The question opens the same field as this row, so the row waits until a keyboard reaches it. */
+  .focus-center:has(.headline.prompt):not(:has(.recovery-card)) > .next-action:not(:has(input, .next-action-text, .next-action-copy > *)):not(:focus-within) { height: 0; min-height: 0; margin: 0; overflow: hidden; }
+  /* A panel takes the room between the two bars. The small timer would sit under it, so it steps out. */
+  #root:has(> .panel:not([hidden]):not(.alarm-toast)) .topbar .island.island { display: none; }
+  #root > .panel:not(.alarm-toast) { bottom: calc(var(--dashboard-bottom, 60px) + 4px); max-height: calc(var(--dashboard-space, 100dvh) - 8px); }
+  .panel:not(.alarm-toast) .panel-head { padding-block: 8px; }
+  /* The list matters more than the forecast under it. */
+  .tasks-panel .tasks-summary { display: none; }
+}
+.panel[tabindex="-1"]:focus { outline: none; }

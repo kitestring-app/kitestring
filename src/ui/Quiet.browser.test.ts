@@ -196,6 +196,68 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 180000);
 
+  it("does not move the time when a block starts in hard mode, as a stopwatch, or with Quick picks on", async () => {
+    const top = () => chrome.evaluate("document.querySelector('.time-display').getBoundingClientRect().y");
+    const settled = async () => {
+      let last = await top();
+      for (let n = 0; n < 20; n++) { await pause(150); const now = await top(); if (now === last) return now; last = now; }
+      throw new Error("The layout never settled");
+    };
+    const picks = "quickPicks: { enabled: true, focus: [15, 25, 45], breaks: [5, 10] }";
+    for (const touch of [false, true]) {
+      await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: touch });
+      for (const [width, height] of touch ? [[390, 844]] : [[1440, 900], [1280, 720]]) for (const patch of ["hardMode: true", picks, `hardMode: true, ${picks}`, "mode: 'stopwatch'", "mode: 'stopwatch', hardMode: true"]) {
+        await size(width, height, touch);
+        await chrome.evaluate(`Promise.all([import('/src/state/settings.ts'), import('/src/state/timer.ts')]).then(([s, t]) => {
+          t.timer.set({ ...t.timer.get(), startedAt: null, elapsedBefore: 0, frozen: false, hardLocked: false, reentry: undefined, boundary: undefined });
+          s.settingsUpdate('timer', { mode: 'pomodoro', hardMode: false, quickPicks: { enabled: false, focus: [15], breaks: [5] }, ...{ ${patch} } });
+        })`);
+        await chrome.waitFor(`document.querySelector('.controls.idle') && !!document.querySelector('.quick-start') === ${patch.includes("quickPicks")}`);
+        const before = await settled();
+        await chrome.evaluate("document.querySelector('.focus-center .controls .primary').click()");
+        await chrome.waitFor("document.querySelector('.focus-center.is-running')");
+        expect(Math.abs(await settled() - before), JSON.stringify({ patch, width, height })).toBeLessThanOrEqual(2);
+      }
+    }
+  }, 60000);
+
+  it("opens a panel with the keyboard inside it, undoes a deleted task, and closes Settings with one Escape", async () => {
+    await size(1280, 820);
+    await chrome.evaluate("import('/src/state/tasks.ts').then(k => { k.tasks.set([]); k.addTask({ title: 'Keep me' }); })");
+    await press("t", "KeyT", 84);
+    await chrome.waitFor("document.activeElement?.matches('.tasks-panel')");
+    await chrome.evaluate("document.querySelector('[aria-label=\"Actions for Keep me\"]').click()");
+    await chrome.waitFor("document.querySelector('.tasks-menu-item.task-delete')");
+    await chrome.evaluate("document.querySelector('.tasks-menu-item.task-delete').click()");
+    await chrome.waitFor("!document.querySelector('.task-row') && document.querySelector('.delete-undo-toast button')");
+    await chrome.evaluate("document.querySelector('.delete-undo-toast button').click()");
+    await chrome.waitFor("document.querySelector('.task-title')?.value === 'Keep me'");
+    await chrome.evaluate("document.querySelector('.tasks-close').click()");
+    await chrome.waitFor("!document.querySelector('.tasks-panel')");
+    await press("s", "KeyS", 83);
+    await chrome.waitFor("document.activeElement?.matches('.settings-close')");
+    await press("Escape", "Escape", 27);
+    await chrome.waitFor("!document.querySelector('.drawer')");
+  }, 30000);
+
+  it("lets a length be cleared and typed again in Focus Timer settings", async () => {
+    const lengths = () => chrome.evaluate("import('/src/state/settings.ts').then(s => s.settings.get().timer.lengths.pomodoro)");
+    const type = (text: string) => chrome.evaluate(`(() => { const e = document.getElementById('len-pomodoro'); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${text}'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await chrome.evaluate("import('/src/state/settings.ts').then(s => s.settingsUpdate('lastTab', 'timer'))");
+    await press("s", "KeyS", 83);
+    await chrome.waitFor("document.getElementById('len-pomodoro')");
+    await chrome.evaluate("[...document.querySelectorAll('.drawer button')].find(b => b.textContent === 'Custom').click()");
+    const saved = await lengths();
+    await type("");
+    expect(await lengths()).toBe(saved);
+    expect(await chrome.evaluate("document.getElementById('len-pomodoro').value")).toBe("");
+    await type("35");
+    expect(await lengths()).toBe(35);
+    await type("");
+    await chrome.evaluate("document.activeElement.blur()");
+    await chrome.waitFor("document.getElementById('len-pomodoro').value === '35'");
+  }, 30000);
+
   it("keeps every running control clear of the others in stopwatch, hard mode and the default timer", async () => {
     for (const patch of ["{}", "{ mode: 'stopwatch' }", "{ hardMode: true }"]) for (const [width, height] of [[1280, 820], [760, 820], [1280, 680], [760, 600]]) {
       await size(width, height);

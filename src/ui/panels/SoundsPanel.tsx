@@ -19,12 +19,23 @@ import { Icon } from "../icons";
 import { RadioTab } from "./RadioTab";
 import { NowPlayingBar } from "./NowPlayingBar";
 import { AudioBars, hueStyle } from "../AudioBars";
+import { showDeleteUndo } from "../stats/DeleteUndo";
 import "./SoundsPanel.css";
 
 type Tab = "Sounds" | "My Music" | "Stations" | "Radio";
 type Player = MusicEmbed & { name: string; /** Built-in live stations carry their own icon and colour. */ glyph?: GlyphName; hue?: number; live?: boolean };
 /** A recognisable colour per provider, for the now-playing strip and the island. */
 const PROVIDER_HUE: Record<MusicEmbed["provider"], number> = { YouTube: 2, Spotify: 141, "Apple Music": 348, "Amazon Music": 192, SoundCloud: 24 };
+
+/** Take one saved mix or favourite out of its list. The returned function puts it back in the same place. */
+function removeSaved<K extends "mixes" | "favourites">(list: K, id: string): (() => void) | undefined {
+  const index = mixerStore.get()[list].findIndex((item) => item.id === id);
+  if (index < 0) return undefined;
+  const item = mixerStore.get()[list][index];
+  mixerStore.set((s) => ({ ...s, [list]: s[list].filter((other) => other.id !== id) }));
+  return () => mixerStore.set((s) => s[list].some((other) => other.id === id) ? s
+    : { ...s, [list]: [...s[list].slice(0, index), item, ...s[list].slice(index)] });
+}
 
 export function SoundsPanel({
   open,
@@ -455,12 +466,9 @@ function MixerControls({
               className="iconbtn"
               aria-label="Delete selected mix"
               onClick={() => {
-                mixerStore.set((s) => ({
-                  ...s,
-                  mixes: s.mixes.filter((m) => m.id !== selected),
-                }));
+                const undo = removeSaved("mixes", selected);
                 setSelected("");
-                onStatus("Mix deleted.");
+                showDeleteUndo("Mix deleted.", undo);
               }}
             >
               <Icon.trash />
@@ -710,10 +718,7 @@ function MyMusic({
               className="iconbtn"
               aria-label={`Remove ${f.name} favourite`}
               onClick={() =>
-                mixerStore.set((s) => ({
-                  ...s,
-                  favourites: s.favourites.filter((v) => v.id !== f.id),
-                }))
+                showDeleteUndo("Favourite removed.", removeSaved("favourites", f.id))
               }
             >
               <Icon.trash />
