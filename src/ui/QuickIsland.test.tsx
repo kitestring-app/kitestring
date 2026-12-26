@@ -4,6 +4,8 @@ const view = vi.hoisted(() => ({ hiddenTime: false, timeDescription: "24 minutes
 const store = vi.hoisted(() => ({ dash: "home", audio: { playing: false, available: false, label: "" } }));
 const actions = vi.hoisted(() => ({ toggle: vi.fn(), skip: vi.fn() }));
 const command = vi.hoisted(() => vi.fn());
+vi.mock("./islandGrowth", () => ({ useSteadyIsland: () => {} }));
+vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useRef: (current: unknown) => ({ current }) }));
 vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: actions }));
 vi.mock("../audio/floatingControls", () => ({ audioRemote: { get: () => store.audio }, audioCommand: command }));
 vi.mock("../lib/store", () => ({ useStore: (s: { get?: () => unknown }, select?: (v: unknown) => unknown) => s && "get" in s && !select ? s.get!() : select!({ dash: store.dash, timer: { mode: view.mode }, sounds: { master: 0.7 }, muted: false }) }));
@@ -30,8 +32,8 @@ it("adds music play/pause with the track name, and keeps the timer on Focus too"
   expect(labels()).toContain("Pause Rain + Café");
   expect(labels()).not.toContain("Choose a task. Open Tasks"); // with music on and no task, the song gets the room
   store.dash = "focus";
-  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space", "Skip to next · N",
-    "Now playing: Rain + Café. Show player", "Pause Rain + Café", "Rain + Café. Open Sounds & music", "Pause Rain + Café", "Mute"]);
+  expect(labels()).toEqual(["Focus, 24 minutes left. Open Focus", "Pause timer · Space",
+    "Now playing: Rain + Café. Show player", "Pause Rain + Café", "Rain + Café. Open Sounds & music", "Pause Rain + Café", "Mute", "Skip to next · N"]);
   task.title = "Write the report";
   expect(labels()).toContain("Current task: Write the report. Open Tasks");
   elements(QuickIsland({ onOpenSounds: vi.fn() })).find(el => el.props["aria-label"] === "Pause Rain + Café")!.props.onClick!();

@@ -21,8 +21,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("drives the timer and music through the bridge and opens Kitestring from the time and task", () => {
   const buttons = elements(TopIsland()).filter(el => el.type === "button");
-  expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Kitestring", "Pause timer", "Skip to next", "Current task: Write the report. Open Kitestring",
-    "Now playing: Rain. Open Kitestring", "Pause Rain", "Rain. Open Kitestring", "Pause Rain", "Mute"]);
+  expect(buttons.map(el => el.props["aria-label"])).toEqual(["Focus, 24 minutes left. Open Kitestring", "Pause timer",
+    "Now playing: Rain. Open Kitestring", "Pause Rain", "Rain. Open Kitestring", "Pause Rain", "Mute", "Skip to next", "Current task: Write the report. Open Kitestring"]);
   for (const b of buttons) b.props.onClick!();
   expect(timerControl.mock.calls).toEqual([["toggle"], ["skip"]]);
   expect(audioControl.mock.calls).toEqual([[{ action: "toggle" }], [{ action: "toggle" }], [{ action: "mute" }]]);

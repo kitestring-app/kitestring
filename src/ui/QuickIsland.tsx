@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useStore } from "../lib/store";
 import { audioCommand, audioRemote } from "../audio/floatingControls";
 import { localPreferences, settings, settingsUpdate } from "../state/settings";
@@ -7,6 +8,7 @@ import { AudioBars, SourceTile, hueStyle } from "./AudioBars";
 import { Glyph, type GlyphName } from "./Glyph";
 import { IslandPlayer, PinGuard, togglePin } from "./IslandPlayer";
 import { Icon } from "./icons";
+import { useSteadyIsland } from "./islandGrowth";
 import { quickTimer, ringProgress } from "./quickControls";
 import { currentTask, tasks } from "../state/tasks";
 import "./QuickIsland.css";
@@ -28,10 +30,13 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
   const segment = v.state.segment as "focus" | "short" | "long";
   const started = v.running || v.state.elapsedBefore > 0 || !!v.state.boundary;
   const showAudio = audio.available;
+  const taskHere = !!task || !showAudio;
+  const pill = useRef<HTMLDivElement>(null);
+  useSteadyIsland(pill);
   const label = mode === "animedoro" && segment === "long" ? "Watch time" : mode === "stopwatch" && segment === "focus" ? "Stopwatch" : SEGMENT_LABEL[segment];
   const time = v.hiddenTime ? (v.running ? "Running" : started ? "Paused" : "Ready") : v.display;
   return (
-    <div className={`island${onFocus ? " island-on-focus" : ""} is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Quick controls">
+    <div ref={pill} className={`island${onFocus ? " island-on-focus" : ""} is-${segment}${v.running ? " is-running" : ""}${audio.playing ? " is-playing" : ""}`} role="group" aria-label="Quick controls">
       <div className="island-part island-timer">
         <button type="button" className="island-time" onClick={() => settingsUpdate("dash", "focus")} aria-label={`${label}, ${v.hiddenTime ? time : v.timeDescription}${v.running ? "" : started ? ", paused" : ""}. Open Focus`} title="Open Focus">
           <span className="island-dot" aria-hidden="true"><Glyph name={STATE_GLYPH[segment] ?? "target"} size={12} /></span>
@@ -42,16 +47,9 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           aria-label={v.running ? "Pause timer · Space" : started ? "Resume timer · Space" : "Start timer · Space"} onClick={() => quickTimer("toggle", false)}>
           {v.running ? <Icon.pause /> : <Icon.play />}
         </button>
-        {started && <button type="button" className="island-btn island-extra" disabled={v.hardLocked && v.total !== null} title={v.hardLocked && v.total !== null ? HARD : undefined}
-          aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
-          {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
-        </button>}
-        {/* The task is one tap away too. On a break it stays visible as what comes next. With music on and no task
-            chosen, the prompt steps aside so the song has the room. */}
-        {(task || !showAudio) && <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={onOpenTasks}
-          aria-label={task ? `${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">
-          {task ? `${segment === "focus" ? "" : "Next: "}${task}` : "Choose a task"}
-        </button>}
+        {/* On a break the task stays visible as what comes next. */}
+        {taskHere && segment !== "focus" && <button type="button" className="island-task" onClick={onOpenTasks}
+          aria-label={task ? `Up next: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">{task ? `Next: ${task}` : "Choose a task"}</button>}
       </div>
       {showAudio && <span className="island-sep" aria-hidden="true" />}
       {showAudio && <div className="island-part island-audio has-hue" style={hueStyle(audio.hue ?? -1)}>
@@ -65,6 +63,16 @@ export function QuickIsland({ onOpenSounds, onOpenTasks = () => {} }: { onOpenSo
           {audio.playing ? <Icon.pause /> : <Icon.play />}
         </button>
         <WebPlayer onOpenSounds={onOpenSounds} />
+      </div>}
+      {/* What hover adds sits at the pill's growing end, so Pause never slides out from under the pointer.
+          The task is one tap away too. With music on and no task chosen, the prompt steps aside so the song has the room. */}
+      {(started || (taskHere && segment === "focus")) && <div className="island-part island-timer island-more">
+        {started && <button type="button" className="island-btn island-extra" disabled={v.hardLocked && v.total !== null} title={v.hardLocked && v.total !== null ? HARD : undefined}
+          aria-label={mode === "stopwatch" ? "Finish session · N" : "Skip to next · N"} onClick={() => quickTimer("skip", false)}>
+          {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
+        </button>}
+        {taskHere && segment === "focus" && <button type="button" className="island-task island-extra" onClick={onOpenTasks}
+          aria-label={task ? `Current task: ${task}. Open Tasks` : "Choose a task. Open Tasks"} title="Open Tasks · T">{task || "Choose a task"}</button>}
       </div>}
     </div>
   );

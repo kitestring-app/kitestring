@@ -2,7 +2,7 @@
 .topbar { position: relative; }
 .island {
   --state: var(--state-focus);
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + var(--grow, 0px)), -50%);
   display: inline-flex; align-items: center; gap: 4px; padding: 4px; max-width: min(520px, calc(100% - 340px));
   border-radius: 999px; background: var(--island-bg, var(--surface)); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--island-ink, var(--fg));
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
@@ -11,6 +11,16 @@
 .island.is-short { --state: var(--state-break); }
 .island.is-long { --state: var(--state-long); }
 .island-part { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+/* Folded, the growing end takes no room at all, gaps included. */
+.island-more { gap: 0; margin-left: -4px; }
+.island:is(:hover, :has(:focus-visible)) .island-more { gap: 4px; margin-left: 0; }
+@media (hover: none) { .island-more { gap: 4px; margin-left: 0; } }
+/* Short of room, the task name gives way; the time, its marker and Pause never do. */
+.island-time { flex: none; }
+.island-timer:not(.island-more) { flex: none; }
+.island-timer:not(.island-more):has(.island-task) { flex: 0 1 auto; min-width: 132px; }
+.island-more { flex: 0 1000 auto; }
+.island-task { min-width: 0; }
 .island-sep { width: 1px; height: 20px; background: var(--line, var(--border)); margin: 0 2px; flex: none; }
 
 .island button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -37,13 +47,13 @@
 
 .island-task, .island-track { height: 32px; padding: 0 12px 0 2px; border-radius: 999px; font-size: 13px; color: var(--fg-dim) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: inline-block !important; line-height: 32px; }
 
-/* Collapsed: the extras fold away. They open on hover, keyboard focus, or while you have just touched it. */
+/* Collapsed: the extras fold away. They open on hover or keyboard focus. Not on plain focus: a mouse click on Pause would leave the pill open for good. */
 .island-extra { max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; overflow: hidden; pointer-events: none;
   transition: max-width 240ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease, padding 240ms cubic-bezier(.2, .8, .2, 1); }
 .island-btn.island-extra { width: 0; }
-.island:is(:hover, :focus-within) .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
-.island:is(:hover, :focus-within) .island-btn.island-extra { width: 32px; }
-.island:is(:hover, :focus-within) :is(.island-track, .island-task).island-extra { padding: 0 12px 0 2px; }
+.island:is(:hover, :has(:focus-visible)) .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
+.island:is(:hover, :has(:focus-visible)) .island-btn.island-extra { width: 32px; }
+.island:is(:hover, :has(:focus-visible)) :is(.island-track, .island-task).island-extra { padding: 0 12px 0 2px; }
 /* Touch screens have no hover: show everything. */
 @media (hover: none) {
   .island-extra { max-width: 180px; opacity: 1; pointer-events: auto; }
@@ -90,7 +100,9 @@
 @media (max-width: 600px) { .island.island-on-focus { display: none; } }
 /* Keep the Mac island inside its window's width cap (560px including padding). */
 .island.top-island { max-width: 540px; }
-.top-island .island-task { max-width: 160px; }
+.top-island .island-task:not(.island-extra), .top-island:is(:hover, :has(:focus-visible)) .island-task { max-width: 160px; }
+/* The window is only as wide as the pill was a moment ago; never let that squeeze a growing pill. */
+.island.top-island { width: max-content; }
 
 /* What is playing, at rest: a tile in the source's colour (cover art when the station has one), bars that follow
    the sound, and the music's own play/pause, tinted so it never reads as the timer's. */
@@ -196,6 +208,8 @@
 [data-island-align="left"] .top-island-root { justify-items: start; }
 [data-island-align="left"] .island-player-host { left: 0; transform: none; }
 [data-island-align="right"] .top-island-root { justify-items: end; }
+[data-island-align="right"] .island-more { order: -1; margin: 0 -4px 0 0; }
+[data-island-align="right"] .island:is(:hover, :has(:focus-visible)) .island-more { margin-right: 0; }
 [data-island-align="right"] .island-player-host { left: auto; right: 0; transform: none; }
 .island.top-island .island-player.island-player { position: static; opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: none; box-shadow: none; }
 .top-island .ip-art { cursor: pointer; }
@@ -207,3 +221,11 @@
 @media (max-width: 600px) { .island-song { display: none; } }
 /* The Mac pill's own window is never wider than 560px, so the phone rule above would always hide the name there. */
 .island.top-island .island-song { display: block; max-width: 120px; }
+/* Narrow windows place the pill in the bar's flow, where growing would push it sideways or onto another row under the
+   pointer. It stays open there instead, as on touch screens. The Mac pill's own window is narrow too, but it folds. */
+@media (hover: hover) and (max-width: 760px) {
+  .island:not(.top-island) .island-more { gap: 4px; margin-left: 0; }
+  .island:not(.top-island) .island-extra { opacity: 1; pointer-events: auto; transition: none; }
+  .island:not(.top-island) .island-btn.island-extra { width: 32px; max-width: 32px; }
+  .island:not(.top-island) .island-task.island-extra { max-width: 180px; padding: 0 12px 0 2px; }
+}

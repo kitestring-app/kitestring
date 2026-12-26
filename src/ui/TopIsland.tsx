@@ -11,6 +11,7 @@ import { IslandPlayer } from "./IslandPlayer";
 import { createIslandDrag } from "./islandDrag";
 import { useLook } from "./Look";
 import { useFloatingScheme } from "./MiniTimer";
+import { extraWidth } from "./islandGrowth";
 import { quickTimer, ringProgress } from "./quickControls";
 import "./QuickIsland.css";
 
@@ -33,6 +34,7 @@ export function TopIsland() {
   const [audio, setAudio] = useState<FloatingAudioState>({ volume: 0.7, muted: false, playing: false, available: false });
   const pill = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
   useLook();
   useFloatingScheme(true, 0.9);
   useEffect(() => {
@@ -51,7 +53,10 @@ export function TopIsland() {
     const { dataset } = document.documentElement;
     dataset.islandOpens = side.up ? "up" : "down"; dataset.islandAlign = side.align;
   }), []);
-  // The window follows the pill: report its size whenever it grows or shrinks (hover, a longer track name).
+  const segment = v.state.segment as "focus" | "short" | "long";
+  const started = v.running || v.elapsed > 0 || !!v.state.boundary;
+  // The window follows the pill: report its size whenever it grows or shrinks (hover, a longer track name),
+  // and the size it has at rest, which is what keeps it in place on the screen.
   useLayoutEffect(() => {
     const el = pill.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -59,15 +64,14 @@ export function TopIsland() {
     const report = () => {
       const r = el.getBoundingClientRect(), p = player.current?.getBoundingClientRect();
       const open = !!p && p.width > 0 && p.height > 0;
-      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? Math.max(r.bottom, p.bottom) - Math.min(r.top, p.top) : r.height) + 12);
+      window.desktop?.resizeIsland?.(Math.max(r.width, open ? p.width : 0) + 16, (open ? Math.max(r.bottom, p.bottom) - Math.min(r.top, p.top) : r.height) + 12,
+        { width: r.width - extraWidth(el, more.current) + 16, height: r.height + 12 });
     };
     const observer = new ResizeObserver(report);
-    observer.observe(el); if (player.current) observer.observe(player.current); report();
+    observer.observe(el); if (player.current) observer.observe(player.current); if (more.current) observer.observe(more.current); report();
     return () => observer.disconnect();
-  }, [audio.available]);
+  }, [audio.available, started, task, segment]);
 
-  const segment = v.state.segment as "focus" | "short" | "long";
-  const started = v.running || v.elapsed > 0 || !!v.state.boundary;
   const label = mode === "animedoro" && segment === "long" ? "Watch time" : mode === "stopwatch" && segment === "focus" ? "Stopwatch" : SEGMENT_LABEL[segment];
   const time = v.hiddenTime ? (v.running ? "Running" : started ? "Paused" : "Ready") : v.display;
   const locked = v.hardLocked && v.total !== null;
@@ -86,14 +90,8 @@ export function TopIsland() {
             aria-label={v.running ? "Pause timer" : started ? "Resume timer" : "Start timer"} onClick={() => quickTimer("toggle", true)}>
             {v.running ? <Icon.pause /> : <Icon.play />}
           </button>
-          {started && <button type="button" className="island-btn island-extra" disabled={locked} title={locked ? HARD : undefined}
-            aria-label={mode === "stopwatch" ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", true)}>
-            {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
-          </button>}
-          {task && <button type="button" className={`island-task${segment === "focus" ? " island-extra" : ""}`} onClick={open}
-            aria-label={`${segment === "focus" ? "Current task" : "Up next"}: ${task}. Open Kitestring`}>
-            {segment === "focus" ? task : `Next: ${task}`}
-          </button>}
+          {/* On a break the task is what comes next, and it stays visible. */}
+          {task && segment !== "focus" && <button type="button" className="island-task" onClick={open} aria-label={`Up next: ${task}. Open Kitestring`}>{`Next: ${task}`}</button>}
         </div>
         {audio.available && <>
           <span className="island-sep" aria-hidden="true" />
@@ -114,6 +112,14 @@ export function TopIsland() {
             </div>
           </div>
         </>}
+        {/* What hover adds sits at the pill's growing end, so Pause never slides out from under the pointer. */}
+        {(started || (task && segment === "focus")) && <div ref={more} className="island-part island-timer island-more">
+          {started && <button type="button" className="island-btn island-extra" disabled={locked} title={locked ? HARD : undefined}
+            aria-label={mode === "stopwatch" ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", true)}>
+            {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
+          </button>}
+          {task && segment === "focus" && <button type="button" className="island-task island-extra" onClick={open} aria-label={`Current task: ${task}. Open Kitestring`}>{task}</button>}
+        </div>}
       </div>
     </main>
   );

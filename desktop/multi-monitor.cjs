@@ -20,9 +20,11 @@ function isBannerURL(value) {
     [...url.searchParams.keys()].length === 1 &&
     ['focus-done', 'break-over'].includes(url.searchParams.get('kind'));
 }
-function moveMainToDisplay(window, display, onPlaced = () => {}) {
+/** With `stay`, the window is already where the person needs it: bring it back if minimised, but keep its size and place. */
+function moveMainToDisplay(window, display, onPlaced = () => {}, { stay = false } = {}) {
   if (!window || window.isDestroyed()) return;
   if (window.isMinimized()) window.restore();
+  if (stay) { onPlaced(); return; }
   if (window.isMaximized()) window.unmaximize();
   const place = () => {
     if (window.isDestroyed()) return;
