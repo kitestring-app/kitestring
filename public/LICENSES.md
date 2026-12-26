@@ -1,3 +1,8 @@
+# Licences
+
+"The project's licence" below means the MIT licence in the repository's `LICENSE` file:
+https://github.com/kitestring-app/kitestring/blob/main/LICENSE. It covers Kitestring's
+own code and artwork. Items below that name another licence keep that licence.
 
 # Themes and quotes
 
@@ -192,3 +197,23 @@ macOS iconutil). The builder reads only tracked masters in `brand/`.
 | Chess clock hero SVG in `src/ui/timer/lookFaces.tsx` — two dials, brass rings, ticks, sweeping hand, pivot, falling-flag pennant, centre lever | Original, self-authored for this project | CC0-compatible. No third-party artwork. |
 | Tape roll hero SVG in `src/ui/timer/lookFaces.tsx` — wound roll, core, tape strip, fixed torn washi edge | Original, self-authored for this project | CC0-compatible. No third-party artwork. |
 | Look backdrops, wallpaper effects, rain droplet tile | Original artwork drawn in CSS and inline SVG for this project | Same as the project |
+
+### Lucide licence text
+
+```text
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
