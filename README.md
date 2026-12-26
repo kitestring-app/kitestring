@@ -54,3 +54,13 @@ application before cutover. Keep the old Worker answering `/api/sync` for older
 Mac builds and redirect only its page routes after the new Worker is verified.
 No deployment is performed by the rename itself. Private job notes and local
 deployment settings are ignored; publish only a separately reviewed clean tree.
+
+## Licence
+
+Kitestring's own code and artwork are under the [MIT licence](LICENSE).
+Some bundled files keep their own terms, listed in
+[public/LICENSES.md](public/LICENSES.md): the Nunito and Newsreader fonts (SIL
+Open Font License 1.1), the Lucide icons (ISC), and sound recordings and generated
+alert sounds dedicated to the public domain (CC0 1.0). Photo themes, radio
+stations and music embeds load from their owners' servers under those owners'
+terms, and are not part of this repository.
