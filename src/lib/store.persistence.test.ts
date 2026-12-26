@@ -143,3 +143,38 @@ it("round3 a leader task flush cannot overwrite Tab B's undelivered Start and cr
   expect(leader.timer.get()).toEqual(started);
   expect(tabB.timer.get()).toEqual(started);
 });
+
+it("tries a failed save again by itself, waiting longer each time", async () => {
+  const store = await import("./store"), db = await import("./db");
+  const value = store.createStore("draft", "");
+  await value.ready;
+  const write = vi.spyOn(db, "dbSetMany").mockRejectedValueOnce(new Error("disk busy")).mockRejectedValueOnce(new Error("disk busy"));
+  value.set("only copy");
+  await vi.advanceTimersByTimeAsync(150);
+  expect(store.persistStatus.get().ok).toBe(false);
+  await vi.advanceTimersByTimeAsync(4_999);
+  expect(write).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(write).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.waitFor(() => expect(store.persistStatus.get().ok).toBe(true));
+  expect(await db.dbGet("draft")).toBe("only copy");
+  write.mockRestore();
+});
+it("says when a saved value can't be read, sets the original aside, and still saves new edits and everything else", async () => {
+  const db = await import("./db");
+  await db.dbSet("notes", { from: "the future" });
+  const store = await import("./store");
+  const { migrateNotes } = await import("../state/notesModel");
+  const notes = store.createStore("notes", "", migrateNotes);
+  const other = store.createStore("other", 0);
+  await notes.ready;
+  expect(store.persistStatus.get()).toMatchObject({ ok: true, unreadable: ["notes"] });
+  expect(await db.dbGet("notes")).toEqual({ from: "the future" });
+  notes.set("new text"); other.set(1);
+  await store.flushReadyStores();
+  expect(await db.dbGet("notes")).toBe("new text");
+  expect(await db.dbGet("other")).toBe(1);
+  expect(await db.dbGet("unreadable:notes")).toEqual({ from: "the future" });
+  expect(store.persistStatus.get().unreadable).toEqual(["notes"]);
+});

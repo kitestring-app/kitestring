@@ -183,9 +183,10 @@ export default function App() {
         </footer>
       </div>
 
-      {(!saved.ok || saved.volatile) && (
+      {(!saved.ok || saved.volatile || saved.unreadable) && (
         <div className="save-banner" role="alert">
-          {saved.ok ? "This browser isn't letting the app store data, so changes last only until you close the tab." : `${saved.error} Your last changes may not be saved.`}
+          {saved.ok && !saved.volatile ? `Some saved data couldn't be read (${saved.unreadable?.join(", ")}), so that part starts empty. The original is kept on this device.`
+            : saved.ok ? "This browser isn't letting the app store data, so changes last only until you close the tab." : `${saved.error} Your last changes may not be saved.`}
         </div>
       )}
       {panel === "tasks" && <TasksPanel onClose={() => setPanel(null)} />}

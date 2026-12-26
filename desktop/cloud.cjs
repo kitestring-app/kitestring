@@ -45,14 +45,14 @@ function createCloud({ origin, fallbackOrigin, userData, safeStorage, fetch: sen
           if ([401, 403, 429].includes(response.status)) data = { ok: false };
           else throw new Error('Invalid cloud response');
         }
-        return { status: response.status, data, retryAfter: response.headers.get('Retry-After') };
+        return { status: response.status, data, retryAfter: response.headers.get('Retry-After'), date: response.headers.get('Date') };
       } catch { /* Try the fixed legacy origin on transport/invalid-response failure. */ }
     }
     return { status: 503, data: { ok: false, error: 'Could not reach cloud sync. Try again.' } };
   }
   function publicReply(reply) {
-    const { data, status, retryAfter } = reply;
-    return { status, retryAfter, data: { ok: data.ok === true, ...(typeof data.email === 'string' ? { email: data.email } : {}), ...(Array.isArray(data.entries) ? { entries: data.entries } : {}), ...(typeof data.error === 'string' ? { error: data.error } : {}) } };
+    const { data, status, retryAfter, date } = reply;
+    return { status, retryAfter, ...(date ? { date } : {}), data: { ok: data.ok === true, ...(typeof data.email === 'string' ? { email: data.email } : {}), ...(Array.isArray(data.entries) ? { entries: data.entries } : {}), ...(typeof data.error === 'string' ? { error: data.error } : {}) } };
   }
   return {
     async signIn(email, password) {
