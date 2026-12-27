@@ -10,17 +10,18 @@ import { AboutTab } from "./AboutTab";
 import { ThemesTab } from "./ThemesTab";
 import { StatsTab } from "./StatsTab";
 import { QuotesTab } from "./QuotesTab";
+import { TAB_LABELS } from "./SettingsControls";
 import "./SettingsDrawer.css";
 
-const TABS: { id: SettingsTab; label: string; icon: keyof typeof Icon; view: () => ReactNode }[] = [
-  { id: "themes", label: "Themes", icon: "palette", view: ThemesTab },
-  { id: "clock", label: "Clock", icon: "clock", view: ClockTab },
-  { id: "timer", label: "Focus Timer", icon: "timer", view: TimerTab },
-  { id: "stats", label: "Stats", icon: "stats", view: StatsTab },
-  { id: "quotes", label: "Quotes", icon: "quote", view: QuotesTab },
-  { id: "extras", label: "Extras", icon: "sparkle", view: ExtrasTab },
-  { id: "data", label: "Your data", icon: "data", view: DataTab },
-  { id: "about", label: "About", icon: "info", view: AboutTab },
+const TABS: { id: SettingsTab; icon: keyof typeof Icon; view: () => ReactNode }[] = [
+  { id: "themes", icon: "palette", view: ThemesTab },
+  { id: "clock", icon: "clock", view: ClockTab },
+  { id: "timer", icon: "timer", view: TimerTab },
+  { id: "stats", icon: "stats", view: StatsTab },
+  { id: "quotes", icon: "quote", view: QuotesTab },
+  { id: "extras", icon: "sparkle", view: ExtrasTab },
+  { id: "data", icon: "data", view: DataTab },
+  { id: "about", icon: "info", view: AboutTab },
 ];
 
 export function SettingsDrawer({ onClose, initialTab }: { onClose: () => void; initialTab?: SettingsTab }) {
@@ -70,7 +71,7 @@ export function SettingsDrawer({ onClose, initialTab }: { onClose: () => void; i
   return (
     <div ref={root} className="drawer" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <header className="settings-header">
-        <h2>{current.label}</h2>
+        <h2>{TAB_LABELS[current.id]}</h2>
         <button ref={closeBtn} className="settings-close" onClick={onClose} aria-label="Close settings · Escape"><span className="iconbtn"><Icon.close /></span></button>
       </header>
       <nav ref={nav} aria-label="Settings sections">
@@ -78,7 +79,7 @@ export function SettingsDrawer({ onClose, initialTab }: { onClose: () => void; i
           const I = Icon[t.icon];
           return (
             <button key={t.id} className="tab" aria-current={current.id === t.id} onClick={() => pick(t.id)}>
-              <I /> {t.label}
+              <I /> {TAB_LABELS[t.id]}
             </button>
           );
         })}

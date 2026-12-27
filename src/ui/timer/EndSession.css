@@ -1,4 +1,6 @@
 .hard-mode-badge { display: inline-block; color: var(--fg-dim); font-size: .75rem; margin: .5rem; }
+.hard-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; min-height: calc(var(--focus-pill, 36px) + var(--run-keep, 2px)); margin-top: var(--focus-gap, 10px); max-width: 100%; flex: none; }
+.hard-row .hard-mode-badge { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
 .end-session { width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 1rem); overflow: auto; box-sizing: border-box; -webkit-app-region: no-drag; padding: 1.25rem; color: var(--fg); }
 .end-session::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .end-session label { display: grid; gap: .5rem; }

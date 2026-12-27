@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getCtx, setMasterVolume } from "../../audio/core";
-import { mixerStore, SoundMixer } from "../../audio/mixer";
+import { MAX_FAVOURITES, mixerStore, removeSaved, SoundMixer } from "../../audio/mixer";
 import { useFloatingAudio } from "../../audio/floatingControls";
 import { nowPlaying, radioPlayer } from "../../audio/radio";
 import {
@@ -19,6 +19,7 @@ import { Icon } from "../icons";
 import { RadioTab } from "./RadioTab";
 import { NowPlayingBar } from "./NowPlayingBar";
 import { AudioBars, hueStyle } from "../AudioBars";
+import { showDeleteUndo } from "../stats/DeleteUndo";
 import "./SoundsPanel.css";
 
 type Tab = "Sounds" | "My Music" | "Stations" | "Radio";
@@ -455,12 +456,9 @@ function MixerControls({
               className="iconbtn"
               aria-label="Delete selected mix"
               onClick={() => {
-                mixerStore.set((s) => ({
-                  ...s,
-                  mixes: s.mixes.filter((m) => m.id !== selected),
-                }));
+                const undo = removeSaved("mixes", selected);
                 setSelected("");
-                onStatus("Mix deleted.");
+                showDeleteUndo("Mix deleted.", undo);
               }}
             >
               <Icon.trash />
@@ -647,11 +645,11 @@ function MyMusic({
         </div>
         <button
           className="btn small"
-          disabled={!player || !!duplicate || favourites.length >= 5}
+          disabled={!player || !!duplicate || favourites.length >= MAX_FAVOURITES}
           onClick={() => {
             if (!player) return;
             mixerStore.set((s) =>
-              s.favourites.length >= 5 ||
+              s.favourites.length >= MAX_FAVOURITES ||
               s.favourites.some((f) => f.url === (player.sourceUrl ?? player.url))
                 ? s
                 : {
@@ -681,7 +679,7 @@ function MyMusic({
           Load a player, then save it here for next time.
         </p>
       )}
-      {favourites.length >= 5 && (
+      {favourites.length >= MAX_FAVOURITES && (
         <p className="muted small">
           Five favourites saved. Remove one to make room.
         </p>
@@ -710,10 +708,8 @@ function MyMusic({
               className="iconbtn"
               aria-label={`Remove ${f.name} favourite`}
               onClick={() =>
-                mixerStore.set((s) => ({
-                  ...s,
-                  favourites: s.favourites.filter((v) => v.id !== f.id),
-                }))
+                showDeleteUndo("Favourite removed.", removeSaved("favourites", f.id,
+                  () => onStatus(`${f.name} was not put back: five favourites are already saved.`)))
               }
             >
               <Icon.trash />

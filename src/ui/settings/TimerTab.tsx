@@ -8,6 +8,7 @@ import { ALERT_TEXT_MAX, alertNotice, cleanAlertText, customAlertText, spokenRem
 import { FlipPalettePicker } from "../timer/FlipPalettePicker";
 import { FACES } from "../timer/faces";
 import { Choices, Toggle } from "./SettingsDrawer";
+import { NumberInput } from "./SettingsControls";
 import { useEffect, useState } from "react";
 import { companionAvailable, testCompanion } from "../../audio/companion";
 import { CHESS_PRESET_ID, matchPreset, PRESETS } from "../../state/presets";
@@ -95,9 +96,8 @@ export function TimerTab() {
     ...patch,
     ...(patch.focusDoneSound !== undefined || patch.breakOverSound !== undefined ? { alertSound: patch.focusDoneSound ?? t.focusDoneSound } : {}),
   });
-  const len = (k: keyof Settings["timer"]["lengths"], v: string) => {
+  const len = (k: keyof Settings["timer"]["lengths"], n: number) => {
     setCustom(true);
-    const n = Math.max(1, Math.min(600, Math.round(Number(v) || 1)));
     set({ lengths: { ...t.lengths, [k]: n } });
   };
   const mode = MODES.find((m) => m.id === t.mode)!;
@@ -105,13 +105,13 @@ export function TimerTab() {
     <div className="length-field">
       <label className="length-label" htmlFor={`len-${k}`}>{label}</label>
       <span className="num-field">
-        <input id={`len-${k}`} type="number" min={1} max={600} value={t.lengths[k]} onChange={(e) => len(k, e.target.value)} />
+        <NumberInput id={`len-${k}`} min={1} max={600} value={t.lengths[k]} onChange={(n) => len(k, n)} />
         <span aria-hidden="true">min</span>
       </span>
       {k !== "countdown" && (
         <div className="quick-picks" role="group" aria-label={`${label} quick lengths`}>
           {(k === "short" ? [5, 10] : k === "long" ? [10, 15, 20, 30] : [25, 45, 50, 90]).map((n) => (
-            <button key={n} type="button" aria-pressed={t.lengths[k] === n} onClick={() => len(k, String(n))}>{n}</button>
+            <button key={n} type="button" aria-pressed={t.lengths[k] === n} onClick={() => len(k, n)}>{n}</button>
           ))}
         </div>
       )}
@@ -143,7 +143,7 @@ export function TimerTab() {
       </div>
       <div className="card">
         <h3>Timer mode</h3>
-        <select className="input" style={{ maxWidth: 320 }} value={t.mode} onChange={(e) => set({ mode: e.target.value as TimerMode })}>
+        <select className="input" aria-label="Timer mode" style={{ maxWidth: 320 }} value={t.mode} onChange={(e) => set({ mode: e.target.value as TimerMode })}>
           {MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
         <p className="help" style={{ marginTop: 10 }}>{mode.help}</p>
@@ -194,7 +194,7 @@ export function TimerTab() {
                 <div className="length-field">
                   <label className="length-label" htmlFor="len-every">Long break every</label>
                   <span className="num-field">
-                    <input id="len-every" type="number" min={1} max={12} value={t.longEvery} onChange={(e) => set({ longEvery: Math.max(1, Math.min(12, Number(e.target.value) || 1)) })} />
+                    <NumberInput id="len-every" min={1} max={12} value={t.longEvery} onChange={(longEvery) => set({ longEvery })} />
                     <span aria-hidden="true">sessions</span>
                   </span>
                 </div>

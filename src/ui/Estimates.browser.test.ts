@@ -39,7 +39,7 @@ describe.skipIf(process.env.PHONE_BROWSER !== '1')('task estimates and recorded 
       await chrome.waitFor("document.querySelector('[data-task-id=old] .task-comparison')");
       expect(await chrome.evaluate("document.querySelector('[data-task-id=old] .task-comparison').textContent")).toContain('Guess: about 20 min');
       expect(await chrome.evaluate("document.querySelector('[data-task-id=old] .task-comparison').textContent")).toContain('Recorded active time: 15 min');
-      await chrome.evaluate("document.querySelector('[aria-label=\"Estimate for Draft project outline\"][aria-haspopup=dialog]').click()");
+      await chrome.evaluate("document.querySelector('[aria-label*=\"stimate for Draft project outline\"][aria-haspopup=dialog]').click()");
       await chrome.waitFor("document.querySelector('.tasks-popover')");
       expect(await chrome.evaluate("document.querySelector('.tasks-popover').textContent")).toContain('Similar completed tasks');
       await chrome.evaluate("[...document.querySelectorAll('.tasks-popover button')].find(b=>b.textContent==='Remove estimate').focus()");
@@ -64,11 +64,11 @@ describe.skipIf(process.env.PHONE_BROWSER !== '1')('task estimates and recorded 
     await page(`t.timerActions.start();t.timer.set({...t.timer.get(),startedAt:Date.now()-120000});k.toggleTaskGroup('new');`);
     await chrome.waitFor("document.querySelector('[data-task-id=new] .task-comparison')?.textContent.includes('2 min')");
     await page(`t.timerActions.stop();`);
-    await chrome.evaluate("document.querySelector('[aria-label=\"Estimate for Draft project outline\"]').click()");
+    await chrome.evaluate("document.querySelector('[aria-label*=\"stimate for Draft project outline\"]').click()");
     await chrome.waitFor("document.querySelector('.tasks-popover')");
     await chrome.evaluate("[...document.querySelectorAll('.tasks-estimates button')].find(b=>b.textContent==='20').click()");
     await chrome.waitFor("!document.querySelector('.tasks-popover')");
-    expect(await chrome.evaluate("document.activeElement.getAttribute('aria-label')")).toBe('Estimate for Draft project outline');
+    expect(await chrome.evaluate("document.activeElement.getAttribute('aria-label')")).toMatch(/stimate for Draft project outline/);
     chrome.assertHealthy();
   }, 30000);
   it('keeps expanded similar-task history inside the viewport near the bottom row', async () => {

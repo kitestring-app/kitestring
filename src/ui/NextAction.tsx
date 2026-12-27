@@ -93,7 +93,7 @@ export function NextAction({ closeOutVisible = true, children }: { closeOutVisib
           if (task) change({ action: task.title.replace(/[\r\n]+/g, " ").slice(0, 500) });
         }}>
           <option value="">Choose a task</option>
-          {all.filter(task => !task.done).map(task => <option value={task.id} key={task.id}>{task.parentId ? "↳ " : ""}{task.title}</option>)}
+          {all.filter(task => !task.done && task.title.trim()).map(task => <option value={task.id} key={task.id}>{task.parentId ? "↳ " : ""}{task.title}</option>)}
         </select>
       </label>
       <label>Why this matters (optional)
