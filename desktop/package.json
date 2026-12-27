@@ -12,7 +12,7 @@
     "build:web": "npm --prefix .. run build",
     "build:icon": "node scripts/build-icon.cjs",
     "build:native": "node scripts/build-native.cjs",
-    "dist": "npm run build:web && npm run build:native && electron-builder --mac dmg --arm64",
+    "dist": "npm run build:web && electron-builder --mac dmg --arm64",
     "smoke": "node scripts/smoke.cjs"
   },
   "devDependencies": {
@@ -82,6 +82,7 @@
       "onlyLoadAppFromAsar": true,
       "enableEmbeddedAsarIntegrityValidation": true
     },
+    "beforePack": "scripts/before-pack.cjs",
     "afterSign": "scripts/after-sign.cjs"
   }
 }

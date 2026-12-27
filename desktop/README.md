@@ -137,9 +137,11 @@ avoid Electron changing the app process type and hiding its windows.
 A click on the floating timer or the top pill leaves the app you are working in
 in front. Electron's `type: 'panel'` does not manage that on macOS 27
 ([electron#53889](https://github.com/electron/electron/issues/53889)), so
-`native/panel.m`, built by `npm run build:native` with the Mac's own clang, sets
-the missing window tag through a private AppKit call. If the call or the helper is
-missing, both windows still work and a click brings Kitestring forward. The
+`native/panel.m` sets the missing window tag through a private AppKit call. The
+packager builds it with the Mac's own clang on every Mac build, and stops if it
+does not compile or is missing from the app. If macOS drops the call, both
+windows still work and a click brings Kitestring forward. Before `npm start`, run
+`npm run build:native` to have it in the source tree too. The
 `Panel clicks on macOS 27` workflow checks this with real clicks and keys, and
 its log says when a newer Electron no longer needs the helper.
 

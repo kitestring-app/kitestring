@@ -22,6 +22,7 @@ if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
 else
   echo "2/5 SKIP_BUILD=1: using the existing desktop/out build"
 fi
+[[ -f "$OUT/Contents/Resources/app.asar.unpacked/native/panel.node" ]] || { echo "FAIL: the build has no native/panel.node, so clicks on the floating timer would bring Kitestring forward. Run it without SKIP_BUILD."; exit 1; }
 codesign --verify --deep --strict "$OUT"
 
 echo "3/5 Installing to /Applications and copying the DMG to ~/Downloads"
@@ -35,7 +36,7 @@ fi
 cp "desktop/out/Kitestring-1.0.0-arm64.dmg" ~/Downloads/
 
 echo "4/5 Verifying the installed bytes match this build"
-for f in Contents/Resources/app.asar Contents/Resources/web/index.html; do
+for f in Contents/Resources/app.asar Contents/Resources/app.asar.unpacked/native/panel.node Contents/Resources/web/index.html; do
   a=$(shasum -a 256 "$OUT/$f" | cut -d' ' -f1); b=$(shasum -a 256 "$APP/$f" | cut -d' ' -f1)
   [[ "$a" == "$b" ]] || { echo "FAIL: $f differs between build and install"; exit 1; }
 done
