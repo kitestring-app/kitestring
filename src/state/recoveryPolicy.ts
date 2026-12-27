@@ -12,7 +12,8 @@ export interface SessionContext {
   taskTitle: string;
   spentMs: number;
 }
-export interface RecoveryBoundary { id: string; ended: "focus" | "short" | "long"; at: number; missed: boolean }
+/** `focusMs` is the focus time of the block that ended here. Boundaries saved before it existed have none. */
+export interface RecoveryBoundary { id: string; ended: "focus" | "short" | "long"; at: number; missed: boolean; focusMs?: number }
 export interface ReturnActivity {
   version: 1;
   lastPurposefulAt: number | null;
@@ -67,7 +68,8 @@ export function isRecoveryBoundary(value: unknown): value is RecoveryBoundary {
   if (!value || typeof value !== "object") return false;
   const b = value as RecoveryBoundary;
   return typeof b.id === "string" && b.id.length > 0 && b.id.length <= 64 && ["focus", "short", "long"].includes(b.ended) &&
-    Number.isFinite(b.at) && b.at >= 0 && typeof b.missed === "boolean";
+    Number.isFinite(b.at) && b.at >= 0 && typeof b.missed === "boolean" &&
+    (b.focusMs === undefined || Number.isFinite(b.focusMs) && b.focusMs >= 0);
 }
 
 /** Past records, never live countdown text. */
