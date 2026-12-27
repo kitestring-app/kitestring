@@ -49,6 +49,11 @@ function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, o
       const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
       const created = new BrowserWindow({
         ...fitBounds(positions[String(display.id)], display.workArea), minWidth: 240, minHeight: 150,
+        // On the Mac, a nonactivating panel: pressing Pause leaves you in the app you are working in, and it is the only
+        // kind of window that can float over another app's full-screen Space.
+        ...(platform === 'darwin' ? { type: 'panel' } : {}),
+        // With "keep on top" off this is an ordinary window level, where the first click would only focus it.
+        acceptFirstMouse: true,
         show: false, frame: false, roundedCorners: true,
         transparent: platform === 'darwin', visualEffectState: 'active',
         ...(glassAvailable() ? { vibrancy: 'under-window', backgroundColor: '#00000000' } : { backgroundColor: '#14121c' }),
@@ -82,6 +87,7 @@ function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, o
     setOnTop(value) { if (typeof value !== 'boolean') return false; onTop = value; applyLevel(); return true; },
     send(channel, value) { if (window && !window.isDestroyed()) window.webContents.send(channel, value); },
     trusted(event) { return window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === MINI_URL; },
+    owns: candidate => !!window && !window.isDestroyed() && candidate === window,
     snapshot: () => window && !window.isDestroyed() ? { bounds: window.getBounds(), visible: window.isVisible() } : null,
   };
 }

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createIsland, islandBounds, islandWanted, islandResumable, validSize, ISLAND_URL } = require('../island.cjs');
+const { createIsland, islandBounds, usableArea, islandWanted, islandResumable, validSize, ISLAND_URL } = require('../island.cjs');
 
 function fixture() {
   const windows = [];
@@ -25,9 +25,10 @@ function fixture() {
   const display = { id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } };
   const screen = Object.assign(new EventEmitter(), { getPrimaryDisplay: () => display, getAllDisplays: () => [display] });
   const timers = [];
-  const island = createIsland({ BrowserWindow: FakeWindow, screen, platform: 'darwin',
+  const clock = { now: 10_000, hidden: false };
+  const island = createIsland({ BrowserWindow: FakeWindow, screen, platform: 'darwin', now: () => clock.now, isHidden: () => clock.hidden,
     setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } });
-  return { island, windows, screen, timers, elapse: () => { for (const t of timers.splice(0)) t.fn(); } };
+  return { island, windows, screen, timers, clock, elapse: () => { for (const t of timers.splice(0)) t.fn(); } };
 }
 
 test('opens only while live and enabled, never focusable, over every Space and full-screen app', () => {
@@ -68,7 +69,7 @@ test('centres under the menu bar and follows the pill size within limits', () =>
   assert.equal(h.island.resize({ width: 616, height: 54 }), true, 'an over-wide pill is capped, not ignored');
   assert.deepEqual(w.bounds, { width: 560, height: 54, x: 476, y: 31 });
   assert.equal(h.island.resize({ width: 352, height: 284 }), true, 'the opened player fits under the pill');
-  assert.deepEqual(w.bounds, { width: 352, height: 284, x: 580, y: 31 });
+  assert.deepEqual(w.bounds, { width: 352, height: 284, x: 476, y: 31 }, 'from the resting pill\'s own left edge');
   assert.equal(h.island.resize({ width: 352, height: 900 }), true);
   assert.equal(w.bounds.height, 300);
   assert.equal(validSize({ width: 120, height: 36 }), true);
@@ -148,16 +149,88 @@ test('steps aside while the main window is in front and returns when it leaves',
   const [w] = h.windows;
   w.emit('ready-to-show');
   assert.equal(w.shown, false, 'never flashes over its own app');
-  h.island.setCovered(false);
+  h.island.setCovered(false); h.elapse();
   assert.equal(w.shown, true);
   const orders = w.orders;
   for (let tick = 0; tick < 5; tick++) h.island.setWanted(true);
   assert.equal(w.orders, orders, 'the timer feed does not re-order the window every second');
-  h.island.setCovered(true);
+  h.island.setCovered(true); h.elapse();
   assert.equal(w.shown, false);
   assert.equal(w.destroyed, false, 'kept loaded so it is back at once');
   h.island.setCovered(false); h.island.setWanted(false);
   assert.equal(w.destroyed, true);
+});
+
+/** The pill on screen over another app, as when Finder is in front. */
+function overFinder() {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  w.emit('ready-to-show');
+  assert.equal(w.shown, true);
+  const press = () => w.webContents.emit('before-mouse-event', {}, { type: 'mouseDown' });
+  return { ...h, w, press };
+}
+
+test('a press that makes macOS activate Kitestring still lands: the pill never leaves under the pointer', () => {
+  for (const order of ['activation first', 'press first']) {
+    const h = overFinder();
+    if (order === 'activation first') { h.island.setCovered(true); h.press(); }
+    else { h.press(); h.island.setCovered(true); }
+    h.clock.now += 100; h.island.setCovered(true);
+    h.elapse(); h.island.setWanted(true);
+    assert.equal(h.w.shown, true, order);
+  }
+});
+
+test('switching to the main window on purpose hides the pill, even right after a press on it', () => {
+  const h = overFinder();
+  h.island.setCovered(true);
+  assert.equal(h.w.shown, true, 'waits for the focus events to settle');
+  h.elapse();
+  assert.equal(h.w.shown, false);
+  const again = overFinder();
+  again.press();
+  again.island.setCovered(true, { sure: true });
+  assert.equal(again.w.shown, false, 'the time on the pill opens the main window');
+  const later = overFinder();
+  later.press(); later.clock.now += 1000;
+  later.island.setCovered(true); later.elapse();
+  assert.equal(later.w.shown, false, 'an old press does not count');
+});
+
+test('a quick switch away and back settles on where it ended', () => {
+  const h = overFinder(), orders = h.w.orders;
+  h.island.setCovered(true); h.island.setCovered(false);
+  assert.equal(h.timers.length, 0);
+  assert.equal(h.w.orders, orders, 'no flicker');
+});
+
+test('Cmd+H stays hidden: the pill does not bring the app back, and returns once it is shown again', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setCovered(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  w.emit('ready-to-show');
+  h.island.setCovered(false); // the main window loses focus as macOS hides the app
+  h.clock.hidden = true; h.elapse();
+  for (let tick = 0; tick < 3; tick++) h.island.setWanted(true);
+  assert.equal(w.shown, false);
+  assert.equal(h.timers.length, 1, 'one check waiting, however often the timer reports');
+  h.elapse();
+  assert.equal(w.shown, false);
+  h.clock.hidden = false; h.elapse();
+  assert.equal(w.shown, true);
+  h.clock.hidden = true; h.island.setCovered(true); h.elapse(); h.island.setCovered(false); h.elapse();
+  h.island.setWanted(false);
+  assert.equal(h.timers.length, 0, 'nothing left running once the pill closes');
+});
+
+test('a pill opened while the app is hidden waits too', () => {
+  const h = fixture();
+  h.clock.hidden = true;
+  h.island.setEnabled(true); h.island.setWanted(true);
+  h.windows[0].emit('ready-to-show');
+  assert.equal(h.windows[0].shown, false);
 });
 
 test('drags to a new spot, stays on a visible display, and snaps home when dropped there', () => {
@@ -221,14 +294,14 @@ test('parks at the very bottom and in the corners even while the player is open,
   const [w] = h.windows;
   const side = () => w.webContents.sent.filter(([channel]) => channel === 'desktop:island-side').at(-1)[1];
   h.island.resize({ width: 200, height: 54 });
-  assert.deepEqual(side(), { up: false, align: 'center' });
+  assert.deepEqual(side(), { up: false, align: 'left' });
   h.island.resize({ width: 352, height: 282 }); // the pointer is on the pill, so its player is open
   h.island.drag({ phase: 'start', x: 756, y: 50 });
   h.island.drag({ phase: 'end', x: 756, y: 5000 });
   // Work area ends at 945: the resting pill's lowest spot is 891, and that is what is saved.
   assert.equal(h.island.snapshot().anchor.y, 891);
-  assert.deepEqual(side(), { up: true, align: 'center' });
-  assert.deepEqual(w.bounds, { width: 352, height: 282, x: 580, y: 663 }, 'opens upwards, bottom edge on the pill');
+  assert.deepEqual(side(), { up: true, align: 'left' });
+  assert.deepEqual(w.bounds, { width: 352, height: 282, x: 656, y: 663 }, 'opens upwards, bottom edge on the pill');
   h.island.resize({ width: 200, height: 54 });
   assert.deepEqual(w.bounds, { width: 200, height: 54, x: 656, y: 891 });
 
@@ -256,4 +329,75 @@ test('once the app is quitting the pill is gone for good, whatever arrives while
   h.elapse();
   assert.equal(h.windows.length, 1, 'a window opened now would keep the app from quitting');
   assert.equal(h.timers.length, 0);
+});
+
+test('opening on hover never moves the resting pill: it grows at one end only', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  const rest = { width: 200, height: 54 };
+  h.island.resize({ ...rest, rest });
+  assert.equal(w.bounds.x, 656);
+  h.island.resize({ width: 416, height: 54, rest });
+  assert.deepEqual(w.bounds, { width: 416, height: 54, x: 656, y: 31 }, 'the left end, where the time and Pause are, stays put');
+  h.island.resize({ width: 416, height: 284, rest });
+  assert.equal(w.bounds.x, 656);
+  // Near the right edge it grows the other way and the right end stays put.
+  h.island.resize({ ...rest, rest });
+  h.island.drag({ phase: 'start', x: 700, y: 50 }); h.island.drag({ phase: 'end', x: 5000, y: 300 });
+  assert.equal(w.bounds.x + w.bounds.width, 1512);
+  h.island.resize({ width: 416, height: 54, rest });
+  assert.equal(w.bounds.x + w.bounds.width, 1512);
+  for (const bad of [{ ...rest, rest: null }, { ...rest, rest: { width: 1 } }, { ...rest, rest: { ...rest, x: 1 } }]) assert.equal(h.island.resize(bad), false);
+});
+
+test('an auto-hiding menu bar does not put the pill behind the camera notch', () => {
+  const bounds = { x: 0, y: 0, width: 1512, height: 982 };
+  const hidden = { internal: true, bounds, workArea: bounds };
+  assert.deepEqual(usableArea(hidden), { x: 0, y: 37, width: 1512, height: 945 });
+  assert.equal(islandBounds({ width: 200, height: 54 }, hidden).y, 43);
+  assert.equal(islandBounds({ width: 200, height: 54 }, hidden, { x: 756, y: 0 }).y, 37, 'nor when dragged there');
+  const shown = { internal: true, bounds, workArea: { x: 0, y: 38, width: 1512, height: 944 } };
+  assert.deepEqual(usableArea(shown), shown.workArea, 'the menu bar already covers it');
+  for (const [width, height] of [[1470, 956], [1710, 1107], [1728, 1117], [1800, 1169]]) {
+    const area = usableArea({ internal: true, bounds: { x: 0, y: 0, width, height }, workArea: { x: 0, y: 0, width, height } });
+    assert.ok(area.y >= 32 && area.y <= 45, `${width}x${height}: ${area.y}`);
+  }
+  // No notch: a 16:10 MacBook, and any external display whatever its shape.
+  for (const display of [{ internal: true, bounds: { x: 0, y: 0, width: 1440, height: 900 } }, { internal: false, bounds }, { internal: true, bounds: { x: 0, y: 0, width: 2240, height: 1260 } }])
+    assert.equal(usableArea({ ...display, workArea: display.bounds }).y, 0);
+});
+
+test('follows the menu bar when another display becomes the main one', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  const [w] = h.windows;
+  const external = { id: 2, workArea: { x: 1512, y: 25, width: 1920, height: 1055 } };
+  h.screen.getAllDisplays = () => [{ id: 1, workArea: { x: 0, y: 0, width: 1512, height: 982 } }, external];
+  h.screen.getPrimaryDisplay = () => external;
+  h.screen.emit('display-metrics-changed');
+  assert.deepEqual(w.bounds, { width: 240, height: 44, x: 2352, y: 31 });
+});
+
+test('a block that ends mid-drag keeps the spot reached so far', () => {
+  const h = fixture();
+  h.island.setEnabled(true); h.island.setWanted(true);
+  h.island.drag({ phase: 'start', x: 756, y: 50 }); h.island.drag({ phase: 'move', x: 356, y: 250 });
+  h.island.setWanted(false);
+  assert.deepEqual(h.island.snapshot().anchor, { x: 356, y: 231 });
+  h.island.setWanted(true);
+  assert.equal(h.windows[1].bounds.x, 236);
+  assert.equal(h.island.drag({ phase: 'move', x: 1, y: 1 }), false, 'the old drag is over');
+});
+
+test('a pill page that keeps dying is retried twice, then left closed until the setting is toggled', () => {
+  const h = fixture();
+  const quiet = console.error; console.error = () => {};
+  try {
+    h.island.setEnabled(true); h.island.setWanted(true);
+    for (let i = 0; i < 6; i++) { h.windows.at(-1).webContents.emit('render-process-gone'); h.island.setWanted(true); }
+    assert.equal(h.windows.length, 3);
+    h.island.setEnabled(false); h.island.setEnabled(true);
+    assert.equal(h.windows.length, 4);
+  } finally { console.error = quiet; }
 });
