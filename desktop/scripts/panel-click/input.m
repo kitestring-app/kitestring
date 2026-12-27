@@ -12,7 +12,8 @@ int main(int argc, char **argv) {
       NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
       for (NSDictionary *window in windows) {
         CGRect frame;
-        if ([window[(id)kCGWindowAlpha] doubleValue] > 0 && CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)window[(id)kCGWindowBounds], &frame) && CGRectContainsPoint(frame, at)) {
+        // The Dock keeps an invisible window over the whole screen.
+        if (![window[(id)kCGWindowOwnerName] isEqual:@"Dock"] && [window[(id)kCGWindowAlpha] doubleValue] > 0 && CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)window[(id)kCGWindowBounds], &frame) && CGRectContainsPoint(frame, at)) {
           printf("%s\n", [window[(id)kCGWindowOwnerName] UTF8String] ?: "unknown");
           return 0;
         }

@@ -49,8 +49,18 @@ async function run() {
   const state = async window => ({ front: helper('front'), activated: activations.length, clicks: (await seen(window)).clicks, focused: window.isFocused(), mainFocused: main.isFocused() });
 
   results.allowed = helper('allowed');
-  let timer = await openFloating(true);
+  // The main window still comes forward when it is clicked.
   await finder(); results.before = helper('front');
+  await press(main); results.mainClick = { front: helper('front'), focused: main.isFocused() };
+
+  const island = createIsland({ BrowserWindow: Remembering, screen, stayBehind: keep, isHidden: () => app.isHidden() });
+  island.setEnabled(true); island.setWanted(true); await pause(1500);
+  const pill = opened.at(-1);
+  await finder(); await press(pill); results.pillClick = await state(pill);
+  island.dispose(); await pause(500);
+
+  let timer = await openFloating(true);
+  await finder();
   await press(timer); results.timerClick = await state(timer);
   helper('key', 0, 0); await pause(400); // the A key
   results.typed = { keys: (await seen(timer)).keys, front: helper('front') };
@@ -64,14 +74,6 @@ async function run() {
   results.hideKey = { hidden: app.isHidden(), front: helper('front') };
   app.show(); await pause(800); floating.close();
 
-  const island = createIsland({ BrowserWindow: Remembering, screen, stayBehind: keep, isHidden: () => app.isHidden() });
-  island.setEnabled(true); island.setWanted(true); await pause(1500);
-  const pill = opened.at(-1);
-  await finder(); island.setCovered(false); await pause(500);
-  await press(pill); results.pillClick = await state(pill);
-  island.dispose?.();
-  // The main window still comes forward when it is clicked.
-  await finder(); await press(main).catch(() => {}); results.mainClick = { front: helper('front'), focused: main.isFocused() };
   results.events = events;
   return results;
 }
