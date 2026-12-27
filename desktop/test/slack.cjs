@@ -121,6 +121,19 @@ test('what could not be cleared is still ours the next time', async () => {
   assert.equal(f.slack.snooze, false);
 });
 
+test('an update Slack refused does not lose what was already up', async () => {
+  for (const method of ['users.profile.set', 'dnd.setSnooze']) {
+    const f = fixture();
+    await f.focus();
+    f.slack.fail[method] = 'internal_error';
+    await f.focus({ endsAt: T + 40 * MIN });
+    assert.equal(f.said.at(-1).ok, false);
+    delete f.slack.fail[method];
+    await f.it.stop();
+    assert.deepEqual([f.slack.profile.status_text, f.slack.snooze], ['', false], method);
+  }
+});
+
 test('takes over its own status after a crash', async () => {
   const f = fixture({ profile: { status_text: 'Focusing', status_emoji: ':dart:' } });
   await f.focus(); await f.it.stop();
