@@ -31,31 +31,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Real clicks and keys on the floating timer and the pill, with Finder in front, on macOS 27.
-  # The first run leaves native/panel.node out, so the log shows whether Electron still needs it.
-  panel-click:
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
-        with:
-          node-version: '24'
-      - run: npm --prefix desktop ci
-      - run: node desktop/node_modules/electron/install.js
-      - run: npm --prefix desktop run build:native
-        env:
-          REQUIRE_NATIVE: '1'
-      - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
-      - name: Order probe
-        working-directory: desktop
-        run: for n in on off on off; do NATIVE=$n npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input" | tr -d '\n ' || true; echo; done
-      - name: Without the helper
-        working-directory: desktop
-        run: NATIVE=off npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
-      - name: With the helper
-        working-directory: desktop
-        run: npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
   dmg:
     runs-on: macos-26
     timeout-minutes: 30

@@ -1,4 +1,4 @@
-// Runs in Electron on a real Mac (macos job in mac-release.yml): npx electron scripts/panel-click/check.cjs <input binary>
+// Runs in Electron on a real Mac (panel-click.yml): npx electron scripts/panel-click/check.cjs <input binary>
 // Opens the real floating timer and pill windows around a test page, puts Finder in front, then clicks and types with
 // real input events. NATIVE=off runs the same steps without native/panel.node, to see what Electron does by itself.
 const { app, BrowserWindow, Menu, nativeTheme, protocol, screen } = require('electron');
@@ -50,7 +50,7 @@ async function run() {
   };
   const state = async window => ({ front: helper('front'), activated: activations.length, clicks: (await seen(window)).clicks, focused: window.isFocused(), mainFocused: main.isFocused() });
 
-  results.allowed = helper('allowed');
+  results.allowed = helper('allowed'); results.commandHeld = helper('flags') !== '0';
   // The main window still comes forward when it is clicked.
   await finder(); results.before = helper('front');
   await press(main); results.mainClick = await state(main);
@@ -81,6 +81,7 @@ async function run() {
   return results;
 }
 const problems = r => [
+  [!r.commandHeld, 'the Command key was held down, so no click could bring an app forward'],
   [r.before === FINDER, 'Finder was not in front to begin with'],
   ...['timerClick', 'timerNotOnTop', 'pillClick'].flatMap(name => [
     [r[name].clicks >= 1, `${name}: the first click did not press the button`],

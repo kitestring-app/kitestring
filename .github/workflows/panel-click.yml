@@ -1,0 +1,55 @@
+name: Panel clicks on macOS 27
+
+# Real clicks and keys on the floating timer and the pill, with Finder in front, on macOS 27, where Electron's own
+# panels bring the app forward (https://github.com/electron/electron/issues/53889).
+# The step without native/panel.node never fails. Its log shows whether Electron still needs the helper: once it
+# reports no click that brought the app forward, delete the helper (see desktop/native/panel.m).
+# These machines are scarce and can queue for a long time, so this runs only when the panel code changes, or by hand.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/panel-click.yml
+      - desktop/floating.cjs
+      - desktop/island.cjs
+      - desktop/panel.cjs
+      - desktop/native/**
+      - desktop/package.json
+      - desktop/scripts/build-native.cjs
+      - desktop/scripts/panel-click/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: panel-click-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  panel-click:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+      - run: npm --prefix desktop ci
+      - run: node desktop/node_modules/electron/install.js
+      - run: npm --prefix desktop run build:native
+        env:
+          REQUIRE_NATIVE: '1'
+      - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
+      # With it first, so nothing the other run did can make it pass.
+      - name: With the helper
+        working-directory: desktop
+        run: npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
+      - name: Without the helper
+        if: always()
+        working-directory: desktop
+        run: NATIVE=off npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
+      - name: With the helper again
+        if: always()
+        working-directory: desktop
+        run: npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"

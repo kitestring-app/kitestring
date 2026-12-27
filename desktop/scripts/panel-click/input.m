@@ -1,6 +1,11 @@
 // Real mouse and keyboard events for the panel click check, posted where hardware events enter the system.
 #import <AppKit/AppKit.h>
 static void post(CGEventRef event) { CGEventPost(kCGHIDEventTap, event); CFRelease(event); usleep(60000); }
+static void key(CGKeyCode code, bool down, bool command) {
+  CGEventRef event = CGEventCreateKeyboardEvent(NULL, code, down);
+  CGEventSetFlags(event, command ? kCGEventFlagMaskCommand : 0);
+  post(event);
+}
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *what = argc > 1 ? @(argv[1]) : @"";
@@ -23,15 +28,20 @@ int main(int argc, char **argv) {
       printf("%s\n", CGPreflightPostEventAccess() ? "yes" : "no");
     } else if ([what isEqual:@"click"] && argc == 4) {
       CGPoint at = CGPointMake(atof(argv[2]), atof(argv[3]));
-      post(CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, at, kCGMouseButtonLeft));
-      post(CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDown, at, kCGMouseButtonLeft));
-      post(CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, at, kCGMouseButtonLeft));
-    } else if ([what isEqual:@"key"] && argc == 4) {
-      for (int down = 1; down >= 0; down--) {
-        CGEventRef event = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)atoi(argv[2]), down);
-        CGEventSetFlags(event, atoi(argv[3]) ? kCGEventFlagMaskCommand : 0);
+      CGEventType types[] = { kCGEventMouseMoved, kCGEventLeftMouseDown, kCGEventLeftMouseUp };
+      for (int i = 0; i < 3; i++) {
+        CGEventRef event = CGEventCreateMouseEvent(NULL, types[i], at, kCGMouseButtonLeft);
+        CGEventSetFlags(event, 0); // never a Cmd-click, which macOS delivers without activating anything
         post(event);
       }
+    } else if ([what isEqual:@"key"] && argc == 4) {
+      bool command = atoi(argv[3]) != 0;
+      if (command) key(55, true, true);
+      key((CGKeyCode)atoi(argv[2]), true, command);
+      key((CGKeyCode)atoi(argv[2]), false, command);
+      if (command) key(55, false, false); // left down, every later click would be a Cmd-click
+    } else if ([what isEqual:@"flags"]) {
+      printf("%llu\n", CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) & kCGEventFlagMaskCommand);
     } else return 2;
   }
   return 0;
