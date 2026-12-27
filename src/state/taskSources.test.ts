@@ -51,6 +51,7 @@ it("forgives a wrong tick, but still sends one that was cleared away", async () 
   s.toggleTask(s.id("Essay"));
   s.clearDone();
   s.deleteTask(s.id("Essay")); // Open again when it went.
+  expect(s.notImported("todoist", [{ id: "1", title: "Essay" }, { id: "2", title: "Call" }], s.tasks.get()).map(t => t.id), "not offered while its tick is on the way").toEqual(["1"]);
   await vi.advanceTimersByTimeAsync(11_000);
   expect(sentIds()).toEqual(["2"]);
 });

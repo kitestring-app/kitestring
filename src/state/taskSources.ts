@@ -7,9 +7,10 @@ import { timerHydrationReady } from "./timer";
 type Found = { id: string; title: string };
 const keyOf = ({ app, id }: Pick<TaskSource, "app" | "id">) => `${app}:${id}`;
 
-export function notImported(app: TaskSource["app"], found: readonly Found[], all: readonly Task[]): Found[] {
+export function notImported(app: TaskSource["app"], found: readonly Found[], all: readonly Task[], unsent: readonly Finished[] = finishedElsewhere.get()): Found[] {
   // A task that was finished and sent back can return: a repeating one comes round again under the same id.
   const here = new Set(all.flatMap(t => t.source && !(t.done && t.source.sent) ? [keyOf(t.source)] : []));
+  for (const { source } of unsent) here.add(keyOf(source)); // Finished and cleared here, but still open over there.
   return found.filter(row => !here.has(keyOf({ app, id: row.id })));
 }
 export function importTasks(app: TaskSource["app"], found: readonly Found[]) {

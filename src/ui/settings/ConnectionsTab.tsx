@@ -3,7 +3,7 @@ import { useStore } from "../../lib/store";
 import { calendarFile, focusEvents } from "../../lib/focusEvents";
 import { dayKey, rangeStart, stats, type Range } from "../../state/stats";
 import { tasks, type TaskSource } from "../../state/tasks";
-import { importTasks, notImported } from "../../state/taskSources";
+import { finishedElsewhere, importTasks, notImported } from "../../state/taskSources";
 import { downloadFile } from "../stats/csv";
 import { Icon } from "../icons";
 import { Toggle } from "./SettingsControls";
@@ -205,20 +205,20 @@ function SlackCard({ value, change, team, last }: Connection & { team: string | 
 
 /** Shows what is open over there and adds only what the person ticks. Tasks already here are left out. */
 function TaskPicker({ app, load }: { app: TaskSource["app"]; load: () => ReturnType<typeof act> }) {
-  const all = useStore(tasks);
+  const all = useStore(tasks), unsent = useStore(finishedElsewhere);
   const [found, setFound] = useState<{ id: string; title: string }[] | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const rows = found ? notImported(app, found, all) : [];
+  const rows = found ? notImported(app, found, all, unsent) : [];
   // Once a row is here it leaves the list for good: after it is ticked off over there, only a new look can offer its next turn.
   if (found && rows.length < found.length) setFound(rows);
   const chosen = rows.filter(row => picked.has(row.id));
   const look = async () => {
     setBusy(true); setMessage("");
-    const before = tasks.get();
+    const before = tasks.get(), beforeUnsent = finishedElsewhere.get();
     const result = await load();
-    const fresh = notImported(app, notImported(app, result.tasks ?? [], before), tasks.get()); // One may have been ticked off meanwhile.
+    const fresh = notImported(app, notImported(app, result.tasks ?? [], before, beforeUnsent), tasks.get()); // One may have been ticked off meanwhile.
     setBusy(false); setPicked(new Set());
     setFound(result.ok ? fresh : null);
     if (!result.ok) setMessage(result.message ?? "");
