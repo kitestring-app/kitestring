@@ -20,7 +20,7 @@ npm run smoke
 ```
 
 `npm run dist` builds the parent web app and packages the checked-in icon assets with
-Electron as `out/Kitestring-1.0.0-arm64.dmg`. The unpacked app is
+Electron as `out/Kitestring-<version>-arm64.dmg`. The unpacked app is
 `out/mac-arm64/Kitestring.app`. Electron and electron-builder are pinned dev
 dependencies; there are no desktop runtime npm dependencies.
 
