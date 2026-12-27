@@ -2,7 +2,7 @@
 // Real spectrum where the audio is ours to read: the ambient mix (Web Audio) and radio streams that send CORS
 // headers. Provider embeds (YouTube, Spotify…) play inside their own frame, so their bars are a calm, clearly
 // decorative motion instead. Nothing here changes what you hear.
-import { mixAnalyser } from "./core";
+import { audioAsleep, mixAnalyser } from "./core";
 
 export type LevelKind = "radio" | "mix" | "music";
 interface Tap { analyser: AnalyserNode; /** Element volume, so quiet settings still draw full-height bars. */ gain: () => number }
@@ -26,7 +26,7 @@ export function tapRadioElement(audio: HTMLAudioElement): boolean {
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.8;
     context.createMediaElementSource(audio).connect(analyser).connect(context.destination);
-    context.onstatechange = () => { if (context.state === "suspended" && !audio.paused) void context.resume().catch(() => {}); };
+    context.onstatechange = () => { if (audioAsleep(context) && !audio.paused) void context.resume().catch(() => {}); };
     radioTap = { analyser, gain: () => audio.volume };
     return true;
   } catch { return false; }
@@ -35,7 +35,7 @@ export function tapRadioElement(audio: HTMLAudioElement): boolean {
 export function radioGraph(running: boolean) {
   const context = radioContext;
   if (!context) return;
-  if (running && context.state === "suspended") void context.resume().catch(() => {});
+  if (running && audioAsleep(context)) void context.resume().catch(() => {});
   else if (!running && context.state === "running") void context.suspend().catch(() => {});
 }
 export function releaseRadioTap() { radioTap = null; }

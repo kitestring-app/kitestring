@@ -5,6 +5,9 @@ let master: GainNode | null = null;
 let limiterOut: AudioNode | null = null;
 let analyser: AnalyserNode | null = null;
 
+/** Safari reports "interrupted" after a call or another app takes the speakers, and also waits for resume(). */
+export const audioAsleep = (c: BaseAudioContext) => (c.state as string) === "suspended" || (c.state as string) === "interrupted";
+
 export function getCtx(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext();
@@ -23,7 +26,7 @@ export function getCtx(): AudioContext {
     master.connect(makeup).connect(limiter).connect(ctx.destination);
     limiterOut = limiter;
   }
-  if (ctx.state === "suspended") void ctx.resume().catch(() => { /* Autoplay can remain unavailable. */ });
+  if (audioAsleep(ctx)) void ctx.resume().catch(() => { /* Autoplay can remain unavailable. */ });
   return ctx;
 }
 
@@ -107,10 +110,10 @@ export function playChimeSamples(c: AudioContext, samples: Float32Array, volume:
   const discard = () => { active.delete(voice); source.disconnect(); out.disconnect(); };
   const start = () => {
     if (!active.has(voice)) return;
-    if (c.state === "suspended" || c.state === "closed" || performance.now() - requestedAt >= 500) return discard();
+    if (audioAsleep(c) || c.state === "closed" || performance.now() - requestedAt >= 500) return discard();
     source.start(c.currentTime);
   };
-  if (c.state === "suspended") void c.resume().then(start).catch(discard);
+  if (audioAsleep(c)) void c.resume().then(start).catch(discard);
   else start();
 }
 

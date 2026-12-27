@@ -34,6 +34,28 @@ export interface Chunk {
 export const newSegId = () => Math.random().toString(36).slice(2, 10);
 export const INITIAL_TIMER: TimerState = { segment: "focus", startedAt: null, elapsedBefore: 0, round: 0, creditedUpTo: 0, segId: "initial" };
 
+/** Damaged or foreign saved numbers would otherwise show as NaN, or never let the block end. */
+export function readTimer(stored: unknown): TimerState {
+  const s = (typeof stored === "object" && stored !== null ? stored : {}) as Partial<TimerState>;
+  const segId = typeof s.segId === "string" && s.segId ? s.segId : newSegId();
+  if (s.segment !== "focus" && s.segment !== "short" && s.segment !== "long") return { ...INITIAL_TIMER, segId };
+  const amount = (value: unknown, fallback: number) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
+  const elapsedBefore = amount(s.elapsedBefore, 0);
+  const total = s.frozenTotal;
+  const validTotal = total === null || (typeof total === "number" && Number.isFinite(total) && total > 0);
+  const record = s.recoveryRecord;
+  return {
+    ...s, segId, segment: s.segment, elapsedBefore,
+    startedAt: typeof s.startedAt === "number" && Number.isFinite(s.startedAt) && s.startedAt > 0 ? s.startedAt : null,
+    round: Math.floor(amount(s.round, 0)),
+    // An unreadable cursor counts as already credited, so a repair can never log the same time twice.
+    creditedUpTo: amount(s.creditedUpTo, elapsedBefore),
+    ...(total !== undefined && !validTotal ? { frozen: undefined, frozenTotal: undefined } : {}),
+    ...(s.taskId !== undefined && typeof s.taskId !== "string" ? { taskId: undefined } : {}),
+    ...(record !== undefined && !(Number.isFinite(record?.focusMs) && Number.isFinite(record?.awayMs)) ? { recoveryRecord: undefined } : {}),
+  };
+}
+
 const MIN = 60_000;
 
 /** Segment length in ms, or null for an open-ended stopwatch. */

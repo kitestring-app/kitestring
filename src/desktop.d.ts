@@ -84,7 +84,7 @@ declare global {
     tasks?: { id: string; title: string; current: boolean }[];
     stats?: { minutes: number; blocks: number };
   } | { ok: false; reason: string; message: string };
-  interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
+  interface CloudReply { status: number; retryAfter?: string | null; date?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {
       platform?: string;

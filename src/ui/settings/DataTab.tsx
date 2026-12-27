@@ -8,6 +8,7 @@ import { availableImportSections, BackupSections } from "./BackupSections";
 import "./DataTab.css";
 import { hardModeLocked, requestProfileReset } from "../../state/timer";
 
+import { dayKey } from "../../lib/day";
 import { downloadFile } from "../stats/csv";
 
 export function DataTab() {
@@ -34,7 +35,7 @@ export function DataTab() {
     setBackupBusy(true); setMsg("");
     try {
       const text = await createBackup({ sections: exportSections, includeName });
-      downloadFile(new Blob([text], { type: "application/json" }), `kitestring-settings-${new Date().toISOString().slice(0, 10)}.json`);
+      downloadFile(new Blob([text], { type: "application/json" }), `kitestring-settings-${dayKey(Date.now())}.json`);
       setMsg("Exported your selected sections.");
     } catch (e) { setMsg(`Export failed: ${(e as Error).message}`); }
     finally { setBackupBusy(false); }

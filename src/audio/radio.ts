@@ -35,6 +35,10 @@ export interface RadioPlayback {
 }
 const INITIAL_PLAYBACK: RadioPlayback = { stationId: null, status: "idle", track: null, info: null, history: [], since: null, error: "" };
 const HISTORY = 4;
+/** Waits between attempts to pick a dropped station back up: about four minutes in all, then it asks. */
+const RECONNECT_MS = [1_000, 3_000, 8_000, 15_000, 30_000, 60_000, 60_000, 60_000];
+const STEADY_MS = 60_000;
+const STALL_MS = 20_000;
 
 interface RadioDependencies {
   audio: () => HTMLAudioElement;
@@ -51,6 +55,9 @@ export class RadioPlayer {
   private tapped = false;
   private masterVolume = 1;
   private generation = 0;
+  private attempts = 0;
+  /** True once this choice of station has been heard, so a later failure is a drop rather than a bad station. */
+  private heard = false;
   private cleanup = () => {};
   private unsubscribeOwner: () => void;
   private unsubscribeVolume: () => void;
@@ -77,6 +84,13 @@ export class RadioPlayer {
   async play(id: string) {
     const station = RADIO_STATIONS.find((s) => s.id === id);
     if (!station) return;
+    this.attempts = 0;
+    this.heard = false;
+    await this.connect(station);
+  }
+
+  private async connect(station: RadioStation) {
+    const id = station.id;
     this.stopTransport();
     const generation = this.generation;
     const current = () => generation === this.generation;
@@ -100,6 +114,9 @@ export class RadioPlayer {
       const playing = () => {
         if (!current()) return;
         clearTimeout(timeout);
+        clearTimeout(stall); stall = undefined;
+        this.heard = true;
+        steady ??= setTimeout(() => { this.attempts = 0; }, STEADY_MS);
         if (this.tapped) radioGraph(true); // a tapped element is only audible while its graph runs
         if (this.state.get().since === null) update({ since: this.deps.now() });
         update({ status: "playing", error: "" });
@@ -112,17 +129,27 @@ export class RadioPlayer {
           }));
         });
       };
-      const waiting = () => update({ status: "loading" });
+      let stall: ReturnType<typeof setTimeout> | undefined, steady: ReturnType<typeof setTimeout> | undefined;
+      // A lost network often ends in silence rather than an error event.
+      const stalled = () => { if (current() && this.heard) stall ??= setTimeout(failed, STALL_MS); };
+      const waiting = () => { update({ status: "loading" }); stalled(); };
+      // "stalled" only means no new data: buffered sound may still be playing, and "playing" won't fire again.
+      let position = audio.currentTime;
+      const advanced = () => {
+        if (audio.currentTime === position) return;
+        position = audio.currentTime;
+        if (stall) playing();
+      };
       const failed = () => this.fail(generation);
-      const paused = () => update({ status: "paused", track: null, info: null, since: null });
+      const paused = () => { clearTimeout(stall); stall = undefined; update({ status: "paused", track: null, info: null, since: null }); };
       const events: [string, () => void][] = [
-        ["playing", playing], ["waiting", waiting], ["stalled", waiting],
+        ["playing", playing], ["waiting", waiting], ["stalled", stalled], ["timeupdate", advanced],
         ["pause", paused], ["error", failed], ["ended", failed],
       ];
       events.forEach(([name, fn]) => audio.addEventListener(name, fn));
       const timeout = setTimeout(failed, 20_000);
       this.cleanup = () => {
-        clearTimeout(timeout);
+        clearTimeout(timeout); clearTimeout(stall); clearTimeout(steady);
         metadataCleanup?.();
         events.forEach(([name, fn]) => audio.removeEventListener(name, fn));
       };
@@ -131,7 +158,8 @@ export class RadioPlayer {
       // https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play
       await audio.play();
       if (current()) playing();
-    } catch {
+    } catch (error) {
+      if ((error as DOMException)?.name === "NotAllowedError") this.heard = false; // only a click can start it again
       this.fail(generation);
     }
   }
@@ -179,6 +207,16 @@ export class RadioPlayer {
   private fail(generation: number) {
     if (generation !== this.generation) return;
     this.stopTransport();
+    const station = RADIO_STATIONS.find((s) => s.id === this.state.get().stationId);
+    if (station && this.heard && this.attempts < RECONNECT_MS.length) {
+      this.state.set((s) => ({ ...s, status: "loading", track: null, info: null, since: null, error: "" }));
+      const waiting = this.generation;
+      const again = () => { if (waiting === this.generation) void this.connect(station); };
+      const timer = setTimeout(again, RECONNECT_MS[this.attempts++]);
+      globalThis.addEventListener?.("online", again);
+      this.cleanup = () => { clearTimeout(timer); globalThis.removeEventListener?.("online", again); };
+      return;
+    }
     if (nowPlaying.get() === "radio") nowPlaying.set(null);
     this.state.set((s) => ({ ...s, status: "error", track: null, info: null, since: null, error: "Station could not play. Check your connection, then retry or choose another station." }));
   }

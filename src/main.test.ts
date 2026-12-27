@@ -15,6 +15,7 @@ it.each([false, true])("marks desktop=%s before React can paint", desktop => {
     "./ui/floatingDesktop": { connectFloatingSettings: vi.fn() },
     "./state/globalHotkeys": { connectGlobalHotkeys: vi.fn() },
     "./state/idleNudgeRunner": { startIdleNudge: vi.fn() },
+    "./state/stats": { stats: { ready: pending } },
     "./state/control": { connectControl: vi.fn() },
   };
   const source = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
