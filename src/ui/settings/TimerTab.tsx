@@ -14,6 +14,7 @@ import { companionAvailable, testCompanion } from "../../audio/companion";
 import { CHESS_PRESET_ID, matchPreset, PRESETS } from "../../state/presets";
 import { TallyPreview } from "../FocusView";
 import { IdleNudgeCard } from "./IdleNudgeCard";
+import { PixelSyncCard } from "./PixelSyncCard";
 import "./TimerTab.css";
 
 /** Shows whether the macOS companion is running (alerts even with Chrome closed) and lets you test it. */
@@ -141,6 +142,7 @@ export function TimerTab() {
         {support.snapshot && <div className="row"><button className="btn small" disabled={presetBusy} title="Puts back the reminder choices saved on this device before the last preset change" onClick={() => void chooseSupport("Restore")}>Restore</button></div>}
         {presetMessage && <p className="help" role="status">{presetMessage}</p>}
       </div>
+      {typeof window !== "undefined" && window.desktop?.setPixelSync && <PixelSyncCard />}
       <div className="card">
         <h2 className="card-title">Timer mode</h2>
         <select className="input" aria-label="Timer mode" style={{ maxWidth: 320 }} value={t.mode} onChange={(e) => set({ mode: e.target.value as TimerMode })}>
