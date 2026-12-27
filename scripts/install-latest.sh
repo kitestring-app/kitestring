@@ -33,7 +33,7 @@ if [[ -d "$OLD_APP" ]]; then
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$OLD_APP" >/dev/null 2>&1 || true
   rm -rf "$OLD_APP"
 fi
-cp "desktop/out/Kitestring-1.0.0-arm64.dmg" ~/Downloads/
+cp "desktop/out/Kitestring-$(node -p 'require("./desktop/package.json").version')-arm64.dmg" ~/Downloads/
 
 echo "4/5 Verifying the installed bytes match this build"
 for f in Contents/Resources/app.asar Contents/Resources/app.asar.unpacked/native/panel.node Contents/Resources/web/index.html; do
