@@ -27,7 +27,7 @@ Minimal runtime deps (react, react-dom). Persistence: IndexedDB via a ~60-line w
    Lengths editable; long break every N sessions; auto-start next segment; reset current segment only; partial credit (time counts even if reset/closed).
    Alerts: chime choice + volume, browser notification. End chime scheduled on the AudioContext clock (background-tab safe).
 2. **Timer styles**: Default, Flip, Progress Bar, Gauge, Dot Matrix, Pie; show/hide numbers; optional progress bar under timer. Sizes Small/Regular/Huge. Fonts: several local/system stacks.
-3. **Tasks**: unlimited, subtasks (parent shows 0/2 and summed ETA), emoji, colour tags, ETA (5–120 min), drag reorder, duplicate, ⋯ menu, progress bar, total time + estimated finish, confetti when all done. Current task feeds the focus header.
+3. **Tasks**: unlimited, subtasks (parent shows 0/2 and summed ETA), emoji, colour tags, ETA (5–120 min), drag reorder, duplicate, ⋯ menu, progress bar, total time + estimated finish, confetti when all done. Current task feeds the focus header. Optional lists: a name on a top-level task, with no list entity behind it, so a list exists while a task names it. Search and list filters never change order, the current task or the timer.
 4. **Sounds**: layerable mixer, per-sound volume + master, save combos. Procedural (Web Audio): white/pink/brown noise, binaural alpha/beta/gamma/theta/delta, 16 Hz mid-band pulse, room fan, AC hum, rain (synthesized), clock tick. Recorded CC0 loops where license is clean.
 5. **Music**: Stations (Claude FM, Lofi Girl, Chillhop via `embed/live_stream?channel=`), custom URLs (Spotify, Apple Music, Amazon Music, YouTube) with up to 5 favourites.
 6. **Notepad**: autosaved, word/character count.

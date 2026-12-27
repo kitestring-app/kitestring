@@ -20,6 +20,8 @@ describe("backup validation", () => {
     expect(() => parseBackup(wrap({ stats: { chunks: null, tasksDone: [] } }))).toThrow(/stats/);
     expect(() => parseBackup(wrap({ tasks: [{ ...task, color: "url(https://x.invalid/p)" }] }))).toThrow(/colour/);
     expect(() => parseBackup(wrap({ tasks: [{ ...task, etaMin: 1e9 }] }))).toThrow(/estimate/);
+    expect(() => parseBackup(wrap({ tasks: [{ ...task, list: 7 }] }))).toThrow(/list name/);
+    expect(parseBackup(wrap({ tasks: [{ ...task, list: "Work" }] })).data.tasks).toMatchObject([{ list: "Work" }]);
     expect(() => parseBackup(wrap({ timer: null }))).toThrow(/timer/);
   });
 });
