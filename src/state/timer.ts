@@ -311,7 +311,7 @@ function announce(kind: AlertKind, announcement?: DesktopAnnouncement) {
   cancelSpeech();
   const line = timerAnnouncement(T().display, announcement).line;
   if (!T().speak || (!line && companionKnownUp()) || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const delay = alertSpeechDelay(kind === "focus-done" ? T().focusDoneSound : T().breakOverSound, kind);
+  const delay = alertSpeechDelay(kind === "focus-done" ? T().focusDoneSound : T().breakOverSound, kind, companionKnownUp());
   speechTimer = boundaryAlert.defer(() => {
     speechTimer = null;
     const line = timerAnnouncement(T().display, announcement).line;

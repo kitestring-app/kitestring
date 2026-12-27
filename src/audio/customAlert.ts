@@ -44,11 +44,11 @@ export function customAlertSamples(): Float32Array | null {
 /** What will really play here: a synced or imported "custom" choice falls back when the file is not on this device. */
 export const playableAlert = (sound: AlertSound): AlertSound => sound === "custom" && !customAlert.get() ? "signature" : sound;
 
-/** How long speech waits for the alarm sound to finish. */
-export function alertSpeechDelay(sound: AlertSound, kind: AlertKind): number {
+/** How long speech waits for the alarm sound to finish. The localhost companion rings a bundled sound in place of your own. */
+export function alertSpeechDelay(sound: AlertSound, kind: AlertKind, companionRings = false): number {
   const playing = playableAlert(sound);
   if (playing === "none") return 0;
-  if (playing === "custom") return Math.round(customAlert.get()!.seconds * 1000) + 400;
+  if (playing === "custom" && !companionRings) return Math.round(customAlert.get()!.seconds * 1000) + 400;
   return kind === "focus-done" ? 6500 : 5500;
 }
 

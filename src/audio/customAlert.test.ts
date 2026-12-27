@@ -32,6 +32,7 @@ it("plays the saved samples and falls back to Signature when the file is not on 
   customAlert.set(own());
   expect(playableAlert("custom")).toBe("custom");
   expect(alertSpeechDelay("custom", "focus-done")).toBe(2400);
+  expect(alertSpeechDelay("custom", "focus-done", true)).toBe(6500); // The companion rings Signature.
   const samples = customAlertSamples()!;
   expect(samples.length).toBe(2 * ALERT_SAMPLE_RATE);
   expect(samples[100]).toBeCloseTo(tone(2)[100], 3);
