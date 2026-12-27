@@ -17,6 +17,9 @@ function explain(error) {
 /** A snooze that now ends at another time was changed by the person, so it is theirs. Slack's clock may differ a little from ours. */
 const oursStill = (dnd, end) => dnd.snooze_enabled === true && end !== null && Math.abs(dnd.snooze_endtime - end) <= 30;
 
+/** The same goes for a status whose words, emoji or end time differ from what we set. */
+const sameStatus = (profile, set) => !!set && Object.keys(set).every(key => profile[key] === set[key]);
+
 async function call(send, token, method, body) {
   let response, data;
   try {
@@ -39,7 +42,8 @@ async function checkToken(token, send = globalThis.fetch) {
 }
 
 function createSlack({ settings, token, status, fetch: send = globalThis.fetch, now = Date.now }) {
-  let mine = null; // { text, snooze } while our own status or snooze is up; `snooze` is when ours ends, in seconds.
+  let mine = null; // { status, snooze } while either is up: the exact profile fields we set, and when our snooze ends, in seconds.
+  let fresh = true; // Nothing raised since launch, so a status that looks like ours is from before a crash.
   let wanted = null, applied = null, running = false, busy = Promise.resolve();
   const say = (ok, message) => status({ ok, at: now(), message });
 
@@ -47,16 +51,16 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     const key = token();
     if (!key) return;
     const api = (method, body) => call(send, key, method, body), end = until ?? now() + OPEN_ENDED, kept = [];
-    const next = { text: mine?.text ?? null, snooze: mine?.snooze ?? null };
+    const next = { status: mine?.status ?? null, snooze: mine?.snooze ?? null };
     if (wantsStatus) {
       const { profile = {} } = (await api('users.profile.get')).data;
-      // Ours from before a crash counts as ours.
-      const ours = profile.status_text === next.text || (profile.status_text === text && profile.status_emoji === EMOJI);
-      if ((profile.status_text || profile.status_emoji) && !ours) { kept.push('status'); next.text = null; }
+      const ours = sameStatus(profile, next.status) || (fresh && profile.status_text === text && profile.status_emoji === EMOJI);
+      fresh = false;
+      if ((profile.status_text || profile.status_emoji) && !ours) { kept.push('status'); next.status = null; }
       else {
-        next.text = text;
+        next.status = { status_text: text, status_emoji: EMOJI, status_expiration: Math.ceil(end / 1000) };
         mine = { ...next }; // Before the call: one that times out may still have worked.
-        await api('users.profile.set', { profile: { status_text: text, status_emoji: EMOJI, status_expiration: Math.ceil(end / 1000) } });
+        await api('users.profile.set', { profile: next.status });
       }
     }
     if (wantsSnooze) {
@@ -79,11 +83,11 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     if (!key || !was) return;
     const api = (method, body) => call(send, key, method, body);
     if (was.snooze !== null && oursStill((await api('dnd.info')).data, was.snooze)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
-    if (was.text !== null) {
+    if (was.status) {
       const { profile = {} } = (await api('users.profile.get')).data;
-      if (profile.status_text === was.text) await api('users.profile.set', { profile: { status_text: '', status_emoji: '', status_expiration: 0 } });
+      if (sameStatus(profile, was.status)) await api('users.profile.set', { profile: { status_text: '', status_emoji: '', status_expiration: 0 } });
     }
-    if (was.snooze !== null || was.text !== null) say(true, 'Cleared.');
+    if (was.snooze !== null || was.status) say(true, 'Cleared.');
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   async function settle() {
@@ -92,7 +96,7 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
       const next = wanted;
       try {
         // Something switched off mid-block comes down before the rest goes up again.
-        if (!next || (mine && ((mine.text !== null && !next.wantsStatus) || (mine.snooze !== null && !next.wantsSnooze)))) await lower();
+        if (!next || (mine && ((mine.status && !next.wantsStatus) || (mine.snooze !== null && !next.wantsSnooze)))) await lower();
         if (next) await raise(next);
       } catch (error) { say(false, explain(error)); }
       applied = next; // One try per change. What is up ends by itself.

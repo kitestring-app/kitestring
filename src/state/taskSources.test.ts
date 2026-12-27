@@ -63,7 +63,7 @@ it("tries again later when the other app cannot be reached", async () => {
   await vi.advanceTimersByTimeAsync(5 * 60_000);
   expect(act).toHaveBeenCalledTimes(2);
   expect(act.mock.calls[1], "the same key, so Todoist does not skip a turn").toEqual(act.mock.calls[0]);
-  expect(s.tasks.get()[0].source).toEqual({ app: "todoist", id: "1", sent: true });
+  expect(s.tasks.get()[0].source).toMatchObject({ app: "todoist", id: "1", sent: true });
 });
 
 it("remembers an unsent tick after the task is cleared and the app restarts", async () => {
@@ -86,4 +86,19 @@ it("remembers an unsent tick after the task is cleared and the app restarts", as
   await vi.advanceTimersByTimeAsync(11_000);
   expect(sentIds()).toEqual(["1"]);
   expect(sources.finishedElsewhere.get()).toEqual([]);
+});
+
+it("does not send twice when a cleared task is undone after it was sent, and keeps the key with the task", async () => {
+  const s = await setup();
+  s.toggleTask(s.id("Essay"));
+  await vi.advanceTimersByTimeAsync(8_000);
+  const before = s.tasks.get();
+  expect(before[0].source?.key).toMatch(/^[\da-f-]{36}$/);
+  s.clearDone();
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(act.mock.calls).toEqual([["todoist-done", `${before[0].source!.key} 1`]]);
+  s.tasks.set(before);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(act).toHaveBeenCalledTimes(1);
+  expect(s.tasks.get()[0].source?.sent).toBe(true);
 });

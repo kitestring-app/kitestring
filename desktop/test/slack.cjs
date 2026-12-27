@@ -56,6 +56,12 @@ test('never touches a status or snooze the person set', async () => {
   g.slack.profile = { status_text: 'In a call', status_emoji: ':phone:' }; // Changed by hand, mid-block.
   await g.it.stop();
   assert.equal(g.slack.profile.status_text, 'In a call');
+  const e = fixture();
+  await e.focus();
+  e.slack.profile = { ...e.slack.profile, status_expiration: T / 1000 + 7200 }; // Same words, kept up for longer.
+  for (const minutes of [30, 35]) await e.focus({ endsAt: T + minutes * MIN });
+  await e.it.stop();
+  assert.deepEqual([e.slack.profile.status_text, e.slack.profile.status_expiration], ['Focusing', T / 1000 + 7200]);
   const h = fixture();
   await h.focus();
   h.slack.snooze = 120; // Extended by hand, mid-block.

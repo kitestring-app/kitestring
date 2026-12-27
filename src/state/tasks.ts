@@ -21,10 +21,11 @@ export interface Task {
   /** Where an imported task came from. `sent` once its completion went back there. */
   source?: TaskSource;
 }
-export interface TaskSource { app: "todoist" | "reminders"; id: string; sent?: true }
+/** `key` names this import's one completion. It syncs with the task, so a retry, an undo or a second Mac cannot complete a repeating task twice. */
+export interface TaskSource { app: "todoist" | "reminders"; id: string; key: string; sent?: true }
 export const isTaskSource = (value: unknown): value is TaskSource => {
   const v = value as Partial<TaskSource> | null | undefined;
-  return !!v && typeof v === "object" && (v.app === "todoist" || v.app === "reminders") && typeof v.id === "string" && v.id.length <= 200 && (v.sent === undefined || v.sent === true);
+  return !!v && typeof v === "object" && (v.app === "todoist" || v.app === "reminders") && typeof v.id === "string" && v.id.length <= 200 && typeof v.key === "string" && v.key.length <= 64 && (v.sent === undefined || v.sent === true);
 };
 
 /** A task that gains children stops carrying its own allowance. */
