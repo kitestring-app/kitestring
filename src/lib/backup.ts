@@ -1,5 +1,5 @@
 import { preserveTaskAllowances, validTaskAllowances } from "./taskAllowance";
-import { tasks } from "../state/tasks";
+import { isTaskSource, tasks } from "../state/tasks";
 import type { Task } from "../state/tasks";
 import { isRecoveryBoundary, isSessionContext } from "../state/recoveryPolicy";
 import { withSyncPaused } from "./sync";
@@ -47,6 +47,7 @@ export const STORE_CLASS = {
   windowEvents: { class: "device", section: "device" },
   menuBarText: { class: "device", section: "device" },
   pixelSync: { class: "internal", section: null }, // An imported file must not connect this Mac to another app.
+  taskSourcesDone: { class: "internal", section: null }, // Only this Mac owes those apps an answer.
   customBgs: { class: "content", section: "images" },
   deviceCalmPreset: { class: "internal", section: null },
   clockPresence: { class: "internal", section: null },
@@ -94,6 +95,7 @@ function checkTask(t: unknown): string | null {
   if (!optional(t.etaMin, (x) => isNum(x, 0, 600))) return "task estimate";
   if (!optional(t.parentId, (x) => isStr(x, 64))) return "task parent";
   if (!optional(t.list, (x) => isStr(x, 200))) return "task list name";
+  if (!optional(t.source, isTaskSource)) return "task source";
   return null;
 }
 
@@ -319,6 +321,7 @@ function exportable(key: BackupKey, value: unknown): unknown {
     if (!optional(task.emoji, x => isStr(x, 16))) delete task.emoji;
     if (!optional(task.color, isHexColor)) delete task.color;
     if (!optional(task.list, x => isStr(x, 200))) delete task.list;
+    if (!optional(task.source, isTaskSource)) delete task.source;
     if (!optional(task.etaMin, x => isNum(x, 0, 600))) { if (isNum(task.etaMin, 600, Infinity)) task.etaMin = 600; else delete task.etaMin; }
     return task;
   }).filter(row => checkTask(row) === null);

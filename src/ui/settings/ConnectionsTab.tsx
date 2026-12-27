@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "../../lib/store";
 import { calendarFile, focusEvents } from "../../lib/focusEvents";
 import { dayKey, rangeStart, stats, type Range } from "../../state/stats";
-import { tasks } from "../../state/tasks";
+import { tasks, type TaskSource } from "../../state/tasks";
+import { finishedElsewhere, importTasks, notImported } from "../../state/taskSources";
 import { downloadFile } from "../stats/csv";
 import { Icon } from "../icons";
 import { Toggle } from "./SettingsControls";
@@ -62,6 +63,9 @@ function MacConnections() {
     {window.desktop!.connectionAction && <>
       <FocusCard {...saved} last={status?.focus} />
       <CalendarCard {...saved} last={status?.calendar} />
+      <SlackCard {...saved} team={status?.slackTeam ?? null} last={status?.slack} />
+      <TodoistCard {...saved} connected={status?.todoist ?? false} />
+      <RemindersCard {...saved} />
       <WebhookCard {...saved} host={status?.webhookHost ?? null} last={status?.webhook} />
     </>}
   </>;
@@ -96,7 +100,7 @@ function NamePicker({ label, value, items, none, onChange }: { label: string; va
     </select>
   </div>;
 }
-function useNames(action: "shortcuts" | "calendars", shown: boolean) {
+function useNames(action: "shortcuts" | "calendars" | "reminders-lists", shown: boolean) {
   const [items, setItems] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,7 +110,7 @@ function useNames(action: "shortcuts" | "calendars", shown: boolean) {
     setBusy(false);
     setItems(result.items ?? []);
     if (!result.ok || result.message) setMessage(result.message ?? "");
-    else if (!result.items?.length) setMessage(action === "shortcuts" ? "No shortcuts yet. Make one in the Shortcuts app first." : "Calendar has no calendar that can be changed.");
+    else if (!result.items?.length) setMessage({ shortcuts: "No shortcuts yet. Make one in the Shortcuts app first.", calendars: "Calendar has no calendar that can be changed.", "reminders-lists": "Reminders has no lists yet." }[action]);
   };
   useEffect(() => { if (shown) void load(); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const again: ReactNode = <div className="row connection-list"><button type="button" className="btn small" disabled={busy} onClick={() => void load()}>{busy ? "Looking…" : "Refresh list"}</button><span className="help" role="status">{message}</span></div>;
@@ -144,6 +148,149 @@ function CalendarCard({ value, change, last }: Connection & { last?: ConnectionR
         <Toggle title="Include task names in events" checked={value.calendarNames} onChange={calendarNames => void change({ calendarNames })} />
         <p className="help">macOS asks once if Kitestring may control Calendar. A calendar that syncs or is shared passes these events on.</p>
         <LastResult last={last} />
+      </>}
+    </div>
+  );
+}
+
+// Opens Slack's own "create an app" page with everything filled in. The permissions match desktop/slack.cjs.
+const SLACK_APP = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify({
+  display_information: { name: "Kitestring" }, oauth_config: { scopes: { user: ["users.profile:read", "users.profile:write", "dnd:read", "dnd:write"] } },
+}))}`;
+
+function SlackCard({ value, change, team, last }: Connection & { team: string | null; last?: ConnectionResult | null }) {
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  const [text, setText] = useState<string>();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (token: string) => {
+    setBusy(true); setMessage("");
+    const result = await act("slack-token", token);
+    setBusy(false);
+    if (result.ok) { setDraft(""); void change({ slack: token !== "" }); } else setMessage(result.message ?? "");
+  };
+  return (
+    <div className="card">
+      <h2 className="card-title">Slack</h2>
+      {team ? <>
+        <Toggle title={`Tell ${team} when you focus`} help="A status or snooze you set yourself is left alone. Ours ends with the block." checked={value?.slack ?? false} disabled={!value} onChange={slack => void change({ slack })} />
+        {value && <>
+          <Toggle title="Set my status" checked={value.slackStatus} onChange={slackStatus => void change({ slackStatus })} />
+          <Toggle title="Pause my notifications" checked={value.slackDnd} onChange={slackDnd => void change({ slackDnd })} />
+          <div className="field-grid">
+            <label htmlFor={id}>Status text</label>
+            <input id={id} className="input" style={{ maxWidth: 240 }} maxLength={100} value={text ?? value.slackText} onChange={e => setText(e.target.value)}
+              onBlur={() => { if (text?.trim() && text.trim() !== value.slackText) void change({ slackText: text.trim() }); setText(undefined); }} />
+          </div>
+        </>}
+        <div className="row connection-list"><button type="button" className="btn small" disabled={busy} onClick={() => void save("")}>Disconnect</button></div>
+        <LastResult last={last} />
+      </> : <form onSubmit={e => { e.preventDefault(); void save(draft); }}>
+        <p className="help">Set your status and pause notifications while you focus. Kitestring has no server between you and Slack, so you make a small Slack app of your own:</p>
+        <ol className="help connection-steps">
+          <li><a href={SLACK_APP} target="_blank" rel="noreferrer">Create the app in Slack</a>, already filled in, and pick your workspace.</li>
+          <li>Choose Install to Workspace. Some workspaces need an admin to agree.</li>
+          <li>Under OAuth &amp; Permissions, copy the User OAuth Token and paste it here.</li>
+        </ol>
+        <label htmlFor={id}>User OAuth Token</label>
+        <div className="row"><input id={id} className="input" type="password" required maxLength={600} placeholder="xoxp-" autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} />
+          <button type="submit" className="btn" disabled={busy}>{busy ? "Checking…" : "Connect"}</button></div>
+        <p className="help">Kept in your Mac’s Keychain and sent only to Slack.</p>
+      </form>}
+      {message && <p className="help" role="alert">{message}</p>}
+    </div>
+  );
+}
+
+/** Shows what is open over there and adds only what the person ticks. Tasks already here are left out. */
+function TaskPicker({ app, load }: { app: TaskSource["app"]; load: () => ReturnType<typeof act> }) {
+  const all = useStore(tasks), unsent = useStore(finishedElsewhere);
+  const [found, setFound] = useState<{ id: string; title: string }[] | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const rows = found ? notImported(app, found, all, unsent) : [];
+  // Once a row is here it leaves the list for good: after it is ticked off over there, only a new look can offer its next turn.
+  if (found && rows.length < found.length) setFound(rows);
+  const chosen = rows.filter(row => picked.has(row.id));
+  const look = async () => {
+    setBusy(true); setMessage("");
+    const before = tasks.get(), beforeUnsent = finishedElsewhere.get();
+    const result = await load();
+    const fresh = notImported(app, notImported(app, result.tasks ?? [], before, beforeUnsent), tasks.get()); // One may have been ticked off meanwhile.
+    setBusy(false); setPicked(new Set());
+    setFound(result.ok ? fresh : null);
+    if (!result.ok) setMessage(result.message ?? "");
+    else if (!fresh.length) setMessage("Nothing new to add.");
+  };
+  const add = () => { setMessage(`Added ${chosen.length.toLocaleString()} ${chosen.length === 1 ? "task" : "tasks"}.`); importTasks(app, chosen); setPicked(new Set()); };
+  return <>
+    <div className="row connection-list">
+      <button type="button" className="btn small" disabled={busy} onClick={() => void look()}>{busy ? "Looking…" : "Find tasks"}</button>
+      {rows.length > 0 && <>
+        <button type="button" className="btn small" onClick={() => setPicked(chosen.length === rows.length ? new Set() : new Set(rows.map(row => row.id)))}>{chosen.length === rows.length ? "Select none" : "Select all"}</button>
+        <button type="button" className="btn small" disabled={!chosen.length} onClick={add}>{chosen.length ? `Add ${chosen.length.toLocaleString()}` : "Add"}</button>
+      </>}
+      <span className="help" role="status">{message}</span>
+    </div>
+    {rows.length > 0 && <ul className="task-picker" aria-label="Tasks to add">
+      {rows.map(row => <li key={row.id}><label><input type="checkbox" checked={picked.has(row.id)}
+        onChange={e => { const next = new Set(picked); if (e.target.checked) next.add(row.id); else next.delete(row.id); setPicked(next); }} />{row.title}</label></li>)}
+    </ul>}
+  </>;
+}
+const SEND_BACK = "About ten seconds after you tick one off here. Nothing else is changed there.";
+
+function TodoistCard({ value, change, connected }: Connection & { connected: boolean }) {
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  const [due, setDue] = useState("today");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (token: string) => {
+    setBusy(true); setMessage("");
+    const result = await act("todoist-token", token);
+    setBusy(false);
+    if (result.ok) setDraft(""); else setMessage(result.message ?? "");
+  };
+  return (
+    <div className="card">
+      <h2 className="card-title">Todoist</h2>
+      {connected ? <>
+        <div className="field-grid">
+          <label htmlFor={id}>Show</label>
+          <select id={id} className="input" style={{ maxWidth: 240 }} value={due} onChange={e => setDue(e.target.value)}>
+            <option value="today">Due today or overdue</option><option value="all">All open tasks</option>
+          </select>
+        </div>
+        <TaskPicker key={due} app="todoist" load={() => act("todoist-tasks", due)} />
+        {value && <Toggle title="Tick finished tasks off in Todoist too" help={SEND_BACK} checked={value.todoistDone} onChange={todoistDone => void change({ todoistDone })} />}
+        <div className="row"><button type="button" className="btn small" disabled={busy} onClick={() => void save("")}>Disconnect</button></div>
+      </> : <form onSubmit={e => { e.preventDefault(); void save(draft); }}>
+        <p className="help">Bring tasks in from Todoist. There, open Settings, then Integrations, then Developer, and copy your API token.</p>
+        <label htmlFor={id}>API token</label>
+        <div className="row"><input id={id} className="input" type="password" required maxLength={200} autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} />
+          <button type="submit" className="btn" disabled={busy}>{busy ? "Checking…" : "Connect"}</button></div>
+        <p className="help">Kept in your Mac’s Keychain and sent only to Todoist.</p>
+      </form>}
+      {message && <p className="help" role="alert">{message}</p>}
+    </div>
+  );
+}
+
+function RemindersCard({ value, change }: Connection) {
+  const { items, again } = useNames("reminders-lists", value?.reminders ?? false);
+  const [list, setList] = useState("");
+  return (
+    <div className="card">
+      <h2 className="card-title">Reminders</h2>
+      <Toggle title="Bring tasks in from Reminders" help="Uses the Reminders app on this Mac. macOS asks once if Kitestring may control it." checked={value?.reminders ?? false} disabled={!value} onChange={reminders => void change({ reminders })} />
+      {value?.reminders && <>
+        <NamePicker label="List" value={list} items={items} none="Choose a list" onChange={setList} />
+        {again}
+        {list && <TaskPicker key={list} app="reminders" load={() => act("reminders-tasks", list)} />}
+        <Toggle title="Tick finished tasks off in Reminders too" help={SEND_BACK} checked={value.remindersDone} onChange={remindersDone => void change({ remindersDone })} />
       </>}
     </div>
   );
