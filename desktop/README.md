@@ -485,8 +485,9 @@ Both:
   if the desk still shows that very block; any other is left alone.
 - A block started on the desk that ran out there while this app was closed or the sync
   off is not counted again when it is finished here. The desk's own total tells. If the
-  desk was reset meanwhile and ran out another block of the same length unseen, the two
-  cannot be told apart, and the one here is not counted.
+  desk was reset meanwhile and ran out another block unseen, of the same length or, with
+  something else on its timer since, a longer one, the two cannot be told apart, and the
+  one here is not counted.
 - Tasks are not synced. The desk has four numbered lines that start fresh each day;
   tasks here have IDs, subtasks and recorded completions, so a renamed line could not
   be told from a new task and a new day would reopen finished ones.

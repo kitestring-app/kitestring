@@ -441,6 +441,9 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     }
     const { worth } = own;
     if (!worth || worth.base === null || (worth.seg !== k.seg && !k.finished.includes(worth.seg))) return;
+    // Resumed at another moment on each side, the two run apart. The desk counts its one as it makes way.
+    if (!link && desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit && desk.phase === 'running' && desk.end <= now()
+      && desk.left < worth.credit * 60 && k.seg === worth.seg && k.phase !== 'idle') { own.worth = { seg: worth.seg, credit: 0, base: null }; return; }
     // A state this side made or has dealt with needs no proof. A pause made here is not stamped, for one.
     const dealt = link && !link.mirror && link.seg === worth.seg && own.seen === deskKey(desk) && ['running', 'paused'].includes(desk.phase);
     if (dealt || stillShows(desk, worth)) {
@@ -451,8 +454,9 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     }
     const ready = now() >= worth.due, alike = desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit;
     const other = !alike || desk.phase === 'idle' || (desk.phase === 'running' && desk.left === worth.credit * 60); // Reset, or started afresh.
-    // Paused and resumed there it cannot be told apart, and one that ran out unseen is counted as it makes way.
-    if (ready && (desk.earned - worth.base >= worth.credit || (!other && desk.phase === 'running' && desk.end <= now()))) own.worth = { seg: worth.seg, credit: 0, base: null };
+    // The last block that ran out there may be one of another length.
+    const theirs = !alike && desk.id === null && desk.kind === 'focus' && desk.phase === 'done' ? desk.minutes : 0;
+    if (ready && desk.earned - worth.base - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
     else if (other) own.worth = { seg: worth.seg, credit: worth.credit, base: null };
     else if (!ready) own.worth = { ...worth, base: desk.earned }; // Minutes from elsewhere.
   }

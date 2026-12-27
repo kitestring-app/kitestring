@@ -1057,6 +1057,49 @@ test('a block of the desk paused here is still known after the sync was off', as
   k.sync.enable(true);
   await until(() => minutesOf(desk) === 25, 'counted');
 });
+test('a longer block that ran out on the desk while apart is not taken for the one here', async t => {
+  const w = await world(t), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  await settle();
+  skew += 5 * MIN;
+  k.pause();
+  await until(() => !desk.state.end, 'paused there');
+  await settle();
+  k.sync.enable(false);
+  desk.tapReset(50); desk.tapStart(50);
+  skew += 50 * MIN + 100; pageEnds(desk);
+  k.sync.enable(true);
+  await until(() => k.sync.status() === 'connected', 'back');
+  await settle();
+  k.start();
+  await settle();
+  skew = k.session.endsAt - Date.now() + 50; k.finish();
+  await until(() => minutesOf(desk) === 75, 'counted');
+});
+test('a block resumed at another moment on each side counts once, also with no page awake', async t => {
+  const w = await world(t), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  await settle();
+  skew += 5 * MIN;
+  k.pause();
+  await until(() => !desk.state.end, 'paused there');
+  await settle();
+  k.sync.enable(false);
+  desk.tapStart(25);
+  skew += 3 * MIN;
+  k.start();
+  k.sync.enable(true);
+  await until(() => k.sync.status() === 'connected', 'back');
+  await settle();
+  skew = desk.state.end - Date.now() + 5000; // Its time is up and nobody ends it.
+  k.sync.session(k.session);
+  await settle();
+  skew = k.session.endsAt - Date.now() + 50; k.finish();
+  await settle();
+  assert.equal(minutesOf(desk), 25);
+});
 test('minutes that reach the desk from elsewhere are not taken for the block here', async t => {
   const w = await world(t), { desk, k } = w;
   desk.tapStart(25);
