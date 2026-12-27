@@ -49,6 +49,8 @@ jobs:
       - run: npm --prefix desktop ci
       - run: node desktop/node_modules/electron/install.js
       - name: Build the web app and the DMG
+        env:
+          REQUIRE_NATIVE: '1'
         run: npm --prefix desktop run dist
       - name: Verify the signature
         run: codesign --verify --deep --strict desktop/out/mac-arm64/Kitestring.app
@@ -65,6 +67,23 @@ jobs:
             echo "::error::The bundle holds something that looks like a secret or a home-folder path."; exit 1
           fi
           echo "No secrets or home-folder paths found."
+          file "$app/Contents/Resources/app.asar.unpacked/native/panel.node"
+      - name: The app loads its native helper
+        # Starting a block opens the pill, which is what loads it.
+        run: |
+          set -euo pipefail
+          app=desktop/out/mac-arm64/Kitestring.app
+          profile="$(mktemp -d /tmp/ks.XXXX)"
+          "$app/Contents/MacOS/Kitestring" --user-data-dir="$profile" >"$profile.log" 2>&1 &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          for _ in $(seq 30); do
+            echo '{"command":"start"}' | nc -w 5 -U "$profile/control.sock" 2>/dev/null | tee /dev/stderr | grep -q '"ok":true' && break
+            sleep 2
+          done
+          sleep 3
+          grep '^\[panel\]' "$profile.log" && { echo "::error::The helper did not load."; exit 1; }
+          lsof -p "$pid" | grep panel.node || { cat "$profile.log"; echo "::error::The helper is not in the running app."; exit 1; }
       - name: Checksum
         run: cd desktop/out && shasum -a 256 Kitestring-*-arm64.dmg | tee Kitestring-arm64.dmg.sha256
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5

@@ -11,7 +11,8 @@
     "test": "node --test",
     "build:web": "npm --prefix .. run build",
     "build:icon": "node scripts/build-icon.cjs",
-    "dist": "npm run build:web && electron-builder --mac dmg --arm64",
+    "build:native": "node scripts/build-native.cjs",
+    "dist": "npm run build:web && npm run build:native && electron-builder --mac dmg --arm64",
     "smoke": "node scripts/smoke.cjs"
   },
   "devDependencies": {
@@ -22,6 +23,9 @@
     "appId": "local.custom-pomodoro.desktop",
     "productName": "Kitestring",
     "asar": true,
+    "asarUnpack": [
+      "native/panel.node"
+    ],
     "protocols": [
       {
         "name": "Kitestring",
@@ -36,6 +40,7 @@
     },
     "files": [
       "*.cjs",
+      "native/panel.node",
       "build/icon.icns",
       "build/trayTemplate*.png"
     ],

@@ -134,6 +134,15 @@ clamp into the work area when displays change. The background is draggable;
 buttons are not. Native workspace calls use `skipTransformProcessType: true` to
 avoid Electron changing the app process type and hiding its windows.
 
+A click on the floating timer or the top pill leaves the app you are working in
+in front. Electron's `type: 'panel'` does not manage that on macOS 27
+([electron#53889](https://github.com/electron/electron/issues/53889)), so
+`native/panel.m`, built by `npm run build:native` with the Mac's own clang, sets
+the missing window tag through a private AppKit call. If the call or the helper is
+missing, both windows still work and a click brings Kitestring forward. The
+`Panel clicks on macOS 27` workflow checks this with real clicks and keys, and
+its log says when a newer Electron no longer needs the helper.
+
 Quit asks the dashboard to finish hydration and flush its stores, then waits for
 its matching acknowledgement before calling app.quit again. A two-second limit
 allows exit if the renderer is hung. The sleep blocker is released on disable,
