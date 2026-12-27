@@ -46,6 +46,7 @@ Commands:
   task pick     Choose an open task by number or name (Mac app)
   task add      Add a task (Mac app)
   task done     Complete the current task, or the one you name (Mac app)
+  kindle        status | on | off: sync with Quillperch (Mac app)
   status        Show whether an end-of-session alarm is armed and when it ends
   alarm set     Arm the companion's native alarm (replaces a pending one)
   alarm clear   Cancel the companion's pending alarm and stop its sound
@@ -158,6 +159,15 @@ Commands:
   add     Add a task at the end of the list, at most 200 characters
   done    Complete the current task, or the open task with that exact title or id
 `,
+  kindle: `Usage: kitestring kindle <status|on|off> [--json]
+
+Keeps this timer and the Quillperch desk, with its Kindle, in step.
+Needs the running Mac app. The same switch is in Settings > Focus Timer.
+
+  status    Show whether sync is on and whether Quillperch is open
+  on        Turn sync on
+  off       Turn sync off
+`,
   speech: `Usage: kitestring speech stop [--json]
 
 Commands:
@@ -180,6 +190,9 @@ const COMMANDS = {
   'timer watch': { options: [], help: TIMER_HELP, run: ctx => ask(ctx, { command: 'watch' }, session => ctx.emit(timerView(session))) },
   'task add': { options: ['title'], help: GROUPS.task, run: taskAdd },
   'task done': { options: ['task'], help: GROUPS.task, run: taskDone },
+  ...Object.fromEntries(['status', 'on', 'off'].map(action => [
+    `kindle ${action}`, { options: [], help: GROUPS.kindle, run: ctx => kindle(ctx, action) },
+  ])),
   ...Object.fromEntries(['status','start','pause','resume','skip','stop'].map(action => [
     `timer ${action}`, { options: action === 'start' ? ['source', 'for', 'break', 'replace'] : ['source'], help: TIMER_HELP, run: ctx => liveTimer(ctx, action) },
   ])),
@@ -587,6 +600,13 @@ async function taskDone(ctx) {
   if (task === '') throw usage('--task needs a title or id', 'kitestring task --help');
   const { taskId } = await ask(ctx, { command: 'complete-task', ...(task === undefined ? {} : { task }) });
   return { json: { taskId }, text: 'task completed' };
+}
+
+const KINDLE_TEXT = { off: 'off', waiting: 'on: Quillperch is not open', connected: 'on: connected' };
+async function kindle(ctx, action) {
+  const reply = await ask(ctx, { command: 'kindle', ...(action === 'status' ? {} : { on: action === 'on' }) });
+  if (!Object.hasOwn(KINDLE_TEXT, reply.kindle?.status)) throw appError('invalid kindle response');
+  return { json: { on: reply.kindle.on, status: reply.kindle.status }, text: KINDLE_TEXT[reply.kindle.status] };
 }
 
 // ---------- alarm and speech ----------

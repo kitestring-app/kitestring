@@ -135,9 +135,9 @@ async function main() {
     assert.deepEqual(info.bridge, ['armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm',
       'floatTimer', 'getFullScreen', 'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest',
       'onControlRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenChange', 'onFullScreenTransition',
-      'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus',
+      'onLifecycle', 'onMenuCommand', 'onParked', 'onPixelSyncStatus', 'onTimerAction', 'onTimerRequest', 'parkingStatus',
       'platform', 'preventSleep', 'publishAudioState', 'publishControlSession', 'publishTimerState', 'release',
-      'setFloatingPreferences', 'setGlobalHotkeys', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder',
+      'setFloatingPreferences', 'setGlobalHotkeys', 'setPixelSync', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder',
       'toggleFullScreen', 'windowEvent']);
     assert.equal(info.frozen, true);
     assert.equal(info.node, 'undefined');
