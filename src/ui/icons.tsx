@@ -31,6 +31,7 @@ export const Icon = {
   info: P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01"),
   home: P("M3 11l9-7 9 7v9h-6v-6H9v6H3z"),
   plus: P("M12 5v14M5 12h14"),
+  search: P("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4"),
   more: P("M5 12h.01M12 12h.01M19 12h.01"),
   check: P("M5 12l5 5 9-10"),
   trash: P("M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"),

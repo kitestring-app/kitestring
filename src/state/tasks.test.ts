@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  addSubtask, childrenOf, clearDone, currentTask, deleteTask, duplicateTask, etaOf,
+  addSubtask, childrenOf, cleanListName, clearDone, findTasks, listNames, moveToList, renameList, currentTask, deleteTask, duplicateTask, etaOf,
   insertTaskAfter, moveTaskAmongSiblings, remainingMinutes, tasks, toggleTask, toggleTaskGroup, updateTask,
 } from "./tasks";
 import type { Task } from "./tasks";
@@ -156,4 +156,51 @@ it('N2: a new subtask clears a parent allowance without adding any work estimate
   expect(tasks.get()[0].transitionAllowanceMin).toBeNull();
   expect(remainingMinutes(tasks.get())).toBe(0);
   expect(tasks.get().find(t => t.id === child)?.etaMin).toBeUndefined();
+});
+
+describe("lists and search", () => {
+  const byList = () => Object.fromEntries(tasks.get().map((t) => [t.id, t.list]));
+  const rows = () => [task("a", { title: "Write report", list: "Work" }), task("a1", { title: "Draft résumé", parentId: "a" }), task("a2", { title: "Collect numbers", parentId: "a" }),
+    task("b", { title: "Call plumber", list: "Home", done: true }), task("c", { title: "Read" , done: true })];
+  it("finds every word in titles and list names, ignoring accents and capitals", () => {
+    const find = (q: string, list?: string) => [...findTasks(rows(), q, list)];
+    expect(find("RESUME")).toEqual(["a", "a1"]);
+    expect(find("report")).toEqual(["a", "a1", "a2"]);
+    expect(find("home call")).toEqual(["b"]);
+    expect(find("work numbers")).toEqual(["a", "a2"]);
+    expect(find("report plumber")).toEqual([]);
+    expect(find("", "Work")).toEqual(["a", "a1", "a2"]);
+    expect(find("call", "Work")).toEqual([]);
+    expect(find("  ")).toHaveLength(5);
+  });
+  it("joins an existing list whatever the capitals, and removing a list keeps its tasks", () => {
+    tasks.set(rows());
+    expect(moveToList("c", "  work ")).toBe("Work");
+    expect(listNames(tasks.get())).toEqual(["Work", "Home"]);
+    expect(renameList("Work", "home")).toBe("Home");
+    expect(byList()).toMatchObject({ a: "Home", b: "Home", c: "Home" });
+    expect(renameList("Home", "HOME")).toBe("HOME");
+    expect(renameList("HOME", " ")).toBeUndefined();
+    expect(listNames(tasks.get())).toEqual([]);
+    expect(tasks.get()).toHaveLength(5);
+  });
+  it("keeps new and copied tasks in the list, and never lists a subtask", () => {
+    tasks.set(rows());
+    const next = insertTaskAfter("a"), child = insertTaskAfter("a1", { list: undefined });
+    expect(byList()[next]).toBe("Work");
+    expect(byList()[child]).toBeUndefined();
+    duplicateTask("a");
+    expect(tasks.get().filter((t) => t.list === "Work")).toHaveLength(3);
+  });
+  it("clears completed tasks in one list only, with undo", () => {
+    tasks.set(rows());
+    const undo = clearDone("Home");
+    expect(ids()).toEqual(["a", "a1", "a2", "c"]);
+    undo!();
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+  });
+  it("cleans names", () => {
+    expect(cleanListName("  Deep \n work ")).toBe("Deep work");
+    expect(Array.from(cleanListName("é".repeat(60)))).toHaveLength(40);
+  });
 });

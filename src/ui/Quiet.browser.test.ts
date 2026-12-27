@@ -461,4 +461,30 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     await chrome.waitFor("document.querySelector('.sounds-panel.wide')");
     expect(await count()).toBeGreaterThan(quick * 2);
   }, 30000);
+
+  it("searches tasks and shows one list, and a row being renamed stays while it is typed in", async () => {
+    const titles = () => chrome.evaluate("[...document.querySelectorAll('.task-title')].map(e => e.value)");
+    const type = (selector: string, value: string) => chrome.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await chrome.evaluate(`import('/src/state/tasks.ts').then(t => { const id = t.addTask({ title: 'Report', list: 'Work' }); t.addTask({ title: 'Draft résumé', parentId: id }); t.addTask({ title: 'Numbers', parentId: id }); t.addTask({ title: 'Plumber', list: 'Home' }); })`);
+    await chrome.evaluate("document.querySelector('[data-panel=tasks]').click()");
+    await chrome.waitFor("document.querySelectorAll('.task-title').length === 4");
+    await chrome.evaluate("[...document.querySelectorAll('.tasks-lists-row button')].find(b => b.title === 'Home').click()");
+    await chrome.waitFor("document.querySelectorAll('.task-title').length === 1");
+    await chrome.evaluate("document.querySelector('.tasks-add').click()");
+    await chrome.waitFor("import('/src/state/tasks.ts').then(t => t.tasks.get().at(-1).list === 'Home')");
+    await chrome.evaluate("document.querySelector('.tasks-lists-row button').click()");
+    await chrome.evaluate("document.querySelector('.tasks-search-toggle').click()");
+    await chrome.waitFor("document.activeElement.matches('.tasks-search input')");
+    await type(".tasks-search input", "resume");
+    await chrome.waitFor("document.querySelectorAll('.task-title').length === 2");
+    expect(await titles()).toEqual(["Report", "Draft résumé"]);
+    await type('.is-child .task-title', "CV");
+    await pause(100);
+    expect(await titles()).toEqual(["Report", "CV"]);
+    await chrome.evaluate("document.querySelector('.tasks-search input').focus()");
+    await press("Escape", "Escape", 27);
+    await press("Escape", "Escape", 27);
+    await chrome.waitFor("!document.querySelector('.tasks-search')");
+    expect(await chrome.evaluate("!!document.querySelector('.tasks-panel') && document.activeElement.matches('.tasks-search-toggle')")).toBe(true);
+  }, 30000);
 });
