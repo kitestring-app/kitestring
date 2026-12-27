@@ -18,7 +18,7 @@ export function lastBlock(chunks: readonly LoggedChunk[], all: readonly Task[]):
   const titles = new Map(all.map(t => [t.id, line(t.title)]));
   return {
     segId: newest.segId!, segment: newest.segment, completed: own.some(c => c.completed), ms: own.reduce((sum, c) => sum + Math.max(0, c.ms), 0),
-    stretches: focusEvents(own.map(c => ({ ...c, kind: "focus" as const })), [], { finishedOnly: false }).slice(0, 100).map(({ start, end }) => ({ start, end })),
+    stretches: focusEvents(own.map(c => ({ ...c, kind: "focus" as const })), [], { finishedOnly: false, shortest: 0 }).slice(0, 100).map(({ start, end }) => ({ start, end })),
     tasks: [...new Set(own.map(c => titles.get(c.taskId ?? "")).filter(title => !!title))].slice(0, 20) as string[],
   };
 }

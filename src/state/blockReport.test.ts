@@ -16,6 +16,10 @@ it("describes the newest block with its pauses and time away left out", () => {
   });
 });
 
+it("ends when the work ended, even after a last stretch of seconds", () => {
+  expect(lastBlock([chunk({}), chunk({ start: T + 15 * MIN, ms: 30_000, completed: true })], tasks)?.stretches.at(-1)).toEqual({ start: T + 15 * MIN, end: T + 15 * MIN + 30_000 });
+});
+
 it("covers breaks too", () => {
   expect(lastBlock([chunk({}), chunk({ segId: "b", kind: "break", segment: "short", completed: true })], tasks)).toMatchObject({ segId: "b", segment: "short", completed: true, stretches: [{ start: T, end: T + 10 * MIN }] });
 });

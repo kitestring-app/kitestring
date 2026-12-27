@@ -44,8 +44,10 @@ function createFocusMode({ settings, marker, status, run = runTool, now = Date.n
         if (name) status({ ok: true, at: now(), message: `Ran “${name}”.` });
       } catch (error) {
         status({ ok: false, at: now(), message: `“${name}” did not run. ${explain(error, 'Shortcuts')}` });
+        // It may have got as far as turning the Focus on, so the second shortcut still has to run.
+        if (next && !error.missing) on = true;
         if (next) marker.set(on);
-        if (wanted === next) wanted = on; // The next change of the timer tries again.
+        if (wanted === next) wanted = on; // One try per change of the timer.
       }
     }
     running = false;

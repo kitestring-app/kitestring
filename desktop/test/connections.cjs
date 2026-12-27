@@ -142,7 +142,7 @@ test('Focus left on by a crash goes off at the next launch, and a failure is not
   assert.equal(next.ran.length, 2);
   assert.match(next.status.focus.message, /“DND on” did not run/);
   next.blocks.update(idle({ segId: 'd' })); await tick();
-  assert.equal(next.ran.length, 2, 'it never went on, so there is nothing to turn off');
+  assert.deepEqual(next.ran.slice(2), [['shortcuts', 'run', 'DND off']], 'it may have failed after turning the Focus on');
 });
 
 test('Calendar gets one event per stretch of a finished focus block', async () => {
