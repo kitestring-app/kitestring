@@ -47,7 +47,7 @@ export function ClockView({ ambient = false }: { ambient?: boolean }) {
   const now = useClock(c.seconds);
   const text = formatClock(now, c.format, c.seconds);
   return (
-    <section ref={fit} className={`center size-${c.size}`} aria-label="Clock">
+    <section ref={fit} className={`center size-${c.size}`} role="main" aria-label="Clock">
       <div className="clock-row">
         {c.flip ? <FlipFace display={text} progress={0} showNumbers big /> : <div className="timer big">{text}</div>}
         {c.format === "12" && <span className="ampm">{now.getHours() < 12 ? "AM" : "PM"}</span>}

@@ -421,8 +421,8 @@ does not take the port from the real app.
 ## Sync with Quillperch
 
 "Sync with Kindle (Quillperch)" is in Settings > Focus Timer, and `kitestring
-kindle on` and `off` switch it too. Until one of them is used, it is on if the Pixel
-Companion folder exists on this Mac and off elsewhere. `pixel-sync.cjs` connects to the desk app's
+kindle on` and `off` switch it too. It is off until one of them turns it on, and needs
+[Quillperch](https://github.com/praxstack/quillperch) on the same Mac. `pixel-sync.cjs` connects to the desk app's
 socket at `~/Library/Application Support/Pixel Companion Pilot/control.sock`. It uses
 only the desk's timer fields and day, and sends only timer edits, clock samples and,
 when a block ends after midnight, the desk's change of day.

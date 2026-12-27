@@ -15,14 +15,14 @@ vi.mock("react", async original => ({
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); settings.set(DEFAULT_SETTINGS); });
 
-it("chessboard pick sets clock style and chess tally only from defaults", async () => {
+it("leaves the saved timer style and tally alone, so they go when the look goes", async () => {
   await settings.ready;
   settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, style: "default", tally: "dots" } });
   vi.stubGlobal("window", {});
   pickLook("chessboard");
   expect(settings.get().appearance.look).toBe("chessboard");
-  expect(settings.get().timer.style).toBe("clock");
-  expect(settings.get().timer.tally).toBe("chess");
+  expect(settings.get().timer.style).toBe("default");
+  expect(settings.get().timer.tally).toBe("dots");
 });
 
 it("preserves explicit style/tally choices when picking chessboard", async () => {
@@ -34,13 +34,13 @@ it("preserves explicit style/tally choices when picking chessboard", async () =>
   expect(settings.get().timer.tally).toBe("star");
 });
 
-it("sweet-tape pick sets tape style only from default", async () => {
+it("sweet-tape pick leaves the default style saved", async () => {
   await settings.ready;
   settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, style: "default" } });
   vi.stubGlobal("window", {});
   pickLook("sweet-tape");
   expect(settings.get().appearance.look).toBe("sweet-tape");
-  expect(settings.get().timer.style).toBe("tape");
+  expect(settings.get().timer.style).toBe("default");
 });
 
 it("preserves explicit style when picking sweet-tape", async () => {

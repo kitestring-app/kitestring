@@ -19,6 +19,7 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
 vi.mock("./lib/sync", () => ({ syncStatus: { subscribe: vi.fn(), get: () => ({ state: "off" }) } }));
 vi.mock("./state/timer", () => ({ recoveryOffer: () => null, timer: { get: vi.fn(() => ({ startedAt: null, elapsedBefore: 0 })) }, timerActions: { toggle: vi.fn(), reset: vi.fn(), skip: vi.fn(), stopSound: vi.fn() }, startTicker: vi.fn() }));
 vi.mock("./ui/useExtras", () => ({ useExtras: () => false }));
+vi.mock("./ui/useSheetRoom", () => ({ useSheetRoom: () => {} }));
 vi.mock("./ui/panels/SoundsPanel", () => ({ SoundsPanel: () => null }));
 let command: (command: DesktopMenuCommand) => void;
 const off = vi.fn();

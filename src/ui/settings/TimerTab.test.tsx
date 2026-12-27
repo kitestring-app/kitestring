@@ -95,7 +95,7 @@ it("2: Calm and Strong share one switch, the current preset is pressed, and Your
   settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, speak: false } });
   presetState.set(state => ({ ...state, mode: "Your setup", baseline: { ...STRONG_PATCH, speak: false } }));
   const tree = TimerTab();
-  expect(elements(tree).some(el => el.type === "h3" && el.props.children === "Reminders")).toBe(true);
+  expect(elements(tree).some(el => el.type === "h2" && el.props.children === "Reminders")).toBe(true);
   expect(elements(tree).some(el => el.type === "b" && el.props.children === "Your setup")).toBe(true);
   expect(pressed(tree, "Strong")).toBe(false);
   expect(elements(tree).some(el => ([] as unknown[]).concat(el.props.children).some(c => typeof c === "string" && c.includes("Pick Calm or Strong to reset it")))).toBe(true);

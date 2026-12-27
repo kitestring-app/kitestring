@@ -2,12 +2,12 @@ export {};
 
 declare global {
   type DesktopMenuCommand = "settings" | "home" | "focus" | "ambient" | "tasks" | "sounds" | "notes" | "toggle" | "skip" | "reset" | "shortcuts" | "stopSound" | "stopAndPause" | "stop" | "endSession";
-  type DesktopTimerAction = "toggle" | "pause" | "reset" | "skip" | "stop" | "stopSound" | "stopAndPause";
+  type DesktopTimerAction = "toggle" | "pause" | "reset" | "skip" | "undo" | "stop" | "stopSound" | "stopAndPause";
   type DesktopAttentionCommand = { action: "answerAttention"; segId: string; choice: "continue" | "stop" | "dismiss" };
   type DesktopTimerCommand = DesktopTimerAction | "beginEndHold" | "cancelEndHold" | { action: "endHardSession"; reason: string } | DesktopAttentionCommand;
   type DesktopTimerOrigin = "accelerator" | "pointer";
   type DesktopTimerResult = import("./state/timer").TimerCommandResult | { ok: false; reason: "unavailable" | "invalid-command" };
-  interface DesktopTimerState { segment: "focus" | "short" | "long"; running: boolean; hasProgress: boolean; ringing: boolean; sounding: boolean; hardLocked?: boolean }
+  interface DesktopTimerState { segment: "focus" | "short" | "long"; running: boolean; hasProgress: boolean; ringing: boolean; sounding: boolean; hardLocked?: boolean; /** Undo is on offer for the block just reset or skipped. */ undoable?: boolean }
   interface FloatingPreferences { floatingTimer: boolean; floatingOnTop: boolean; menuBarTime: boolean; showMenuBar: boolean }
   type FloatingAudioCommand = { action: "volume"; value: number } | { action: "mute" | "toggle" | "next" | "prev" };
   interface FloatingAudioState { volume: number; muted: boolean; playing: boolean; available: boolean; /** Track, station or mix name; left out when nothing is loaded. */ label?: string;
@@ -87,7 +87,7 @@ declare global {
     stats?: { minutes: number; blocks: number };
   } | { ok: false; reason: string; message: string };
   type PixelSyncStatus = "off" | "waiting" | "connected";
-  interface CloudReply { status: number; retryAfter?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
+  interface CloudReply { status: number; retryAfter?: string | null; date?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {
       platform?: string;
@@ -134,8 +134,12 @@ declare global {
       onFloatTimer?: (callback: (open: boolean) => void) => () => void;
       windowEvent?: (action: "minimise" | "floating" | "restore" | "full") => void;
       showMain?: () => void;
-      /** Top-of-screen island only: asks the main process to fit the window to the pill. */
-      resizeIsland?: (width: number, height: number) => void;
+      /** Top-of-screen island only: asks the main process to fit the window to the pill. `rest` is the size it has with nothing opened by hover. */
+      resizeIsland?: (width: number, height: number, rest?: { width: number; height: number }) => void;
+      /** Top-of-screen island only: which way the parked pill opens, so its player stays on screen. */
+      onIslandSide?: (callback: (side: { up: boolean; align: "left" | "center" | "right" }) => void) => () => void;
+      /** Top-of-screen island only: reports a drag of the pill in screen points, so the main process moves the window. */
+      dragIsland?: (phase: "start" | "move" | "end", x: number, y: number) => void;
       /** Mac app: turns the top-of-screen island on or off (device setting). */
       setTopIsland?: (enabled: boolean) => void;
       timerControl?: (action: DesktopTimerCommand | "endSession") => Promise<DesktopTimerResult>;

@@ -1,15 +1,18 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "../lib/store";
 import { audioCommand, audioRemote } from "../audio/floatingControls";
+import { createKeyHolder } from "../audio/keyHolder";
 import { timer, timerActions, useTimerView } from "../state/timer";
 import { SEGMENT_LABEL } from "../state/timerEngine";
 
 /**
  * Media keys, headphone buttons and the system's Now Playing (macOS Control Center, Chrome's media hub).
  * Play/pause acts on the music when something is loaded, otherwise on the timer; Next skips the timer block.
- * Browsers only surface a media session while audio is actually playing, so with nothing loaded it stays quiet.
+ * Browsers only surface a media session while the page holds a player, so with nothing loaded it stays quiet, and
+ * keyHolder keeps one paused beside our own sound so the second press resumes it.
  * Hard mode is honoured: a locked block refuses pause and skip in timerActions itself, and Next is not offered.
  */
+const keys = createKeyHolder();
 /** A leaf so the per-second timer view re-renders only this, never the dashboard. */
 export function MediaSessionSync() { useMediaSession(); return null; }
 
@@ -47,6 +50,10 @@ export function useMediaSession() {
       });
     } catch { /* unsupported action */ }
   }, [session, v.hardLocked, v.total]);
+
+  const mine = audio.available && audio.kind !== "music";
+  useEffect(() => { if (session) keys.sync(mine, audio.playing); }, [session, mine, audio.playing]);
+  useEffect(() => () => keys.release(), []);
 
   useEffect(() => {
     if (!session || typeof MediaMetadata === "undefined") return;

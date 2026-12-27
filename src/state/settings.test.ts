@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveDefaultTab, sanitizeSettings } from "./settings";
+import { DEFAULT_SETTINGS, effectiveDefaultTab, sanitizeSettings, showsLookArt, withLookArt } from "./settings";
 import { BACKUP_FORMAT, parseBackup } from "../lib/backup";
 
 describe("effective default settings tab", () => {
@@ -108,6 +108,21 @@ describe("timer style and tally new ids", () => {
 describe("look backdrop preference", () => {
   it("keeps old settings on their look backdrop and rejects non-booleans", () => {
     for (const lookBackdrop of [undefined, null, 0, "false", {}, []]) expect(sanitizeSettings({ appearance: { lookBackdrop } }).appearance.lookBackdrop).toBe(true);
+  });
+  it("turns the artwork off in the mode where a wallpaper was picked and leaves the others alone", () => {
+    const start = DEFAULT_SETTINGS.appearance;
+    const home = withLookArt(start, "home", false);
+    expect((["home", "focus", "ambient"] as const).map(mode => showsLookArt(home, mode))).toEqual([false, true, true]);
+    // Survives a save and a reload, and an older version reads it as "wallpapers everywhere", as it always did.
+    const saved = sanitizeSettings(JSON.parse(JSON.stringify({ ...DEFAULT_SETTINGS, appearance: home }))).appearance;
+    expect(saved).toEqual(home);
+    expect(saved.lookBackdrop).toBe(false);
+    expect(withLookArt(home, "home", true)).toEqual(start);
+  });
+  it("reads settings saved before the modes were separate as they were meant: off means off in all three", () => {
+    const old = sanitizeSettings({ appearance: { look: "sketch", lookBackdrop: false } }).appearance;
+    expect((["home", "focus", "ambient"] as const).some(mode => showsLookArt(old, mode))).toBe(false);
+    expect((["home", "focus", "ambient"] as const).map(mode => showsLookArt(withLookArt(old, "focus", true), mode))).toEqual([false, true, false]);
   });
   it.each([true, false])("round-trips %s through settings and backups", lookBackdrop => {
     const clean = sanitizeSettings({ appearance: { lookBackdrop } });

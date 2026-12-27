@@ -201,7 +201,10 @@ async function main() {
     }, { timeoutMs: 10000 });
     assert.equal(raised.fullscreen, false);
     const { centeredRect } = require('../multi-monitor.cjs');
-    assert.deepEqual(raised.bounds, centeredRect(raised.attentionWorkArea, raised.bounds));
+    // Already on the display you are using, the window stays where you put it; from another display it comes centred.
+    const area = raised.attentionWorkArea, b = raised.bounds;
+    assert.ok((b.x >= area.x && b.y >= area.y && b.x + b.width <= area.x + area.width && b.y + b.height <= area.y + area.height) ||
+      JSON.stringify(b) === JSON.stringify(centeredRect(area, b)), `The raised window must be on the display in use: ${JSON.stringify({ b, area })}`);
     assert.equal(raised.banners.length, raised.displayCount - 1, 'One banner per extra display, zero on a single display');
     let bannerCDP;
     if (raised.banners.length) {

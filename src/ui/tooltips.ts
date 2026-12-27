@@ -41,7 +41,7 @@ export function installTooltips(doc: Document = document): () => void {
     tip.hidden = true;
     anchor = null;
   };
-  const usable = (control: HTMLElement) => control.isConnected && !control.closest('[hidden], [inert], .app.idle .chrome, .island-player') && control.getClientRects().length > 0;
+  const usable = (control: HTMLElement) => control.isConnected && !control.closest('[hidden], [inert], .app.idle .chrome, .island-player, .island-now, .time-display-toggle') && control.getClientRects().length > 0;
   const show = () => {
     pending = undefined;
     if (win.matchMedia?.("(pointer: coarse)").matches || !anchor || !usable(anchor)) return hide();
@@ -89,7 +89,10 @@ export function installTooltips(doc: Document = document): () => void {
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !anchor) return;
+    // A tip on a close button promises that Escape closes, so there one press does both.
+    const closes = /\bEscape$/.test(anchor.getAttribute("aria-label") ?? "");
     hide();
+    if (closes) return;
     // Dismiss the tip first; a second Escape can close its panel or dialog.
     event.preventDefault();
     event.stopImmediatePropagation();

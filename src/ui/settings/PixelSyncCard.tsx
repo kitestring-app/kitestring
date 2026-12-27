@@ -9,13 +9,13 @@ const STATUS_TEXT: Record<PixelSyncStatus, string> = {
   connected: "Connected",
 };
 
-/** Mac app only. On by itself when Quillperch is on this Mac, until the user chooses. */
+/** Mac app only. Off until the user turns it on. */
 export function PixelSyncCard() {
   const { enabled } = useStore(pixelSync);
   const status = useSyncExternalStore(pixelSyncStatus.subscribe, pixelSyncStatus.get);
   return (
     <div className="card">
-      <Toggle title="Sync with Kindle (Quillperch)" help="Start, pause or reset the timer here or on your desk, and the other follows." checked={enabled ?? status !== "off"} onChange={v => pixelSync.set({ enabled: v })} />
+      <Toggle title="Sync with Kindle (Quillperch)" help="Needs Quillperch, a separate Mac app that turns a Kindle into a desk display. Start, pause or reset the timer in either app, and the other follows." checked={enabled ?? status !== "off"} onChange={v => pixelSync.set({ enabled: v })} />
       <p className="help" role="status">{STATUS_TEXT[status]}</p>
     </div>
   );

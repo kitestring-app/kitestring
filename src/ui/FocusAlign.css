@@ -24,6 +24,10 @@
 .focus-center .controls.idle { display: block; width: var(--focus-col); }
 .focus-center .controls.idle .controls-before { display: none; }
 .focus-center .controls.idle .iconbtn.primary { width: 100%; }
+/* The idle bar carries the word beside the glyph. */
+.focus-center .controls.idle .iconbtn.primary:has(.start-word) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.start-word { font: 650 16px/1 var(--ui); letter-spacing: -0.005em; }
+.focus-center .controls.idle .iconbtn.primary:has(.start-word) svg { width: 20px; height: 20px; }
 /* No transform or z-index here: either would trap the More menu's popover under the rows that follow. */
 .focus-center .controls.idle .controls-after { position: absolute; left: calc(100% + 8px); top: 0; bottom: 0; }
 .focus-center .controls.idle .iconbtn.controls-more-toggle { width: var(--focus-extra); height: var(--focus-extra); }

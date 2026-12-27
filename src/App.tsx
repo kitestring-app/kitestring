@@ -1,5 +1,7 @@
 import { NativeTitlebar } from "./ui/NativeTitlebar";
 import { EndSessionHost, requestEndSession } from "./ui/timer/EndSession";
+import { TimerUndoToast } from "./ui/timer/TimerUndoToast";
+import { timerUndo, undoFits } from "./state/timerUndo";
 import { InterruptionCapture } from "./ui/ParkCapture";
 import { Credits } from "./ui/Credits";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -23,6 +25,7 @@ import { boundaryAlert } from "./audio/boundaryAlert";
 import { TransitionScreen } from "./ui/timer/TransitionScreen";
 import { alertTypingGuard } from "./lib/alertTypingGuard";
 import { QuickIsland } from "./ui/QuickIsland";
+import { useSheetRoom } from "./ui/useSheetRoom";
 import { openPip } from "./ui/pip";
 import { MediaSessionSync } from "./ui/mediaSession";
 
@@ -67,9 +70,15 @@ export default function App() {
       const target = notesReturn.current?.isConnected ? notesReturn.current : dockRef.current?.querySelector<HTMLElement>(`[data-panel="${lastPanel.current}"]`);
       target?.focus(); notesReturn.current = null; setRecallRequested(0);
     }
+    // An opened panel takes the keyboard's place, so the next Tab lands inside it. Notes puts it in the text itself.
+    if (panel === "tasks" || panel === "sounds") {
+      const opened = document.querySelector<HTMLElement>(`#root > .${panel}-panel`);
+      if (opened && !opened.contains(document.activeElement)) { opened.tabIndex = -1; opened.focus({ preventScroll: true }); }
+    }
     lastPanel.current = panel;
   }, [panel, parking]);
 
+  useSheetRoom(panel, dash);
   useEffect(() => { startTicker(); }, []);
   useEffect(() => window.desktop?.onParked?.((text) => {
     void Promise.all([parked.ready, timer.ready, tasks.ready]).then(() => saveThought(text));
@@ -106,6 +115,8 @@ export default function App() {
       const el = e.target as HTMLElement;
       if (e.metaKey && e.key === "." && boundaryAlert.get().ringing) { e.preventDefault(); void timerActions.stopSound(); return; }
       if (e.key === "Escape") { setPanel(null); return; } // the settings dialog handles its own Escape
+      const editing = el.closest("input, textarea, select, [contenteditable]");
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !editing && undoFits(timerUndo.get(), timer.get())) { e.preventDefault(); timerActions.undo(); return; }
       if (e.defaultPrevented || el.closest("input, textarea, select, [contenteditable], [role=dialog]") || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       // Space on a focused button presses that button; only a page-level Space toggles the timer
@@ -145,6 +156,7 @@ export default function App() {
       <TitleSync />
       <MediaSessionSync />
       <EndSessionHost />
+      <TimerUndoToast />
       <div className={`app ${idle ? "idle" : ""}`} inert={settingsOpen || undefined}>
         <header className="topbar chrome">
           <div className="seg" role="group" aria-label="Dashboard">
@@ -158,7 +170,7 @@ export default function App() {
           <div className="row">
             {sync.state !== "off" && !sync.email && <button className="btn small" onClick={() => { setOpenSync(true); setSettingsOpen(true); }}>Sign in to sync</button>}
             {canFloat() && <button className="iconbtn topbar-float" onClick={() => void openPip()} aria-label="Floating timer" title="Floating timer: time, pause and music in a small window on top"><Icon.pip /></button>}
-            <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>
+            {canFullscreen() && <button className="iconbtn" onClick={toggleFullscreen} aria-label="Fullscreen (F)" title="Fullscreen"><Icon.full /></button>}
             <button className="iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings (S)" title="Settings"><Icon.gear /></button>
           </div>
         </header>
@@ -181,9 +193,10 @@ export default function App() {
         </footer>
       </div>
 
-      {(!saved.ok || saved.volatile) && (
+      {(!saved.ok || saved.volatile || saved.unreadable) && (
         <div className="save-banner" role="alert">
-          {saved.ok ? "This browser isn't letting the app store data, so changes last only until you close the tab." : `${saved.error} Your last changes may not be saved.`}
+          {saved.ok && !saved.volatile ? `Some saved data couldn't be read (${saved.unreadable?.join(", ")}), so that part starts empty. The original is kept on this device.`
+            : saved.ok ? "This browser isn't letting the app store data, so changes last only until you close the tab." : `${saved.error} Your last changes may not be saved.`}
         </div>
       )}
       {panel === "tasks" && <TasksPanel onClose={() => setPanel(null)} />}
@@ -203,6 +216,11 @@ function toggleFullscreen() {
   if (window.desktop?.toggleFullScreen) { void window.desktop.toggleFullScreen(); return; }
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen?.();
+}
+
+/** iPhone browsers have no Fullscreen API for pages, so there the button would do nothing. */
+function canFullscreen() {
+  return typeof window !== "undefined" && (!!window.desktop?.toggleFullScreen || document.fullscreenEnabled);
 }
 
 /** The floating timer needs the Mac app or Document Picture-in-Picture (Chrome, Edge). Elsewhere the button stays hidden. */

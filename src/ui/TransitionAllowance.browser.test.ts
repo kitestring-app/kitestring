@@ -52,7 +52,7 @@ describe.skipIf(process.env.PHONE_BROWSER !== '1')('separate transition allowanc
     const total = await page('return t.totalMs();'), history = await page('return JSON.stringify(h.stats.get());');
     expect(total).toBe(20 * 60000);
     await open(); await input('10'); await submit(); await chrome.waitFor("!document.querySelector('.tasks-popover')");
-    expect(await chrome.evaluate("document.activeElement.getAttribute('aria-label')")).toBe('Estimate for Draft outline');
+    expect(await chrome.evaluate("document.activeElement.getAttribute('aria-label')")).toMatch(/stimate for Draft outline/);
     expect(await page('return t.totalMs();')).toBe(total); expect(await page('return JSON.stringify(h.stats.get());')).toBe(history);
     const shots = process.env.SHOTS_DIR ?? join(tmpdir(), 'job93-allowance-shots'); await mkdir(shots, { recursive: true });
     for (const width of [1280, 390, 320]) for (const look of ['classic', 'glass', 'sketch', 'companion', 'sunrise', 'chessboard', 'sweet-tape']) {

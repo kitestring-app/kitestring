@@ -20,6 +20,7 @@ let userData;
 let profileRoot;
 let powerMonitor;
 const shortcuts = new Map();
+const dialogs = [];
 const activePower = new Set();
 const powerStarts = [];
 const powerStops = [];
@@ -63,6 +64,7 @@ class FakeWindow extends EventEmitter {
   isDestroyed() { return !!this.destroyed; }
   isVisible() { return this.visible; }
   showInactive() { this.visible = true; (this.presentationCalls ||= []).push('showInactive'); }
+  isFocused() { return !!this.focused; }
   isMaximized() { return false; }
   isFullScreen() { return !!this.fullscreen; }
   setFullScreen(value) { this.fullscreen = value; }
@@ -134,7 +136,7 @@ before(async () => {
   screen.displays = [mainDisplay, extraDisplay];
   screen.getCursorScreenPoint = () => ({ x: 20, y: 40 });
   screen.getDisplayNearestPoint = (point) => { assert.deepEqual(point, { x: 20, y: 40 }); return mainDisplay; };
-  screen.getDisplayMatching = () => mainDisplay;
+  screen.getDisplayMatching = rect => rect.x < 0 ? extraDisplay : mainDisplay;
   powerMonitor = new EventEmitter();
   class Notification extends EventEmitter {
     static isSupported() { return true; }
@@ -143,7 +145,7 @@ before(async () => {
     close() { this.closed = true; }
   }
   const electron = {
-    app, screen, BrowserWindow: FakeWindow, ipcMain: ipc, Menu: { buildFromTemplate: (items) => items, setApplicationMenu: (menu) => { applicationMenu = menu; } },
+    app, screen, BrowserWindow: FakeWindow, dialog: { showErrorBox() {}, showMessageBox: options => new Promise(resolve => dialogs.push({ options, answer: response => resolve({ response }) })) }, ipcMain: ipc, Menu: { buildFromTemplate: (items) => items, setApplicationMenu: (menu) => { applicationMenu = menu; } },
     nativeImage: { createFromPath: () => ({ setTemplateImage: () => {} }) },
     protocol: { registerSchemesAsPrivileged: (items) => { schemes = items; } },
     session: { defaultSession: session }, shell: { openExternal: async (url) => { external = url; } }, Tray: FakeTray,
@@ -223,7 +225,7 @@ test('the control session and the Quillperch sync obey only the main page, only 
   assert.equal(ipc.invoke('desktop:pixel-sync', stranger, true), null);
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), 'true'), null);
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), undefined), null);
-  assert.equal(ipc.invoke('desktop:pixel-sync', event(), false), 'off');
+  assert.equal(ipc.invoke('desktop:pixel-sync', event(), null), 'off'); // Nobody has chosen: off.
   assert.equal(ipc.invoke('desktop:pixel-sync', event(), true), 'waiting');
   const session = { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null };
   ipc.emit('desktop:control-session', stranger, session);
@@ -473,6 +475,7 @@ test('repeated Show in full screen preserves the earlier workspace cleanup', asy
 test('attention restores and floats only for trusted main-frame requests without stealing keyboard focus, then releases', () => {
   window.hide();
   window.minimized = true;
+  window.bounds = { x: -1500, y: -900, width: 1280, height: 820 }; // Left on the other display.
   window.presentationCalls = [];
   const focusCalls = app.focusCalls ?? 0;
   const foreign = { sender: window.webContents, senderFrame: { url: 'app://custom-pomodoro/' } };
@@ -548,6 +551,45 @@ test('a banner click moves and focuses the dashboard on that banner display and 
   assert.equal(banner.isDestroyed(), true);
   assert.equal(screen.listenerCount('display-added'), 0);
   ipc.emit('desktop:release', event());
+});
+
+test('a reminder leaves the dashboard where the person put it when it is already on their display', () => {
+  advance(60000);
+  const placed = { x: 12, y: 60, width: 760, height: 600 };
+  window.bounds = { ...placed };
+  ipc.emit('desktop:attention', event(), 'focus-done');
+  assert.equal(window.onTop, true, 'still raised');
+  assert.deepEqual(window.bounds, placed);
+  const banner = bannerWindows.findLast(panel => !panel.isDestroyed() && panel.bounds.x >= 0);
+  banner.emit('ready-to-show');
+  ipc.emit('desktop:banner-open', { sender: banner.webContents, senderFrame: banner.webContents.mainFrame });
+  assert.deepEqual(window.bounds, placed, 'Open on the same display keeps it too');
+  ipc.emit('desktop:release', event());
+  assert.equal(window.onTop, false);
+});
+
+test('a reminder does not throw someone out of full screen while they are looking at Kitestring', () => {
+  advance(60000);
+  window.fullscreen = true; window.focused = true; window.workspaceCalls = [];
+  try {
+    ipc.emit('desktop:attention', event(), 'focus-done');
+    assert.equal(window.fullscreen, true);
+    ipc.emit('desktop:release', event());
+    assert.deepEqual(window.workspaceCalls, [], 'a full-screen window never has its Spaces changed');
+  } finally { window.fullscreen = false; window.focused = false; }
+  advance(60000);
+});
+
+test('Cmd+W closes the floating timer when that is the window in use, and the dashboard otherwise', () => {
+  const close = applicationMenu.find(item => item.label === 'Window').submenu.find(item => item.label === 'Close').click;
+  window.visible = true;
+  ipc.invoke('desktop:float-timer', event(), true);
+  const mini = miniWindows.at(-1);
+  close({}, mini);
+  assert.equal(mini.isDestroyed(), true);
+  assert.equal(window.visible, true);
+  close({}, window);
+  assert.equal(window.visible, false);
 });
 
 test('banner pointer actions use guarded timer IPC without showing or focusing the dashboard', async () => {
@@ -789,6 +831,51 @@ test('a renderer crash replaces the window, clears attention, and retains the tr
   assert.equal(window.isDestroyed(), false, 'Stale events must not affect the replacement');
   ipc.emit('desktop:status', event(), 'Recovered');
   assert.equal(tray.title, 'Recovered');
+});
+
+test('a crash brings the window back as it was: hidden stays hidden, behind other apps takes no focus', () => {
+  for (const [visible, focused, calls] of [[false, false, undefined], [true, false, ['showInactive']]]) {
+    advance(60000);
+    window.visible = visible; window.focused = focused;
+    const focusCalls = app.focusCalls;
+    window.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    window.emit('ready-to-show');
+    assert.equal(window.visible, visible);
+    assert.deepEqual(window.presentationCalls, calls);
+    assert.equal(app.focusCalls, focusCalls);
+  }
+});
+test('a page that keeps crashing stops reopening and asks', async () => {
+  advance(60000);
+  for (let i = 0; i < 2; i++) window.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(dialogs.length, 0);
+  const last = window;
+  last.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(window, last, 'no fourth window');
+  assert.deepEqual(dialogs[0].options.buttons, ['Try Again', 'Quit']);
+  dialogs[0].answer(0);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.notEqual(window, last);
+  window.emit('ready-to-show');
+  assert.equal(window.visible, true);
+  advance(60000);
+});
+test('opening the app a second time shows the window, but a background launch does not', () => {
+  window.hide();
+  app.emit('second-instance', {}, ['Kitestring', '--background']);
+  assert.equal(window.visible, false);
+  app.emit('second-instance', {}, ['Kitestring']);
+  assert.equal(window.visible, true);
+});
+test('a new window opens at the size and place the last one was left', () => {
+  const placed = { x: 40, y: 70, width: 900, height: 700 };
+  window.bounds = { ...placed };
+  window.close(); // Hides, and remembers.
+  assert.deepEqual(JSON.parse(readFileSync(path.join(userData, 'window.json'))), { bounds: placed });
+  window.destroy();
+  app.emit('activate');
+  assert.deepEqual(window.bounds, placed);
+  window.emit('ready-to-show');
 });
 
 const menuBarItem = () => applicationMenu[0].submenu.find(item => item.label === 'Show in Menu Bar');

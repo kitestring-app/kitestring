@@ -53,7 +53,9 @@ export class Chrome {
       '--disable-gpu', '--disable-gpu-compositing', '--disable-skia-runtime-opts',
       '--disable-lcd-text', '--font-render-hinting=none',
       '--num-raster-threads=1', '--disable-partial-raster', '--disable-zero-copy',
-      '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling',
+      // Not --run-all-compositor-stages-before-draw: with it, about one move in nine from about:blank to a page leaves
+      // Chrome's compositor waiting for good, so every later capture hangs (Chrome 159; 0 of 260 without it).
+      '--disable-threaded-animation', '--disable-threaded-scrolling',
       '--force-color-profile=srgb', '--force-device-scale-factor=1', '--lang=en-US',
       '--remote-debugging-address=127.0.0.1',
     ]), { ...chromeSpawn, stdio: 'ignore' }));
@@ -79,7 +81,8 @@ export class Chrome {
         const permitted = local || /^(data:|blob:|about:)/.test(request.url);
         if (!permitted) this.blocked.add(new URL(request.url).origin);
         void this.send(permitted ? 'Fetch.continueRequest' : 'Fetch.failRequest', permitted ? { requestId } : { requestId, errorReason: 'BlockedByClient' })
-          .catch(error => { this.errors.push({ description: error.message }); });
+          // A page that navigates away cancels its own paused requests, so there is nothing left to answer. Not a page error.
+          .catch(error => { if (!/Invalid InterceptionId/.test(error.message)) this.errors.push({ description: error.message }); });
       }
       const request = this.pending.get(message.id);
       if (!request) return;

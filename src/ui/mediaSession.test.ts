@@ -8,6 +8,8 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
   useEffect: (effect: () => unknown) => { effect(); }, useRef: (current: unknown) => ({ current }) }));
 vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: actions, timer: { get: () => ({ segment: "focus", startedAt: clock.startedAt, elapsedBefore: 0 }) } }));
 vi.mock("../audio/floatingControls", () => ({ audioRemote: {}, audioCommand: command }));
+const keys = vi.hoisted(() => ({ sync: vi.fn(), release: vi.fn() }));
+vi.mock("../audio/keyHolder", () => ({ createKeyHolder: () => keys }));
 vi.mock("../lib/store", () => ({ useStore: () => audio.value }));
 import { useMediaSession } from "./mediaSession";
 
@@ -44,4 +46,15 @@ it("offers no Next while hard mode locks the block", () => {
   view.hardLocked = true;
   useMediaSession();
   expect(handlers.get("nexttrack")).toBeNull();
+});
+it("holds the media keys for our own sound, playing or paused, and leaves an embed to its own player", () => {
+  audio.value = { playing: false, available: true, label: "Rain", kind: "mix" } as typeof audio.value;
+  useMediaSession();
+  expect(keys.sync).toHaveBeenLastCalledWith(true, false);
+  audio.value = { playing: true, available: true, label: "Nightride", kind: "radio" } as typeof audio.value;
+  useMediaSession();
+  expect(keys.sync).toHaveBeenLastCalledWith(true, true);
+  audio.value = { playing: true, available: true, label: "YouTube", kind: "music" } as typeof audio.value;
+  useMediaSession();
+  expect(keys.sync).toHaveBeenLastCalledWith(false, true);
 });

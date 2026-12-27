@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store";
-import { settings, settingsUpdate } from "../state/settings";
+import { DEFAULT_SETTINGS, settings } from "../state/settings";
 import { timer } from "../state/timer";
 import { THEMES } from "../data/themes";
 import { installTooltips } from "./tooltips";
+import { WAKE_EVENT } from "./useModalReader";
 
 /** Applies Extras settings. Returns `idle` for clear mode (hide chrome when the mouse is away). */
 export function useExtras(): boolean {
@@ -27,6 +28,7 @@ export function useExtras(): boolean {
     window.addEventListener("pointerdown", wake);
     window.addEventListener("touchstart", wake, { passive: true });
     window.addEventListener("keydown", wake);
+    window.addEventListener(WAKE_EVENT, wake);
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       clearTimeout(t);
@@ -34,6 +36,7 @@ export function useExtras(): boolean {
       window.removeEventListener("pointerdown", wake);
       window.removeEventListener("touchstart", wake);
       window.removeEventListener("keydown", wake);
+      window.removeEventListener(WAKE_EVENT, wake);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
   }, [x.clearMode]);
@@ -80,8 +83,11 @@ export function useExtras(): boolean {
       let last: string | null = null;
       try { last = localStorage.getItem(key); } catch { /* storage blocked */ }
       if (mode === "daily" && last === today) return;
-      const pick = () => THEMES[Math.floor(Math.random() * THEMES.length)].id;
-      settingsUpdate("themes", { home: { kind: "library", id: pick() }, focus: { kind: "library", id: pick() }, ambient: { kind: "library", id: pick() } });
+      const pool = THEMES.filter((t) => !t.animated || !settings.get().extras.disableAnimated);
+      const pick = () => ({ kind: "library" as const, id: pool[Math.floor(Math.random() * pool.length)].id });
+      // A look draws its own scene until a wallpaper is chosen, so choosing one here turns that scene off too.
+      settings.set((s) => ({ ...s, themes: { home: pick(), focus: pick(), ambient: pick() },
+        appearance: { ...s.appearance, lookBackdrop: false, artIn: DEFAULT_SETTINGS.appearance.artIn } }));
       try { localStorage.setItem(key, today); } catch { /* storage blocked */ }
     });
   }, []);

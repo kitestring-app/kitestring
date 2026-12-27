@@ -9,16 +9,16 @@
 .center .face-flip.is-big { font-size: min(var(--width-size), var(--fit-height), calc((100vw - 48px) / var(--flip-width))); }
 .center > *, .clock-row { flex-shrink: 0; }
 .focus-center { --short-cap: calc(clamp(64px, 13dvh, 110px) + max(0px, 100dvh - 820px) * 3); }
-.focus-center:has(.recovery-card) { --short-cap: calc(clamp(64px, 11dvh, 90px) + max(0px, 100dvh - 820px) * 3); }
+.focus-center:where(:not([data-held])):has(.recovery-card) { --short-cap: calc(clamp(64px, 11dvh, 90px) + max(0px, 100dvh - 820px) * 3); }
 .focus-center .timer.big, .focus-center .timer-face.is-big { font-size: min(var(--width-size), var(--short-cap), var(--fit-height)); }
 .focus-center .face-flip.is-big { font-size: min(var(--width-size), var(--short-cap), var(--fit-height), calc((100vw - 48px) / var(--flip-width))); }
 .focus-center .headline { font-size: clamp(24px, calc(24px + (100dvh - 820px) * .175), 38px); margin-bottom: clamp(10px, calc(10px + (100dvh - 820px) * .1), 18px); }
-.focus-center:has(.recovery-card) .headline { font-size: clamp(20px, calc(20px + (100dvh - 820px) * .225), 38px); margin-bottom: clamp(8px, calc(8px + (100dvh - 820px) * .125), 18px); }
+.focus-center:where(:not([data-held])):has(.recovery-card) .headline { font-size: clamp(20px, calc(20px + (100dvh - 820px) * .225), 38px); margin-bottom: clamp(8px, calc(8px + (100dvh - 820px) * .125), 18px); }
 .focus-center .tallies { margin-block: clamp(8px, calc(8px + (100dvh - 820px) * .05), 12px) 4px; }
 .focus-center .controls { margin-top: clamp(10px, calc(10px + (100dvh - 820px) * .1), 18px); }
 .focus-center .next-action { margin-top: clamp(8px, calc(8px + (100dvh - 820px) * .05), 12px); gap: clamp(4px, calc(4px + (100dvh - 820px) * .05), 8px); }
-.focus-center:has(.recovery-card) .controls .iconbtn { width: clamp(48px, calc(48px + (100dvh - 820px) * .1), 56px); height: clamp(44px, calc(44px + (100dvh - 820px) * .1), 52px); }
-.focus-center:has(.recovery-card) .controls .iconbtn.primary { width: clamp(56px, calc(56px + (100dvh - 820px) * .1), 64px); }
+.focus-center:where(:not([data-held])):has(.recovery-card) .controls .iconbtn { width: clamp(48px, calc(48px + (100dvh - 820px) * .1), 56px); height: clamp(44px, calc(44px + (100dvh - 820px) * .1), 52px); }
+.focus-center:where(:not([data-held])):has(.recovery-card) .controls .iconbtn.primary { width: clamp(56px, calc(56px + (100dvh - 820px) * .1), 64px); }
 /* Keep actions reachable; long copy scrolls within the pin/card. The middle scrolls last. */
 .focus-center .next-action:not(:has(input)) { max-height: none; }
 .focus-center .focus-card-slot { flex: none; max-height: max(150px, 30dvh); }

@@ -106,7 +106,7 @@ describe("timer settings content", () => {
   it.each(["off", "cycle", "always"] as const)("offers all three auto-run choices and marks %s selected", (autoRun) => {
     settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, autoRun } });
     const html = renderToStaticMarkup(<TimerTab />);
-    const autoRunSection = html.split("<h3>Auto-run</h3>")[1].split("<h3>Timer style</h3>")[0];
+    const autoRunSection = html.split('<h2 class="card-title">Auto-run</h2>')[1].split('<h2 class="card-title">Timer style</h2>')[0];
     expect(autoRunSection).toContain('<div class="segmented" role="group">');
     expect(autoRunSection).not.toContain('class="choice"');
     const labels = { off: "Off: wait for me", cycle: "Run one full cycle", always: "Keep going" };

@@ -189,10 +189,10 @@ describe.skipIf(!chromePath || process.env.AMBIENT_BROWSER !== "1")("job 23 in t
     })()`)).toBe(true);
     await buttonText("Ambient");
     await click('[data-panel="tasks"]');
-    await click('[aria-label="Estimate for Read four chapters"]');
+    await click('[aria-label*="stimate for Read four chapters"]');
     await input('[aria-label="Custom estimate in minutes"]', "240");
     await evaluate("document.querySelector('.tasks-custom-eta').requestSubmit()");
-    await waitFor("document.querySelector('[aria-label=\"Estimate for Read four chapters\"]').textContent === '240m'");
+    await waitFor("document.querySelector('[aria-label*=\"stimate for Read four chapters\"]').textContent === '240m'");
     await evaluate(`(async () => {
       const { settings, settingsUpdate } = await import('/src/state/settings.ts');
       const { timer, timerActions } = await import('/src/state/timer.ts');

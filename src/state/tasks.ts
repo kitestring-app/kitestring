@@ -28,9 +28,20 @@ export function leafAllowances(all: Task[]): Task[] {
     return rest;
   });
 }
+/** Subtasks go one level deep. A subtask whose parent is gone or is itself a subtask would never be shown. */
+function visibleRows(rows: Task[]): Task[] {
+  const seen = new Set<string>();
+  const all = rows.filter(t => !seen.has(t.id) && seen.add(t.id));
+  const top = new Set(all.filter(t => !t.parentId).map(t => t.id));
+  return all.map(t => {
+    if (!t.parentId || top.has(t.parentId)) return t;
+    const { parentId: _lost, ...rest } = t;
+    return rest;
+  });
+}
 export const tasks = createStore<Task[]>("tasks", [], (stored) =>
   Array.isArray(stored)
-    ? leafAllowances((stored as Task[]).filter((t) => t && typeof t.id === "string" && typeof t.title === "string").map((t) => (t.color && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color) ? { ...t, color: undefined } : t)))
+    ? leafAllowances(visibleRows((stored as Task[]).filter((t) => t && typeof t.id === "string" && typeof t.title === "string").map((t) => (t.color && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color) ? { ...t, color: undefined } : t))))
     : [],
 );
 
@@ -109,9 +120,39 @@ export function toggleTask(id: string) {
   }
 }
 
-export function deleteTask(id: string) {
+/** Remove rows and return a function that puts them back where they were, keeping any edits made since. */
+function removeTasks(gone: (t: Task, all: Task[]) => boolean): (() => void) | undefined {
   purposefulAction();
-  tasks.set((all) => all.filter((t) => t.id !== id && t.parentId !== id));
+  const before = tasks.get();
+  const removed = before.filter((t) => gone(t, before));
+  if (!removed.length) return undefined;
+  const ids = new Set(removed.map((t) => t.id));
+  tasks.set((all) => all.filter((t) => !ids.has(t.id)));
+  const wasOpen = new Set(before.filter((t) => !t.done).map((t) => t.id));
+  const putBack = () => tasks.set((all) => {
+    const next = [...all];
+    for (const task of removed) {
+      // Its parent may have been deleted since, and a subtask never stands alone.
+      if (next.some((t) => t.id === task.id) || (task.parentId && !next.some((t) => t.id === task.parentId))) continue;
+      const index = before.indexOf(task);
+      const previous = before.slice(0, index).findLast((t) => next.some((n) => n.id === t.id));
+      next.splice(previous ? next.findIndex((t) => t.id === previous.id) + 1 : 0, 0, task);
+    }
+    return leafAllowances(next);
+  });
+  return () => {
+    putBack();
+    // Finishing the other subtasks meanwhile finished the parent. With open work back under it, it is open again.
+    for (const parent of tasks.get().filter((t) => t.done && !ids.has(t.id) && wasOpen.has(t.id))) {
+      if (!removed.some((t) => t.parentId === parent.id && !t.done)) continue;
+      updateTask(parent.id, { done: false });
+      unlogTaskDone(parent.id);
+    }
+  };
+}
+
+export function deleteTask(id: string) {
+  return removeTasks((t) => t.id === id || t.parentId === id);
 }
 
 export function duplicateTask(id: string) {
@@ -135,11 +176,7 @@ export function moveTask(id: string, dir: -1 | 1) {
 }
 
 export function clearDone() {
-  purposefulAction();
-  tasks.set((all) => {
-    const doneParents = new Set(all.filter((t) => t.done && !t.parentId).map((t) => t.id));
-    return all.filter((t) => !t.done && !(t.parentId && doneParents.has(t.parentId)));
-  });
+  return removeTasks((t, all) => t.done || !!all.find((p) => p.id === t.parentId)?.done);
 }
 
 /** Insert a sibling directly below a row, keeping a parent's children together. */

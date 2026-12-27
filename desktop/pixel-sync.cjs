@@ -22,7 +22,6 @@
 // the desk was closed is told apart from the pause that quitting makes. It also keeps `worth`: the
 // minutes the current block adds to the desk in full, however it leaves and rejoins the desk.
 const http = require('node:http');
-const path = require('node:path');
 const nodeFs = require('node:fs');
 
 const MIN = 60_000;
@@ -530,7 +529,5 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
 }
 
 const validPixelStatus = value => ['off', 'waiting', 'connected'].includes(value);
-/** Until the user chooses: on when Quillperch is on this Mac. A throwaway profile never finds the real desk by itself. */
-const onByDefault = ({ file, chosen, throwaway, exists = nodeFs.existsSync }) => (chosen || !throwaway) && exists(path.dirname(file));
 
-module.exports = { onByDefault, readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };
+module.exports = { readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };

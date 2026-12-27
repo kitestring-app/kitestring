@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const mini = process.argv.includes('--mini-timer');
 const validAttentionCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 3 && value.action === 'answerAttention' && ['continue', 'stop', 'dismiss'].includes(value.choice) && typeof value.segId === 'string' && value.segId.length > 0 && value.segId.length <= 128;
-const validTimerCommand = value => validAttentionCommand(value) || (typeof value === 'string' ? ['toggle', 'pause', 'reset', 'skip', 'stop', 'stopSound', 'stopAndPause', 'beginEndHold', 'cancelEndHold'].includes(value) : !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.action === 'endHardSession' && typeof value.reason === 'string' && value.reason.length <= 500);
+const validTimerCommand = value => validAttentionCommand(value) || (typeof value === 'string' ? ['toggle', 'pause', 'reset', 'skip', 'undo', 'stop', 'stopSound', 'stopAndPause', 'beginEndHold', 'cancelEndHold'].includes(value) : !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.action === 'endHardSession' && typeof value.reason === 'string' && value.reason.length <= 500);
 // Mirrors validCommand in control.cjs, which is the check of record; a sandboxed preload cannot load it.
 const minutes = v => Number.isInteger(v) && v >= 1 && v <= 600;
 const controlFields = {
@@ -35,7 +35,10 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   onAudioLevels: (callback) => subscribe('desktop:audio-levels', callback),
   floatTimer: (open) => open === false ? floatTimer(false) : Promise.resolve(false),
   showMain: () => ipcRenderer.send('desktop:show-main'),
-  resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
+  onIslandSide: (callback) => subscribe('desktop:island-side', callback),
+  dragIsland: (phase, x, y) => { if (['start', 'move', 'end'].includes(phase) && Number.isFinite(x) && Number.isFinite(y)) ipcRenderer.send('desktop:island-drag', { phase, x, y }); },
+  resizeIsland: (width, height, rest) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height),
+    ...(Number.isFinite(rest?.width) && Number.isFinite(rest?.height) ? { rest: { width: Math.ceil(rest.width), height: Math.ceil(rest.height) } } : {}) }); },
   timerControl: (action) => { if (validTimerCommand(action) || action === 'endSession') return ipcRenderer.invoke('desktop:timer-control', action); return Promise.resolve({ ok: false, reason: 'invalid-command' }); },
 } : {
   platform: process.platform,

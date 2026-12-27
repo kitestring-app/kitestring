@@ -178,8 +178,8 @@ export async function connectControl() {
   return () => off.forEach(fn => fn());
 }
 
-/** Mac app only, and only for this Mac: never synced, exported or imported. null until the user chooses; the main process
- *  then turns it on if Quillperch is on this Mac. */
+/** Mac app only, and only for this Mac: never synced, exported or imported. null, which means off,
+ *  until the user chooses. */
 export const pixelSync = createStore<{ enabled: boolean | null }>("pixelSync", { enabled: null }, stored => {
   const enabled = (stored as { enabled?: unknown } | null)?.enabled;
   return { enabled: typeof enabled === "boolean" ? enabled : null };

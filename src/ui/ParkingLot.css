@@ -1,6 +1,8 @@
 .park-capture { width: min(460px, 90vw); margin: 12px auto 0; }
 .park-capture:empty { display: none; }
-.park-capture input { width: 100%; }
+.park-capture form { display: flex; align-items: center; gap: 6px; }
+.park-capture input { flex: 1 1 0; min-width: 0; }
+.park-capture .btn { flex: none; }
 .park-confirm { display: inline-block; animation: parked-fade 1.8s ease forwards; }
 @keyframes parked-fade { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
 .park-chip { margin-top: 10px; }

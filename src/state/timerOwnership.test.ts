@@ -284,3 +284,35 @@ it("CLI reads the owner and controls the actual timer without toggling on repeat
   expect(await send("start")).toMatchObject({ timer: { hardLocked: true } });
   for (const action of ["pause", "stop", "skip"]) expect(await send(action)).toMatchObject({ ok: false, reason: "hard-mode" });
 });
+
+it("shares Undo with other windows, and a follower's Undo runs once on the owner", async () => {
+  const { timerUndo } = await import("./timerUndo"), { stats } = await import("./stats");
+  // As a follower: it hears the offer, and pressing Undo only sends a guarded request.
+  const idle = { ...m.INITIAL_TIMER, segId: "after-reset" };
+  Channel.all[0].receive({ type: "write", entries: [["timer", idle]] });
+  const offer = { segId: "after-reset", message: "Focus reset.", until: Date.now() + 5000 };
+  commandChannel().receive({ type: "timer-undo", offer });
+  expect(timerUndo.get()).toEqual(offer);
+  commandChannel().receive({ type: "timer-undo", offer: { segId: 1 } });
+  expect(timerUndo.get()).toBeNull();
+  m.timerActions.undo(); await m.flushReadyStores(); await Promise.resolve();
+  expect(m.timer.get()).toEqual(idle);
+  const stale = commandChannel().postMessage.mock.calls.find(([message]) => message.type === "timer-request")![0];
+  expect(stale.request).toMatchObject({ kind: "control", action: "undo" });
+  commandChannel().receive({ type: "timer-result", id: stale.id, result: { ok: true } });
+
+  // As the owner: a new owner has nothing to undo, then two followers press Undo for the same reset.
+  commandChannel().receive({ type: "timer-undo", offer });
+  await m.acquireTimerOwnership();
+  expect(timerUndo.get()).toBeNull();
+  m.settingsUpdate("timer", { hardMode: false });
+  m.timer.set({ ...m.INITIAL_TIMER, segId: "block", startedAt: Date.now() - 60_000, frozen: true, frozenTotal: 600_000 });
+  m.timerActions.reset();
+  expect(commandChannel().postMessage).toHaveBeenCalledWith({ type: "timer-undo", offer: { segId: m.timer.get().segId, message: "Focus reset.", until: Date.now() + 5000 } });
+  const request = { kind: "control", expected: m.recoveryCommand(), action: "undo", args: [], noticeId: null };
+  commandChannel().receive({ type: "timer-request", id: "first", request });
+  commandChannel().receive({ type: "timer-request", id: "second", request });
+  await m.flushReadyStores();
+  expect(m.timer.get()).toMatchObject({ segId: "block", elapsedBefore: 60_000, creditedUpTo: 60_000, startedAt: Date.now() });
+  expect(stats.get().chunks.map(chunk => chunk.ms)).toEqual([60_000]);
+});

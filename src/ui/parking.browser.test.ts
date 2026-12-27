@@ -104,14 +104,14 @@ describe.skipIf(!chromePath || process.env.PARKING_BROWSER !== "1")("parking lot
     })()`);
     await waitFor('document.querySelector("button[aria-label^=Pause]")');
     const before = await evaluate(`import('/src/state/timer.ts').then(({timer}) => ({ segId: timer.get().segId, startedAt: timer.get().startedAt }))`);
-    await evaluate(`document.querySelector('button[aria-label^=Reset]').focus()`);
+    await evaluate(`document.querySelector('button[aria-label="More controls"]').focus()`);
     await key("p", "KeyP", 80);
     await waitFor('document.activeElement?.id === "park-thought"');
     await send("Input.insertText", { text: "Read this after focus" });
     writeFileSync(join(shots, "parking-capture.png"), Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
     await key("Enter", "Enter", 13);
     expect(await evaluate('document.querySelector("#park-thought")')).toBeNull();
-    expect(await evaluate('document.activeElement?.getAttribute("aria-label")')).toBe("Reset this session · R");
+    expect(await evaluate('document.activeElement?.getAttribute("aria-label")')).toBe("More controls");
     expect(await evaluate('document.body.textContent')).toContain("Parked");
     expect(await evaluate('document.body.textContent')).toContain("1 parked");
     expect(await evaluate('document.body.textContent')).not.toContain("Read this after focus");

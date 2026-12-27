@@ -77,6 +77,9 @@ test('timer menus describe focus, every break type, pause state and ringing cons
     assert.equal(nativeMenu[0].accelerator, 'Command+.');
     assert.equal(nativeMenu[0].registerAccelerator, false);
   }
+  const idle = { segment: 'focus', running: false, hasProgress: false, ringing: false, sounding: false };
+  assert.equal(validTimerState({ ...idle, undoable: true }), true);
+  assert.equal(validTimerState({ ...idle, undoable: 'yes' }), false);
   for (const value of [null, {}, [], { segment: 'other', running: true, hasProgress: true, ringing: true, sounding: true }]) assert.ok(!validTimerState(value));
 });
 
