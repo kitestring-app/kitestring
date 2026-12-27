@@ -22,6 +22,10 @@ export interface Task {
   source?: TaskSource;
 }
 export interface TaskSource { app: "todoist" | "reminders"; id: string; sent?: true }
+export const isTaskSource = (value: unknown): value is TaskSource => {
+  const v = value as Partial<TaskSource> | null | undefined;
+  return !!v && typeof v === "object" && (v.app === "todoist" || v.app === "reminders") && typeof v.id === "string" && v.id.length <= 200 && (v.sent === undefined || v.sent === true);
+};
 
 /** A task that gains children stops carrying its own allowance. */
 export function leafAllowances(all: Task[]): Task[] {

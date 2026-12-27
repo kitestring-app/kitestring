@@ -14,6 +14,9 @@ function explain(error) {
   return error.slack ? `Slack answered: ${error.slack}.` : 'Could not reach Slack.';
 }
 
+/** A snooze that now ends at another time was changed by the person, so it is theirs. Slack's clock may differ a little from ours. */
+const oursStill = (dnd, end) => dnd.snooze_enabled === true && end !== null && Math.abs(dnd.snooze_endtime - end) <= 30;
+
 async function call(send, token, method, body) {
   let response, data;
   try {
@@ -36,7 +39,7 @@ async function checkToken(token, send = globalThis.fetch) {
 }
 
 function createSlack({ settings, token, status, fetch: send = globalThis.fetch, now = Date.now }) {
-  let mine = null; // { text, snoozed } while our own status or snooze is up.
+  let mine = null; // { text, snooze } while our own status or snooze is up; `snooze` is when ours ends, in seconds.
   let wanted = null, applied = null, running = false, busy = Promise.resolve();
   const say = (ok, message) => status({ ok, at: now(), message });
 
@@ -44,7 +47,7 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     const key = token();
     if (!key) return;
     const api = (method, body) => call(send, key, method, body), end = until ?? now() + OPEN_ENDED, kept = [];
-    const next = { text: mine?.text ?? null, snoozed: mine?.snoozed ?? false };
+    const next = { text: mine?.text ?? null, snooze: mine?.snooze ?? null };
     if (wantsStatus) {
       const { profile = {} } = (await api('users.profile.get')).data;
       // Ours from before a crash counts as ours.
@@ -57,12 +60,14 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
       }
     }
     if (wantsSnooze) {
-      const dnd = next.snoozed ? null : (await api('dnd.info')).data;
-      if (dnd?.snooze_enabled) kept.push('snooze');
+      const dnd = (await api('dnd.info')).data;
+      if (dnd.snooze_enabled && !oursStill(dnd, next.snooze)) { kept.push('snooze'); next.snooze = null; }
       else {
-        next.snoozed = true;
+        const minutes = Math.max(1, Math.ceil((end - now()) / 60_000));
+        next.snooze = Math.round(now() / 1000) + minutes * 60;
         mine = { ...next };
-        await api('dnd.setSnooze', { num_minutes: String(Math.max(1, Math.ceil((end - now()) / 60_000))) });
+        const set = (await api('dnd.setSnooze', { num_minutes: String(minutes) })).data;
+        if (Number.isFinite(set.snooze_endtime)) next.snooze = set.snooze_endtime;
       }
     }
     mine = next;
@@ -73,12 +78,12 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     mine = null;
     if (!key || !was) return;
     const api = (method, body) => call(send, key, method, body);
-    if (was.snoozed) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
+    if (was.snooze !== null && oursStill((await api('dnd.info')).data, was.snooze)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
     if (was.text !== null) {
       const { profile = {} } = (await api('users.profile.get')).data;
       if (profile.status_text === was.text) await api('users.profile.set', { profile: { status_text: '', status_emoji: '', status_expiration: 0 } });
     }
-    if (was.snoozed || was.text !== null) say(true, 'Cleared.');
+    if (was.snooze !== null || was.text !== null) say(true, 'Cleared.');
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   async function settle() {
@@ -87,7 +92,7 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
       const next = wanted;
       try {
         // Something switched off mid-block comes down before the rest goes up again.
-        if (!next || (mine && ((mine.text !== null && !next.wantsStatus) || (mine.snoozed && !next.wantsSnooze)))) await lower();
+        if (!next || (mine && ((mine.text !== null && !next.wantsStatus) || (mine.snooze !== null && !next.wantsSnooze)))) await lower();
         if (next) await raise(next);
       } catch (error) { say(false, explain(error)); }
       applied = next; // One try per change. What is up ends by itself.

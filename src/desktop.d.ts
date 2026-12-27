@@ -82,7 +82,7 @@ declare global {
     focus: boolean; focusOn: string; focusOff: string;
     calendar: boolean; calendarName: string; calendarNames: boolean;
     slack: boolean; slackStatus: boolean; slackDnd: boolean; slackText: string;
-    reminders: boolean; /** Tick an imported task off where it came from once it is done here. */ tasksDone: boolean;
+    reminders: boolean; /** Tick an imported task off where it came from once it is done here. */ todoistDone: boolean; remindersDone: boolean;
   }
   interface ConnectionResult { ok: boolean; at: number; message: string }
   /** What the main process may show. Addresses and tokens never come back to the page. */

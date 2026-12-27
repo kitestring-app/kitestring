@@ -13,7 +13,7 @@ const DEFAULTS = Object.freeze({
   focus: false, focusOn: '', focusOff: '',
   calendar: false, calendarName: '', calendarNames: true,
   slack: false, slackStatus: true, slackDnd: true, slackText: 'Focusing',
-  reminders: false, tasksDone: true,
+  reminders: false, todoistDone: true, remindersDone: true,
 });
 const NAMES = new Set(['focusOn', 'focusOff', 'calendarName']);
 const statusText = v => typeof v === 'string' && v.length <= 100 && v.trim().length > 0 && !/\p{Cc}/u.test(v); // Slack takes at most 100.

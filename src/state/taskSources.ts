@@ -1,5 +1,5 @@
-import { canWriteClockStore } from "../lib/store";
-import { addTask, tasks, type Task, type TaskSource } from "./tasks";
+import { canWriteClockStore, createStore } from "../lib/store";
+import { addTask, isTaskSource, tasks, type Task, type TaskSource } from "./tasks";
 import { timerHydrationReady } from "./timer";
 
 // Tasks brought in from Todoist and Apple Reminders. Finishing one here ticks it off there; nothing else goes back.
@@ -16,6 +16,11 @@ export function importTasks(app: TaskSource["app"], found: readonly Found[]) {
   for (const { id, title } of notImported(app, found, tasks.get())) addTask({ title, source: { app, id } });
 }
 
+type Finished = { task: string; source: TaskSource };
+/** Ticks the other app has not heard of yet. Kept apart from the list, and saved on this device only, so clearing finished tasks or quitting does not lose one. */
+export const finishedElsewhere = createStore<Finished[]>("taskSourcesDone", [], value => Array.isArray(value)
+  ? value.filter((row): row is Finished => typeof row?.task === "string" && isTaskSource(row.source)) : []);
+
 const SETTLE = 10_000; // Time to take back a wrong tick before the other app hears of it.
 const RETRY = 5 * 60_000;
 
@@ -25,32 +30,34 @@ export async function connectTaskSources() {
   if (!bridge?.connectionAction || bridge.mini) return () => {};
   await timerHydrationReady;
   while (!canWriteClockStore("timer")) await new Promise(resolve => setTimeout(resolve, 100));
-  // Kept apart from the list, so clearing finished tasks right after a tick does not lose it.
-  const waiting = new Map<string, { task: string; source: TaskSource }>();
+  await finishedElsewhere.ready;
   let timer: ReturnType<typeof setTimeout> | undefined, sending = false;
   const later = (ms: number) => { timer ??= setTimeout(() => { timer = undefined; void send(); }, ms); };
+  const heard = (task: string) => finishedElsewhere.set(all => all.filter(row => row.task !== task));
   const notice = () => {
-    let fresh = false;
-    for (const t of tasks.get()) if (t.done && t.source && !t.source.sent && !waiting.has(t.id)) { waiting.set(t.id, { task: t.id, source: t.source }); fresh = true; }
-    if (fresh && !sending) { clearTimeout(timer); timer = undefined; later(SETTLE); }
+    const waiting = new Set(finishedElsewhere.get().map(row => row.task));
+    const fresh = tasks.get().flatMap(t => t.done && t.source && !t.source.sent && !waiting.has(t.id) ? [{ task: t.id, source: t.source }] : []);
+    if (!fresh.length) return;
+    finishedElsewhere.set(all => [...all, ...fresh]);
+    if (!sending) { clearTimeout(timer); timer = undefined; later(SETTLE); }
   };
   async function send() {
     sending = true;
     let failed = false;
-    const batch = [...waiting.values()];
-    for (const { task, source } of batch) {
+    for (const { task, source } of finishedElsewhere.get()) {
       const now = tasks.get().find(t => t.id === task);
-      if (now && (!now.done || now.source?.sent)) { waiting.delete(task); continue; }
+      if (now && (!now.done || now.source?.sent)) { heard(task); continue; }
       const result = await bridge!.connectionAction!(source.app === "todoist" ? "todoist-done" : "reminders-done", source.id).catch(() => null);
       if (!result?.state) { failed = true; continue; }
-      waiting.delete(task);
       if (result.state === "sent") tasks.set(all => all.map(t => t.id === task && t.source ? { ...t, source: { ...t.source, sent: true as const } } : t));
+      heard(task);
     }
     sending = false;
     if (failed) later(RETRY);
-    else if (waiting.size) later(SETTLE); // Ticked while the others were on their way.
+    else if (finishedElsewhere.get().length) later(SETTLE); // Ticked while the others were on their way.
   }
   const off = tasks.subscribe(notice);
   notice();
+  if (finishedElsewhere.get().length) later(SETTLE); // Left over from last time.
   return () => { off(); clearTimeout(timer); };
 }

@@ -5,7 +5,7 @@ const { API, LISTS, OPEN_REMINDERS, COMPLETE, createTaskSources } = require('../
 
 const TOKEN = 'a1'.repeat(20);
 function fixture({ replies = [], token = TOKEN, choices = {}, tool } = {}) {
-  const f = { calls: [], ran: [], choices: { tasksDone: true, reminders: true, ...choices } };
+  const f = { calls: [], ran: [], choices: { todoistDone: true, remindersDone: true, reminders: true, ...choices } };
   f.it = createTaskSources({ settings: () => f.choices, token: () => token,
     fetch: async (url, init) => { assert.equal(init.headers.Authorization, `Bearer ${TOKEN}`); f.calls.push(`${init.method} ${url}`); const r = replies.shift(); if (r === 'down') throw new Error('down'); return typeof r === 'number' ? new Response(null, { status: r }) : Response.json(r); },
     run: async (file, args) => { f.ran.push(args.slice(4)); const r = tool?.(args); if (r instanceof Error) throw r; return r ?? 'ok'; } });
@@ -31,8 +31,11 @@ test('closes a finished task once, and knows when to stop trying', async () => {
   assert.equal((await f.act('todoist-done', 'later')).state, undefined);
   assert.equal((await f.act('todoist-done', '../projects/1')).state, 'sent');
   assert.equal(f.calls.length, 3, 'an odd id never reaches the address');
-  f.choices.tasksDone = false;
+  f.choices.todoistDone = false;
   assert.equal((await f.act('todoist-done', '6X7')).state, 'off');
+  assert.equal((await f.act('reminders-done', 'x-apple-reminder://A-1')).state, 'sent', 'each app has its own switch');
+  f.choices.remindersDone = false;
+  assert.equal((await f.act('reminders-done', 'x-apple-reminder://A-1')).state, 'off');
   assert.equal((await fixture({ token: null }).act('todoist-done', '6X7')).state, 'off');
 });
 

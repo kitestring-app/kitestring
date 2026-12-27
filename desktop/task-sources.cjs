@@ -55,7 +55,7 @@ function createTaskSources({ settings, token, fetch: send, run = runTool }) {
   const safely = action => async value => { try { return await action(value); } catch (error) { return { ok: false, message: error.message }; } };
   /** `state`: sent (done, or no longer there), off (not wanted), or absent (worth another try). */
   const done = (on, action) => async id => {
-    if (!settings().tasksDone || !on()) return { ok: false, state: 'off' };
+    if (!on()) return { ok: false, state: 'off' };
     try { await action(id); return { ok: true, state: 'sent' }; }
     catch (error) { return error.status === 404 ? { ok: true, state: 'sent' } : { ok: false, message: error.message }; }
   };
@@ -67,7 +67,7 @@ function createTaskSources({ settings, token, fetch: send, run = runTool }) {
     }),
     actions: {
       'todoist-tasks': safely(async due => token() ? { ok: true, tasks: await todoistTasks(token(), due, send) } : { ok: false, message: 'Connect Todoist first.' }),
-      'todoist-done': done(() => !!token(), async id => {
+      'todoist-done': done(() => settings().todoistDone && !!token(), async id => {
         if (!/^[\w-]{1,64}$/.test(id)) throw Object.assign(new Error('unknown task'), { status: 404 });
         await todoist(send ?? globalThis.fetch, token(), `${API}/${id}/close`, 'POST');
       }),
@@ -77,7 +77,7 @@ function createTaskSources({ settings, token, fetch: send, run = runTool }) {
         const rows = JSON.parse(await reminders(OPEN_REMINDERS, list));
         return rows ? { ok: true, tasks: rows.flatMap(([id, title]) => row(id, title)).slice(0, MAX_TASKS) } : { ok: false, message: `There is no longer exactly one list called “${list}”.` };
       }),
-      'reminders-done': done(() => settings().reminders, async id => {
+      'reminders-done': done(() => settings().remindersDone && settings().reminders, async id => {
         if (!/^x-apple-reminder:\/\/[\w-]{1,100}$/.test(id)) throw Object.assign(new Error('unknown reminder'), { status: 404 });
         await reminders(COMPLETE, id);
       }),

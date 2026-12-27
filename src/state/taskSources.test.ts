@@ -62,3 +62,25 @@ it("tries again later when the other app cannot be reached", async () => {
   expect(act).toHaveBeenCalledTimes(2);
   expect(s.tasks.get()[0].source).toEqual({ app: "todoist", id: "1", sent: true });
 });
+
+it("remembers an unsent tick after the task is cleared and the app restarts", async () => {
+  const s = await setup();
+  act.mockResolvedValue({ ok: false, message: "down" });
+  s.toggleTask(s.id("Essay"));
+  s.clearDone();
+  await vi.advanceTimersByTimeAsync(11_000);
+  expect(act).toHaveBeenCalledTimes(1);
+  const { flushAll } = await import("../lib/store"), db = await import("../lib/db");
+  await flushAll();
+  const saved = await db.dbGet("taskSourcesDone");
+  expect(saved).toMatchObject([{ source: { app: "todoist", id: "1" } }]);
+
+  vi.clearAllTimers(); vi.resetModules(); act.mockReset().mockResolvedValue({ ok: true, state: "sent" });
+  await (await import("../lib/db")).dbSet("taskSourcesDone", saved);
+  const t = await import("./timer"), sources = await import("./taskSources");
+  await t.timerHydrationReady; t.startTicker();
+  await sources.connectTaskSources();
+  await vi.advanceTimersByTimeAsync(11_000);
+  expect(act.mock.calls).toEqual([["todoist-done", "1"]]);
+  expect(sources.finishedElsewhere.get()).toEqual([]);
+});

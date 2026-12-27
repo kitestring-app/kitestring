@@ -16,8 +16,8 @@ function slack({ profile = { status_text: '', status_emoji: '' }, snooze = false
     if (s.fail[method]) return answer({ ok: false, error: s.fail[method] });
     if (method === 'users.profile.get') return answer({ ok: true, profile: s.profile });
     if (method === 'users.profile.set') s.profile = body.profile;
-    if (method === 'dnd.info') return answer({ ok: true, snooze_enabled: s.snooze !== false });
-    if (method === 'dnd.setSnooze') s.snooze = Number(body.num_minutes);
+    if (method === 'dnd.info') return answer({ ok: true, snooze_enabled: s.snooze !== false, ...(s.snooze !== false && { snooze_endtime: T / 1000 + s.snooze * 60 }) });
+    if (method === 'dnd.setSnooze') { s.snooze = Number(body.num_minutes); return answer({ ok: true, snooze_enabled: true, snooze_endtime: T / 1000 + s.snooze * 60 }); }
     if (method === 'dnd.endSnooze') s.snooze = false;
     return answer({ ok: true, team: 'Acme' });
   };
@@ -56,6 +56,19 @@ test('never touches a status or snooze the person set', async () => {
   g.slack.profile = { status_text: 'In a call', status_emoji: ':phone:' }; // Changed by hand, mid-block.
   await g.it.stop();
   assert.equal(g.slack.profile.status_text, 'In a call');
+  const h = fixture();
+  await h.focus();
+  h.slack.snooze = 120; // Extended by hand, mid-block.
+  await h.focus({ endsAt: T + 30 * MIN });
+  assert.equal(h.slack.snooze, 120, 'a longer block does not shorten it');
+  await h.it.stop();
+  assert.equal(h.slack.snooze, 120);
+  const k = fixture();
+  await k.focus();
+  k.slack.snooze = 120;
+  await k.it.stop();
+  assert.equal(k.slack.snooze, 120);
+  assert.equal(k.slack.calls.includes('dnd.endSnooze'), false);
 });
 
 test('does nothing while off, in a break or without a token, and follows a switch mid-block', async () => {

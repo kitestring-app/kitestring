@@ -261,7 +261,7 @@ function TodoistCard({ value, change, connected }: Connection & { connected: boo
           </select>
         </div>
         <TaskPicker key={due} app="todoist" load={() => act("todoist-tasks", due)} />
-        {value && <Toggle title="Tick finished tasks off in Todoist too" help={SEND_BACK} checked={value.tasksDone} onChange={tasksDone => void change({ tasksDone })} />}
+        {value && <Toggle title="Tick finished tasks off in Todoist too" help={SEND_BACK} checked={value.todoistDone} onChange={todoistDone => void change({ todoistDone })} />}
         <div className="row"><button type="button" className="btn small" disabled={busy} onClick={() => void save("")}>Disconnect</button></div>
       </> : <form onSubmit={e => { e.preventDefault(); void save(draft); }}>
         <p className="help">Bring tasks in from Todoist. There, open Settings, then Integrations, then Developer, and copy your API token.</p>
@@ -286,7 +286,7 @@ function RemindersCard({ value, change }: Connection) {
         <NamePicker label="List" value={list} items={items} none="Choose a list" onChange={setList} />
         {again}
         {list && <TaskPicker key={list} app="reminders" load={() => act("reminders-tasks", list)} />}
-        <Toggle title="Tick finished tasks off in Reminders too" help={SEND_BACK} checked={value.tasksDone} onChange={tasksDone => void change({ tasksDone })} />
+        <Toggle title="Tick finished tasks off in Reminders too" help={SEND_BACK} checked={value.remindersDone} onChange={remindersDone => void change({ remindersDone })} />
       </>}
     </div>
   );

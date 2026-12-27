@@ -1,5 +1,5 @@
 import { preserveTaskAllowances, validTaskAllowances } from "./taskAllowance";
-import { tasks } from "../state/tasks";
+import { isTaskSource, tasks } from "../state/tasks";
 import type { Task } from "../state/tasks";
 import { isRecoveryBoundary, isSessionContext } from "../state/recoveryPolicy";
 import { withSyncPaused } from "./sync";
@@ -47,6 +47,7 @@ export const STORE_CLASS = {
   windowEvents: { class: "device", section: "device" },
   menuBarText: { class: "device", section: "device" },
   pixelSync: { class: "internal", section: null }, // An imported file must not connect this Mac to another app.
+  taskSourcesDone: { class: "internal", section: null }, // Only this Mac owes those apps an answer.
   customBgs: { class: "content", section: "images" },
   deviceCalmPreset: { class: "internal", section: null },
   clockPresence: { class: "internal", section: null },
@@ -83,7 +84,6 @@ const LONGEST_RUN = 366 * DAY;
 const TITLE_LIMIT = 10_000;
 const EPOCH_MAX = Date.UTC(2100, 0, 1);
 
-const isTaskSource = (v: unknown) => isObj(v) && (v.app === "todoist" || v.app === "reminders") && isStr(v.id, 200) && optional(v.sent, x => x === true);
 function checkTask(t: unknown): string | null {
   if (!isObj(t)) return "task is not an object";
   if (!isStr(t.id, 64) || !t.id) return "task id";
