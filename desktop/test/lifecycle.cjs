@@ -253,6 +253,7 @@ test('a kitestring link runs only once links are on, and open brings the window 
   assert.equal(nativeNotifications.length, told + 1);
   assert.equal(ipc.invoke('desktop:connections-set', { sender: window.webContents, senderFrame: { url: window.url } }, { links: true }), null);
   assert.equal(ipc.invoke('desktop:connections-set', event(), { links: true }).links, true);
+  ipc.emit('desktop:control-session', event(), { segId: 's', kind: 'focus', segment: 'focus', state: 'idle', totalMs: 1, endsAt: null, startedAt: null, bankedMs: 0, finished: [], hardLocked: false, mode: 'pomodoro', task: null });
   await follow('kitestring://open?view=notes');
   assert.equal(window.visible, true);
   assert.equal(window.sent, 'desktop:menu-command');
@@ -1218,8 +1219,10 @@ test('socket Quit and tray Quit wait for the same trusted renderer flush', async
   ipc.emit('desktop:flushed', { sender: window.webContents, senderFrame: { url: 'app://custom-pomodoro/' } }, request);
   ipc.emit('desktop:flushed', { sender: mini.webContents, senderFrame: mini.webContents.mainFrame }, request);
   ipc.emit('desktop:flushed', event(), request + 1);
+  await new Promise(resolve => setImmediate(resolve)); // Let an acknowledgement through, if one was wrongly taken.
   assert.equal(app.quitCalled, undefined);
   ipc.emit('desktop:flushed', event(), request);
+  await new Promise(resolve => setImmediate(resolve)); // Quit also waits for Do Not Disturb to go off.
   assert.equal(app.quitCalled, true);
   assert.equal(app.lastQuitPrevented, false);
   assert.equal(app.quitAttempts, 3);

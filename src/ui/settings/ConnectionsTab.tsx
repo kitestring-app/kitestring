@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "../../lib/store";
 import { calendarFile, focusEvents } from "../../lib/focusEvents";
 import { dayKey, rangeStart, stats, type Range } from "../../state/stats";
@@ -14,7 +14,7 @@ export function ConnectionsTab() {
     <>
       <h1>Connections</h1>
       <p className="lede">Link Kitestring to your other apps. Everything here is off until you turn it on.</p>
-      {mac && <LinksCard />}
+      {mac && <MacConnections />}
       <CalendarFileCard />
       <div className="card">
         <h2 className="card-title">Block websites during focus</h2>
@@ -53,15 +53,147 @@ const LINKS = [
   ["kitestring://open?view=tasks", "Show Kitestring"],
 ] as const;
 
-function LinksCard() {
-  const { value, error, change } = useConnections();
+type Connection = ReturnType<typeof useConnections>;
+function MacConnections() {
+  const saved = useConnections(), status = useConnectionStatus();
+  return <>
+    {saved.error && <p className="help" role="alert">{saved.error}</p>}
+    <LinksCard {...saved} />
+    {window.desktop!.connectionAction && <>
+      <FocusCard {...saved} last={status?.focus} />
+      <CalendarCard {...saved} last={status?.calendar} />
+      <WebhookCard {...saved} host={status?.webhookHost ?? null} last={status?.webhook} />
+    </>}
+  </>;
+}
+
+/** What each connection did last. Comes from the Mac app, which never sends an address or token back. */
+function useConnectionStatus() {
+  const [status, setStatus] = useState<DesktopConnectionStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    const off = window.desktop!.onConnectionStatus?.(setStatus);
+    window.desktop!.connectionStatus?.().then(value => { if (live && value) setStatus(value); }, () => {});
+    return () => { live = false; off?.(); };
+  }, []);
+  return status;
+}
+const act = async (name: DesktopConnectionAction, value?: string) =>
+  await window.desktop!.connectionAction!(name, value).catch(() => null) ?? { ok: false, message: "That didn’t work. Try again." };
+
+function LastResult({ last }: { last?: ConnectionResult | null }) {
+  return <p className="help" role="status">{last ? `${last.message} (${new Date(last.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}</p>;
+}
+
+/** Names from another app, read only when asked for, because macOS may want permission first. */
+function NamePicker({ label, value, items, none, onChange }: { label: string; value: string; items: string[]; none: string; onChange: (name: string) => void }) {
+  const id = useId();
+  return <div className="field-grid">
+    <label htmlFor={id}>{label}</label>
+    <select id={id} className="input" style={{ maxWidth: 240 }} value={value} onChange={e => onChange(e.target.value)}>
+      <option value="">{none}</option>
+      {[...new Set([...(value ? [value] : []), ...items])].map(name => <option key={name} value={name}>{name}</option>)}
+    </select>
+  </div>;
+}
+function useNames(action: "shortcuts" | "calendars", shown: boolean) {
+  const [items, setItems] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true); setMessage("");
+    const result = await act(action);
+    setBusy(false);
+    setItems(result.items ?? []);
+    if (!result.ok || result.message) setMessage(result.message ?? "");
+    else if (!result.items?.length) setMessage(action === "shortcuts" ? "No shortcuts yet. Make one in the Shortcuts app first." : "Calendar has no calendar that can be changed.");
+  };
+  useEffect(() => { if (shown) void load(); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const again: ReactNode = <div className="row connection-list"><button type="button" className="btn small" disabled={busy} onClick={() => void load()}>{busy ? "Looking…" : "Refresh list"}</button><span className="help" role="status">{message}</span></div>;
+  return { items, again };
+}
+
+function FocusCard({ value, change, last }: Connection & { last?: ConnectionResult | null }) {
+  const { items, again } = useNames("shortcuts", value?.focus ?? false);
+  return (
+    <div className="card">
+      <h2 className="card-title">Do Not Disturb</h2>
+      <Toggle title="Run a shortcut when focus starts and stops" help="macOS lets only Shortcuts switch a Focus on or off, so Kitestring runs two shortcuts of yours." checked={value?.focus ?? false} disabled={!value} onChange={focus => void change({ focus })} />
+      {value?.focus && <>
+        <p className="help">In Shortcuts, make one with the action “Set Focus”: turn Do Not Disturb on until turned off. Make a second that turns it off. Then choose them here.</p>
+        <NamePicker label="When focus starts" value={value.focusOn} items={items} none="Nothing" onChange={focusOn => void change({ focusOn })} />
+        <NamePicker label="When it stops" value={value.focusOff} items={items} none="Nothing" onChange={focusOff => void change({ focusOff })} />
+        {again}
+        {value.focusOn && !value.focusOff && <p className="help" role="alert">Choose the second one too, or Do Not Disturb will stay on.</p>}
+        <p className="help">The second also runs when you pause, take a break or quit.</p>
+        <LastResult last={last} />
+      </>}
+    </div>
+  );
+}
+
+function CalendarCard({ value, change, last }: Connection & { last?: ConnectionResult | null }) {
+  const { items, again } = useNames("calendars", value?.calendar ?? false);
+  return (
+    <div className="card">
+      <h2 className="card-title">Calendar</h2>
+      <Toggle title="Add finished focus blocks to Calendar" help="Uses the Calendar app on this Mac. A Google calendar works too, once it is added there." checked={value?.calendar ?? false} disabled={!value} onChange={calendar => void change({ calendar })} />
+      {value?.calendar && <>
+        <NamePicker label="Add them to" value={value.calendarName} items={items} none="Choose a calendar" onChange={calendarName => void change({ calendarName })} />
+        {again}
+        <Toggle title="Include task names in events" checked={value.calendarNames} onChange={calendarNames => void change({ calendarNames })} />
+        <p className="help">macOS asks once if Kitestring may control Calendar. A calendar that syncs or is shared passes these events on.</p>
+        <LastResult last={last} />
+      </>}
+    </div>
+  );
+}
+
+function WebhookCard({ value, change, host, last }: Connection & { host: string | null; last?: ConnectionResult | null }) {
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (name: DesktopConnectionAction, url?: string) => {
+    setBusy(true); setMessage("");
+    const result = await act(name, url);
+    setBusy(false);
+    if (!result.ok && name === "webhook-url") setMessage(result.message ?? "");
+    return result.ok;
+  };
+  return (
+    <div className="card">
+      <h2 className="card-title">Webhook</h2>
+      <p className="help">Tell another service when a block ends, such as Zapier, Make or Home Assistant. Kitestring sends a small JSON message to the address you give.</p>
+      {host ? <>
+        <Toggle title={`Send finished blocks to ${host}`} help="Focus blocks and breaks that ran to the end." checked={value?.webhook ?? false} disabled={!value} onChange={webhook => void change({ webhook })} />
+        {value && <>
+          <Toggle title="Also send starts, pauses and stops" checked={value.webhookAll} onChange={webhookAll => void change({ webhookAll })} />
+          <Toggle title="Include the task and pinned action" checked={value.webhookNames} onChange={webhookNames => void change({ webhookNames })} />
+        </>}
+        <div className="row">
+          <button type="button" className="btn small" disabled={busy} onClick={() => void run("webhook-test")}>Send a test</button>
+          <button type="button" className="btn small" disabled={busy} onClick={() => void run("webhook-url", "").then(ok => { if (ok) void change({ webhook: false }); })}>Remove address</button>
+        </div>
+        <LastResult last={last} />
+      </> : <form onSubmit={e => { e.preventDefault(); void run("webhook-url", draft).then(ok => { if (ok) setDraft(""); }); }}>
+        <label htmlFor={id}>Address</label>
+        <div className="row"><input id={id} className="input" type="url" required maxLength={2048} placeholder="https://" autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} />
+          <button type="submit" className="btn" disabled={busy}>Save</button></div>
+        <p className="help">Kept in your Mac’s Keychain. Nothing is sent until you turn it on.</p>
+      </form>}
+      {message && <p className="help" role="alert">{message}</p>}
+    </div>
+  );
+}
+
+function LinksCard({ value, change }: Connection) {
   const [copied, setCopied] = useState("");
   const copy = (link: string) => navigator.clipboard.writeText(link).then(() => setCopied(link), () => setCopied("failed"));
   return (
     <div className="card">
       <h2 className="card-title">Links and Shortcuts</h2>
       <Toggle title="Let links control the timer" help="Run Kitestring from Shortcuts, Raycast, Alfred or any app that can open a link. Hard mode still holds." checked={value?.links ?? false} disabled={!value} onChange={links => void change({ links })} />
-      {error && <p className="help" role="alert">{error}</p>}
       {value?.links && <>
         <p className="help">In Shortcuts, add the “Open URLs” action and paste a link. A web page can also offer these links; your browser asks before opening one.</p>
         <ul className="link-list">
@@ -99,7 +231,7 @@ function CalendarFileCard() {
       <Toggle title="Finished blocks only" help="Off also includes blocks you stopped, skipped or reset." checked={finishedOnly} onChange={setFinishedOnly} />
       <Toggle title="Include task names" checked={names} onChange={setNames} />
       <div className="row">
-        <button type="button" className="btn" disabled={!events.length} onClick={() => downloadFile(new Blob([calendarFile(events)], { type: "text/calendar;charset=utf-8" }), `kitestring-focus-${dayKey(Date.now())}.ics`)}><Icon.down />Save calendar file</button>
+        <button type="button" className="btn calendar-save" disabled={!events.length} onClick={() => downloadFile(new Blob([calendarFile(events)], { type: "text/calendar;charset=utf-8" }), `kitestring-focus-${dayKey(Date.now())}.ics`)}><Icon.down />Save calendar file</button>
         <span className="help" role="status">{events.length ? `${events.length.toLocaleString()} ${events.length === 1 ? "event" : "events"}` : "No focus blocks in this period yet."}</span>
       </div>
     </div>
