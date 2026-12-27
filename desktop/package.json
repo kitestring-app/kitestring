@@ -22,6 +22,14 @@
     "appId": "local.custom-pomodoro.desktop",
     "productName": "Kitestring",
     "asar": true,
+    "protocols": [
+      {
+        "name": "Kitestring",
+        "schemes": [
+          "kitestring"
+        ]
+      }
+    ],
     "directories": {
       "output": "out",
       "buildResources": "build"

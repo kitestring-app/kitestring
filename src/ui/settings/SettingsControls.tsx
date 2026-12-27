@@ -3,7 +3,7 @@ import type { SettingsTab } from "../../state/settings";
 
 /** One name per settings section, for the sidebar and the "Default settings tab" list. */
 export const TAB_LABELS: Record<SettingsTab, string> = {
-  themes: "Themes", clock: "Clock", timer: "Focus Timer", stats: "Stats", quotes: "Quotes", extras: "Extras", data: "Your data", about: "About",
+  themes: "Themes", clock: "Clock", timer: "Focus Timer", stats: "Stats", quotes: "Quotes", extras: "Extras", connections: "Connections", data: "Your data", about: "About",
 };
 
 /** Shared switch, also re-exported by SettingsDrawer for existing callers. */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../../lib/store";
-import { effectiveDefaultTab, floatingGlass, topIsland, localPreferences, localPreferencesUpdate, settings, settingsUpdate, windowEvents, type Settings, type SettingsTab, type WindowEndAction, type WindowStartAction } from "../../state/settings";
+import { effectiveDefaultTab, floatingGlass, topIsland, SETTINGS_TABS, localPreferences, localPreferencesUpdate, settings, settingsUpdate, windowEvents, type Settings, type SettingsTab, type WindowEndAction, type WindowStartAction } from "../../state/settings";
 import { Choices, Toggle } from "./SettingsDrawer";
 import { TAB_LABELS } from "./SettingsControls";
 import { GlobalHotkeysCard } from "./GlobalHotkeysCard";
@@ -74,7 +74,7 @@ export function ExtrasTab() {
         <p className="help">Which tab opens when you open settings.</p>
         <select className="input" aria-label="Default settings tab" style={{ maxWidth: 320 }} value={effectiveDefaultTab(x)} onChange={(e) => set({ defaultTab: e.target.value as SettingsTab | "recent" })}>
           <option value="recent">Recently opened</option>
-          {(["themes", "clock", "timer", "stats", "quotes", "extras", "data", "about"] as SettingsTab[]).filter(t => !x.hideStats || t !== "stats").map((t) => <option key={t} value={t}>{TAB_LABELS[t]}</option>)}
+          {SETTINGS_TABS.filter(t => !x.hideStats || t !== "stats").map((t) => <option key={t} value={t}>{TAB_LABELS[t]}</option>)}
         </select>
       </div>
       <div className="card">
