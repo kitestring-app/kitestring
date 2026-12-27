@@ -19,7 +19,7 @@ export function AboutTab() {
         <h2 className="card-title">Keyboard shortcuts</h2>
         <table className="muted" style={{ borderSpacing: "18px 6px", marginLeft: -18 }}>
           <tbody>
-            {[["⌘.", "Stop Sound"], ["Space", "Start / pause"], ["R", "Reset segment"], ["N", "Skip / finish"], ["T", "Tasks"], ["M", "Sounds & music"], ["P", "Park a thought"], ["S", "Settings"], ["F", "Fullscreen"], ["Esc", "Close panels"]].map(([k, v]) => (
+            {[["⌘.", "Stop Sound"], ["Space", "Start / pause"], ["R", "Reset segment"], ["N", "Skip / finish"], ["⌘Z / Ctrl+Z", "Undo a reset or skip (5 seconds)"], ["T", "Tasks"], ["M", "Sounds & music"], ["P", "Park a thought"], ["S", "Settings"], ["F", "Fullscreen"], ["Esc", "Close panels"]].map(([k, v]) => (
               <tr key={k}><td><kbd className="btn small">{k}</kbd></td><td>{v}</td></tr>
             ))}
           </tbody>

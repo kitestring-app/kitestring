@@ -259,6 +259,31 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     expect(skipped.out).toEqual([]);
   }, 30000);
 
+  it("offers a five-second Undo after an accidental Skip or Reset, by button and by keyboard", async () => {
+    await size(1280, 820);
+    const block = () => chrome.evaluate("import('/src/state/timer.ts').then(t => t.timer.get().segId)");
+    const segId = await block();
+    await press("n", "KeyN", 78);
+    await chrome.waitFor("document.querySelector('.delete-undo-toast')?.textContent.includes('Focus skipped.')");
+    expect(await running()).toBe(false);
+    await chrome.evaluate("document.querySelector('.delete-undo-toast button').click()");
+    await chrome.waitFor("!document.querySelector('.delete-undo-toast')");
+    expect(await block()).toBe(segId);
+    expect(await running()).toBe(true);
+    await press("r", "KeyR", 82);
+    await chrome.waitFor("document.querySelector('.delete-undo-toast')?.textContent.includes('Focus reset.')");
+    await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 2 });
+    await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 2 });
+    await chrome.waitFor("!document.querySelector('.delete-undo-toast')");
+    expect(await block()).toBe(segId);
+    // Starting the next block answers the question, so the offer goes at once.
+    await press("n", "KeyN", 78);
+    await chrome.waitFor("document.querySelector('.delete-undo-toast')");
+    await chrome.evaluate("import('/src/state/timer.ts').then(t => t.timerActions.start())");
+    await chrome.waitFor("!document.querySelector('.delete-undo-toast')");
+    expect(await running()).toBe(true);
+  }, 30000);
+
   it("opens a panel with the keyboard inside it, undoes a deleted task, and closes Settings with one Escape", async () => {
     await size(1280, 820);
     await chrome.evaluate("import('/src/state/tasks.ts').then(k => { k.tasks.set([]); k.addTask({ title: 'Keep me' }); })");

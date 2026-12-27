@@ -2,8 +2,11 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from "rea
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MiniTimer } from "./MiniTimer";
+import { INITIAL_TIMER } from "../state/timerEngine";
+import { timerUndo } from "../state/timerUndo";
 import { ExtrasTab } from "./settings/ExtrasTab";
 const view = vi.hoisted(() => ({ hiddenTime: false, timeDescription: "25 minutes left", mode: "pomodoro", state: { segment: "focus" }, display: "25:00", running: false, progress: 0, elapsed: 0, hardLocked: false }));
+const actions = vi.hoisted(() => ({ undo: vi.fn() }));
 const hooks = vi.hoisted(() => ({ state: [] as unknown[], refs: [] as { current: unknown }[], effects: [] as (() => unknown)[], stateIndex: 0, refIndex: 0 }));
 beforeEach(() => { view.hiddenTime = false; view.state.segment = "focus"; view.running = false; view.elapsed = view.progress = 0; view.display = "25:00"; view.hardLocked = false; hooks.state = []; hooks.refs = []; hooks.effects = []; hooks.stateIndex = hooks.refIndex = 0; });
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
@@ -12,9 +15,9 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
   useRef: (value: unknown) => { const i = hooks.refIndex++; return hooks.refs[i] ??= { current: value }; },
   useState: (value: unknown) => { const i = hooks.stateIndex++; if (!(i in hooks.state)) hooks.state[i] = value; return [hooks.state[i], (next: unknown) => { hooks.state[i] = next; }]; },
 }));
-vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: {} }));
+vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: { undo: actions.undo } }));
 afterEach(() => vi.unstubAllGlobals());
-type Props = { children?: ReactNode; className?: string; "aria-label"?: string; onClick?: () => void; onChange?: (event: { target: { value: string } }) => void };
+type Props = { children?: ReactNode; className?: string; "aria-label"?: string; onClick?: (event?: { detail: number }) => void; onChange?: (event: { target: { value: string } }) => void };
 function elements(node: ReactNode): ReactElement<Props>[] {
   return Children.toArray(node).flatMap(child => isValidElement<Props>(child) ? [child, ...elements(child.props.children)] : []);
 }
@@ -123,4 +126,20 @@ it.each([true, false])("names the Hidden native opener with its running status %
   view.hiddenTime = true; view.running = running;
   const status = running ? "Running" : "Paused";
   expect(renderToStaticMarkup(<MiniTimer native />)).toContain(`aria-label="${status}. Open Kitestring"`);
+});
+
+it.each([[true, "the Mac window through the bridge"], [false, "the web window locally"]])("offers Undo after a Skip, native %s: %s", native => {
+  const timerControl = vi.fn(); actions.undo.mockClear();
+  vi.stubGlobal("window", { desktop: native ? { timerControl } : undefined });
+  timerUndo.set({ segId: "after", message: "Focus skipped.", until: Date.now() + 5000 });
+  const before = view.state;
+  Object.assign(view, { state: { ...INITIAL_TIMER, segId: "after", segment: "short" } });
+  const find = () => { hooks.stateIndex = hooks.refIndex = 0; return elements(MiniTimer({ native })).find(el => el.props["aria-label"] === "Undo. Focus skipped."); };
+  find()!.props.onClick!({ detail: 2 });
+  find()!.props.onClick!({ detail: 1 });
+  expect(timerControl.mock.calls).toEqual(native ? [["undo"]] : []);
+  expect(actions.undo).toHaveBeenCalledTimes(native ? 0 : 1);
+  timerUndo.set(null);
+  expect(find()).toBeUndefined();
+  Object.assign(view, { state: before });
 });

@@ -2,7 +2,7 @@ import { playStartChime, shouldStartChime } from "../audio/startChime";
 import { timerAnnouncement, timerDisplay } from "./timerDisplay";
 import { intent, updateIntent } from "./intent";
 import { longerOfferAvailable, recordTinyFinish, settleLongerOffer, tinyStarts } from "./tinyStarts";
-import { answerParkingReview, chooseReviewBoundary, closeParkingReview, deferParkingReview, openParkingReview, parkingReview, queueParkingReview, registerReviewOwner, type ReviewBoundary } from "./parkingReview";
+import { answerParkingReview, chooseReviewBoundary, closeParkingReview, deferParkingReview, openParkingReview, parkingReview, queueParkingReview, registerReviewOwner, type ParkingReviewState, type ReviewBoundary } from "./parkingReview";
 import { acknowledgeGap, acknowledgeRound, checkReturnActivity, purposefulAction, registerActivityOwner, returnActivity } from "./returnActivity";
 import { continueDuration, isRecoveryBoundary, isSessionContext, selectRecovery } from "./recoveryPolicy";
 import type { SessionContext } from "./recoveryPolicy";
@@ -25,6 +25,7 @@ import { transitionStore } from "../ui/timer/TransitionStore";
 import { alertTypingGuard } from "../lib/alertTypingGuard";
 import { windowOnFocusEnd, windowOnFocusStart } from "./windowEvents";
 import { captureStoppedAttempt, registerStopClock, stopAttempt, stopOutcomes } from './stopOutcomes';
+import { readUndoOffer, timerUndo, undoFits, UNDO_MS } from "./timerUndo";
 
 registerPersistenceGroup(["timer", "stats"]);
 registerPersistenceGroup(["timer", "stats", "tinyStarts", "parkingReview", "clockPresence"]);
@@ -491,6 +492,23 @@ function onTaskChange(explicit = false) {
     context: { ...s.context, taskId: id, taskTitle: currentTask(tasks.get())?.title.replace(/[\r\n]+/g, " ").slice(0, 500) ?? "" } });
 }
 
+// The block a Reset, Skip or tab switch just discarded. Only the clock owner holds it, and only in memory:
+// a reload, a new owner or five seconds ends it.
+let discarded: { block: E.TimerState; running: boolean; at: number; mode: string; finished?: { before: ParkingReviewState; after: ParkingReviewState } } | null = null;
+/** Offer Undo for a block in progress. Its time is already in history, so the kept copy carries a settled credit cursor. */
+function offerUndo(before: E.TimerState, at: number, message: string, finished?: { before: ParkingReviewState; after: ParkingReviewState }) {
+  discarded = null;
+  const total = totalMs(before), worked = E.elapsed(before, at);
+  const inProgress = !before.boundary && (before.startedAt !== null || worked > 0) && (total === null || worked < total);
+  if (inProgress) discarded = { block: E.markCredited(E.pause(before, at), at, total), running: before.startedAt !== null, at, mode: T().mode, finished };
+  shareUndo(inProgress ? { segId: timer.get().segId, message, until: at + UNDO_MS } : null);
+}
+function shareUndo(offer: ReturnType<typeof timerUndo.get>) {
+  timerUndo.set(offer);
+  commands?.postMessage({ type: "timer-undo", offer });
+}
+const segmentName = (segment: E.Segment) => T().mode === "animedoro" && segment === "long" ? "Watch time" : E.SEGMENT_LABEL[segment];
+
 const localTimerActions = {
   beginEndHold() {
     const s = timer.get();
@@ -601,9 +619,10 @@ const localTimerActions = {
   /** Reset just the current segment; time already worked still counts. */
   reset() {
     if (hardModeLocked()) return hardRefusal();
-    const now = Date.now();
-    credit(timer.get(), now, false);
-    timer.set({ ...E.resetSegment(timer.get(), now), tinyStart: undefined });
+    const now = Date.now(), before = timer.get();
+    credit(before, now, false);
+    timer.set({ ...E.resetSegment(before, now), tinyStart: undefined });
+    offerUndo(before, now, `${segmentName(before.segment)} reset.`);
   },
   /** Skip to the next segment. A stopwatch "skip" counts as finishing the session. */
   skip() {
@@ -611,17 +630,46 @@ const localTimerActions = {
     if (hardModeLocked(s) && totalMs(s) !== null) return hardRefusal();
     const now = Date.now();
     purposefulAction();
-    const finished = totalMs(s) === null;
+    const finished = totalMs(s) === null, review = parkingReview.get();
     credit(s, now, finished);
     if (finished) queueParkingReview("session", s.segId);
     timer.set(E.advance(s, { ...T(), autoRun: "off" }, now, finished));
+    offerUndo(s, now, finished ? "Session finished." : `${segmentName(s.segment)} skipped.`, finished ? { before: review, after: parkingReview.get() } : undefined);
   },
   goTo(segment: E.Segment) {
     if (hardModeLocked()) return hardRefusal();
     if (timer.get().segment === segment) return; // clicking the active tab must not wipe it
-    const now = Date.now();
-    credit(timer.get(), now, false);
-    timer.set(E.advance(timer.get(), { ...T(), autoRun: "off" }, now, false, segment));
+    const now = Date.now(), before = timer.get();
+    credit(before, now, false);
+    timer.set(E.advance(before, { ...T(), autoRun: "off" }, now, false, segment));
+    offerUndo(before, now, `Switched to ${segmentName(segment)}.`);
+  },
+  /**
+   * Put back the block that Reset, Skip or a tab switch just discarded, once. Its recorded time stays in history and is
+   * never recorded again; the seconds since then count as nothing. A block that was running carries on running.
+   */
+  undo() {
+    const kept = discarded, offer = timerUndo.get(), now = Date.now();
+    discarded = null;
+    shareUndo(null);
+    if (!kept || !undoFits(offer, timer.get()) || now < kept.at || now >= offer.until || T().mode !== kept.mode) {
+      return { ok: false, reason: "stale-segment", message: "The timer has moved on, so there is nothing to undo." } satisfies TimerRefusal;
+    }
+    purposefulAction();
+    if (kept.finished) {
+      // Finishing a stopwatch counted a completed session; it is in progress again.
+      stats.set(s => ({ ...s, chunks: s.chunks.map(c => c.segId === kept.block.segId && c.completed ? { ...c, completed: false } : c)
+        .filter(c => c.segId !== kept.block.segId || c.ms > 0) }));
+      if (parkingReview.get() === kept.finished.after) parkingReview.set(kept.finished.before);
+    }
+    if (kept.running) {
+      departing = false;
+      heartbeat = { wall: now, mono: performance.now() }; interruptedClock = undefined;
+      boundaryAlert.resumeTicks();
+    }
+    timer.set({ ...kept.block, startedAt: kept.running ? now : null });
+    noteAlive(now);
+    onTaskChange(); // A task picked in between takes the rest of the block, as it would have mid-block.
   },
   /** End of segment. Called by the audio-clock watch or the ticker; `segId` makes repeat calls harmless. */
   complete(segId?: string, missed = false) {
@@ -840,6 +888,7 @@ export async function acquireTimerOwnership() {
   await timerHydrationReady;
   await refreshClockStores();
   leader = true;
+  timerUndo.set(null); // The discarded block went with the previous owner.
   settleOwnedSnapshot();
   void companionAvailable().then(up => { if (up) connectCli(); });
   // BroadcastChannel does not echo to its sender. A command sent before the
@@ -1338,6 +1387,8 @@ commands?.addEventListener("message", (event: MessageEvent) => {
     commands?.postMessage({ type: "clock-alive", segId: timer.get().segId, ownerId });
   } else if (message?.type === "clock-alive" && !canWriteClockStore("timer") && typeof message.segId === "string" && typeof message.ownerId === "string") {
     witnessedOwner = { segId: message.segId, ownerId: message.ownerId };
+  } else if (message?.type === "timer-undo" && !canWriteClockStore("timer")) {
+    timerUndo.set(readUndoOffer(message.offer));
   } else if (message?.type === "timer-result") {
     const waiting = commandWaiters.get(message.id);
     if (!waiting) return;

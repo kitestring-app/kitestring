@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useTimerView } from "../state/timer";
+import { useTimerUndo } from "../state/timerUndo";
 import { useStore } from "../lib/store";
 import { localPreferences, settings } from "../state/settings";
 import { boundaryAlert } from "../audio/boundaryAlert";
@@ -28,9 +29,10 @@ export function TitleSync() {
   const trayText = trayStatus({ segment: v.state.segment, running: v.running, elapsed: v.elapsed, remaining: v.remaining, countUp,
     display: v.display, hiddenTime: v.hiddenTime, hiddenStatus: status, showNumbers, name: action || taskTitle, prefs });
   const hasProgress = v.elapsed > 0;
+  const undoable = useTimerUndo(v.state) !== null;
   useEffect(() => {
-    window.desktop?.publishTimerState?.({ segment: v.state.segment, running: v.running, hasProgress, ringing: sound.ringing, sounding: sound.sounding, hardLocked: v.hardLocked ?? false });
-  }, [v.state.segment, v.running, hasProgress, sound.ringing, sound.sounding, v.hardLocked]);
+    window.desktop?.publishTimerState?.({ segment: v.state.segment, running: v.running, hasProgress, ringing: sound.ringing, sounding: sound.sounding, hardLocked: v.hardLocked ?? false, undoable });
+  }, [v.state.segment, v.running, hasProgress, sound.ringing, sound.sounding, v.hardLocked, undoable]);
   useEffect(() => {
     document.title = text;
     window.desktop?.setStatus?.(trayText);

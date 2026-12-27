@@ -6,8 +6,8 @@ interface ToastHost { node: HTMLDivElement; root: ReturnType<typeof createRoot>;
 let sequence = 0;
 const hosts = new Map<HTMLElement, ToastHost>();
 
-/** A separate root keeps Undo alive when deleting the last item unmounts its list. */
-export function showDeleteUndo(message: string, undo: (() => void) | undefined, host: HTMLElement = document.body) {
+/** A separate root keeps Undo alive when deleting the last item unmounts its list. Returns a way to take it down early. */
+export function showDeleteUndo(message: string, undo: (() => void) | undefined, host: HTMLElement = document.body): (() => void) | undefined {
   if (!undo) return;
   let state = hosts.get(host);
   if (!state) {
@@ -19,6 +19,7 @@ export function showDeleteUndo(message: string, undo: (() => void) | undefined, 
   }
   const current = state;
   const remove = (notice: Notice) => {
+    if (!current.notices.includes(notice)) return;
     clearTimeout(notice.timer);
     current.notices = current.notices.filter(item => item !== notice);
     if (current.notices.length) render();
@@ -38,4 +39,5 @@ export function showDeleteUndo(message: string, undo: (() => void) | undefined, 
   const notice: Notice = { id: ++sequence, message, undo, expires: Date.now() + 5000, timer: setTimeout(() => remove(notice), 5000) };
   current.notices.push(notice);
   render();
+  return () => remove(notice);
 }

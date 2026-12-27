@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import { settings } from "../state/settings";
 import { useTimerView } from "../state/timer";
+import { useTimerUndo } from "../state/timerUndo";
 import { SEGMENT_LABEL } from "../state/timerEngine";
 import { currentTask, tasks } from "../state/tasks";
 import { RemoteBars, SourceTile, hueStyle } from "./AudioBars";
@@ -28,6 +29,7 @@ const HARD = "Hard mode: this block runs to the end";
 const drag = createIslandDrag((phase, x, y) => window.desktop?.dragIsland?.(phase, x, y));
 export function TopIsland() {
   const v = useTimerView();
+  const undo = useTimerUndo(v.state);
   const mode = useStore(settings, s => s.timer.mode);
   const reduceMotion = useStore(settings, s => s.extras.reduceMotion);
   const task = useStore(tasks, all => currentTask(all)?.title ?? "");
@@ -70,7 +72,7 @@ export function TopIsland() {
     const observer = new ResizeObserver(report);
     observer.observe(el); if (player.current) observer.observe(player.current); if (more.current) observer.observe(more.current); report();
     return () => observer.disconnect();
-  }, [audio.available, started, task, segment]);
+  }, [audio.available, started, task, segment, undo]);
 
   const label = mode === "animedoro" && segment === "long" ? "Watch time" : mode === "stopwatch" && segment === "focus" ? "Stopwatch" : SEGMENT_LABEL[segment];
   const time = v.hiddenTime ? (v.running ? "Running" : started ? "Paused" : "Ready") : v.display;
@@ -113,11 +115,14 @@ export function TopIsland() {
           </div>
         </>}
         {/* What hover adds sits at the pill's growing end, so Pause never slides out from under the pointer. */}
-        {(started || (task && segment === "focus")) && <div ref={more} className="island-part island-timer island-more">
+        {(started || undo || (task && segment === "focus")) && <div ref={more} className="island-part island-timer island-more">
           {started && <button type="button" className="island-btn island-extra" disabled={locked} title={locked ? HARD : undefined}
             aria-label={mode === "stopwatch" ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", true)}>
             {mode === "stopwatch" ? <Icon.stop /> : <Icon.skip />}
           </button>}
+          {/* Shown without hover for its five seconds. It takes Skip's place, so a double click's second half is ignored. */}
+          {undo && <button type="button" className="island-undo" aria-label={`Undo. ${undo.message}`} title={undo.message}
+            onClick={event => { if (event.detail < 2) quickTimer("undo", true); }}>Undo</button>}
           {task && segment === "focus" && <button type="button" className="island-task island-extra" onClick={open} aria-label={`Current task: ${task}. Open Kitestring`}>{task}</button>}
         </div>}
       </div>
