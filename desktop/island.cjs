@@ -211,6 +211,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
 /** Live means a block is running or paused part-way, an alarm is ringing, or sound is actually playing. Audio that is
  *  only loaded (a paused station) is not live: it used to keep the pill over other apps for good. */
 const islandWanted = (timer, audio) => !!(timer?.running || timer?.hasProgress || timer?.ringing || timer?.sounding || audio?.playing);
-/** Not live, but audio is loaded and paused: worth a short linger after a pause, never a reason to open. */
-const islandResumable = (timer, audio) => !islandWanted(timer, audio) && !!audio?.available;
+/** Not live, but audio is loaded and paused, or the block just reset or skipped can be undone: worth a short linger,
+ *  never a reason to open. The dashboard withdraws `undoable` when the offer ends, which closes the pill. */
+const islandResumable = (timer, audio) => !islandWanted(timer, audio) && !!(audio?.available || timer?.undoable);
 module.exports = { createIsland, islandBounds, usableArea, islandWanted, islandResumable, LINGER_MS, validSize, clampSize, ISLAND_URL, LIMITS };

@@ -9,6 +9,8 @@ import { DEFAULT_MENU_BAR_TEXT, menuBarText } from "../state/menuBar";
 import { intent } from "../state/intent";
 import { focusPick, tasks } from "../state/tasks";
 import { EMPTY_INTENT } from "../lib/intent";
+import { INITIAL_TIMER } from "../state/timerEngine";
+import { timerUndo } from "../state/timerUndo";
 const setStatus = vi.fn(), publishTimerState = vi.fn();
 beforeEach(async () => {
   await settings.ready; settings.set(DEFAULT_SETTINGS); menuBarText.set(DEFAULT_MENU_BAR_TEXT); localPreferences.set({ ...DEFAULT_LOCAL_PREFERENCES, migrated: true }); tasks.set([]); focusPick.set(null); intent.set({ ...EMPTY_INTENT }); hooks.effects = []; vi.clearAllMocks();
@@ -19,7 +21,7 @@ function render() { hooks.effects = []; TitleSync(); hooks.effects.forEach(fn =>
 it.each(["focus", "short", "long"])("publishes the running %s segment and its time", segment => {
   hooks.view.state.segment = segment; render();
   expect(setStatus).toHaveBeenLastCalledWith(segment === "focus" ? "Focus 04:32" : "Break 04:32");
-  expect(publishTimerState).toHaveBeenLastCalledWith({ segment, running: true, hasProgress: true, ringing: boundaryAlert.get().ringing, sounding: boundaryAlert.get().sounding, hardLocked: false });
+  expect(publishTimerState).toHaveBeenLastCalledWith({ segment, running: true, hasProgress: true, ringing: boundaryAlert.get().ringing, sounding: boundaryAlert.get().sounding, hardLocked: false, undoable: false });
 });
 it("removes menu-bar time when numbers are hidden and reports a paused break", () => {
   settings.set({ ...DEFAULT_SETTINGS, timer: { ...DEFAULT_SETTINGS.timer, showNumbers: false } });
@@ -59,4 +61,14 @@ it("keeps the task name out of the tooltip while menu-bar text is off", () => {
     localPreferences.set({ ...DEFAULT_LOCAL_PREFERENCES, migrated: true, ...off });
     render(); expect(setStatus).toHaveBeenLastCalledWith("Focus 04:32");
   }
+});
+
+it("tells the Mac shell while an Undo is on offer, so the pill stays up for it", () => {
+  const before = hooks.view.state;
+  hooks.view.state = { ...INITIAL_TIMER, segId: "after" } as typeof before; hooks.view.running = false; hooks.view.elapsed = 0;
+  timerUndo.set({ segId: "after", message: "Focus reset.", until: Date.now() + 5000 }); render();
+  expect(publishTimerState).toHaveBeenLastCalledWith(expect.objectContaining({ hasProgress: false, undoable: true }));
+  timerUndo.set(null); render();
+  expect(publishTimerState).toHaveBeenLastCalledWith(expect.objectContaining({ undoable: false }));
+  hooks.view.state = before;
 });
