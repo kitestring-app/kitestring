@@ -41,8 +41,16 @@ jobs:
         env:
           REQUIRE_NATIVE: '1'
       - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
+      - run: npm ci
+      - name: Build the app
+        run: npm --prefix desktop run dist
+        env:
+          REQUIRE_NATIVE: '1'
+      - name: The packaged app
+        run: node desktop/scripts/panel-click/packaged.cjs "$RUNNER_TEMP/input" desktop/out/mac-arm64/Kitestring.app
       # With it first, so nothing the other run did can make it pass.
       - name: With the helper
+        if: always()
         working-directory: desktop
         run: npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
       - name: Without the helper
