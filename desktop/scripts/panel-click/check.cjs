@@ -32,7 +32,9 @@ async function run() {
   // Hand the factories a BrowserWindow that remembers what it made, so the check can find each window.
   const Remembering = new Proxy(BrowserWindow, { construct(Target, args) { const made = new Target(...args); opened.push(made); names.set(made, `panel ${opened.length}`); return made; } });
   const main = new BrowserWindow({ width: 500, height: 400, x: 20, y: 300, show: false });
-  names.set(main, 'main'); await main.loadURL('data:text/html,main'); main.show();
+  names.set(main, 'main'); await main.loadURL(`data:text/html,${encodeURIComponent(PAGE)}`); main.show(); app.focus({ steal: true });
+  for (let i = 0; i < 40 && !main.isFocused(); i++) await pause(250);
+  await pause(1000);
   let floating, closes = 0;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Kitestring', submenu: [{ role: 'hide', accelerator: 'Command+H' }] },
@@ -51,7 +53,7 @@ async function run() {
   results.allowed = helper('allowed');
   // The main window still comes forward when it is clicked.
   await finder(); results.before = helper('front');
-  await press(main); results.mainClick = { front: helper('front'), focused: main.isFocused() };
+  await press(main); results.mainClick = await state(main);
 
   const island = createIsland({ BrowserWindow: Remembering, screen, stayBehind: keep, isHidden: () => app.isHidden() });
   island.setEnabled(true); island.setWanted(true); await pause(1500);
@@ -60,6 +62,7 @@ async function run() {
   island.dispose(); await pause(500);
 
   let timer = await openFloating(true);
+  await finder(); await press(main); results.mainClickWithPanel = await state(main);
   await finder();
   await press(timer); results.timerClick = await state(timer);
   helper('key', 0, 0); await pause(400); // the A key
@@ -86,7 +89,7 @@ const problems = r => [
   [r.typed.keys.includes('a') && r.typed.front === FINDER, 'typing did not reach the floating timer'],
   [r.closeKey.closes === 1 && r.closeKey.timerGone, 'Cmd+W did not close the floating timer'],
   [r.hideKey.hidden, 'Cmd+H did not hide the app'],
-  [r.mainClick.focused && r.mainClick.front !== FINDER, 'the main window did not come forward on a click'],
+  ...['mainClick', 'mainClickWithPanel'].map(name => [r[name].focused && r[name].front !== FINDER, `${name}: the main window did not come forward`]),
 ].filter(([ok]) => !ok).map(([, message]) => message);
 setTimeout(() => { console.error('Timed out'); app.exit(1); }, 90_000);
 run().then(results => {
