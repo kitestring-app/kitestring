@@ -481,10 +481,12 @@ Both:
 - Quitting this app leaves the desk running. After a relaunch the block goes on here if
   the desk still runs it. `pixel-sync.json` in the profile (block IDs, times and minutes,
   mode 0600) tells that pause apart from one made by hand. Switching the sync off
-  keeps it: a block both sides shared would otherwise be taken for two when the sync is
-  on again, and its minutes counted twice or not at all.
+  drops it. When the sync is on again, a block started on the desk is joined again only
+  if the desk still shows that very block; any other is left alone.
 - A block started on the desk that ran out there while this app was closed or the sync
-  off is not counted again when it is finished here. The desk's own total tells.
+  off is not counted again when it is finished here. The desk's own total tells. If the
+  desk was reset meanwhile and ran out another block of the same length unseen, the two
+  cannot be told apart, and the one here is not counted.
 - Tasks are not synced. The desk has four numbered lines that start fresh each day;
   tasks here have IDs, subtasks and recorded completions, so a renamed line could not
   be told from a new task and a new day would reopen finished ones.

@@ -20,8 +20,8 @@
 //
 // `memory` is a small file in the profile that keeps the link over a relaunch, so a pause made while
 // the desk was closed is told apart from the pause that quitting makes. It also keeps `worth`: the
-// minutes the current block still adds to the desk, however it leaves and rejoins the desk. Switching the sync off keeps
-// all of it, or a block shared by both would be taken for two when the sync is on again.
+// minutes the current block still adds to the desk, however it leaves and rejoins the desk. For a block of the desk's own
+// it also has how the desk last showed it, so that after a break only that block is taken for it, and no other.
 const http = require('node:http');
 const nodeFs = require('node:fs');
 
@@ -60,6 +60,15 @@ function readDesk(state, follows = false, offset = null) {
 function readSession(s) {
   return { seg: s.segId, finished: s.finished, phase: s.state, kind: s.kind, total: s.totalMs, end: s.state === 'running' ? s.endsAt : null,
     left: s.totalMs === null ? null : Math.max(0, s.totalMs - s.bankedMs) };
+}
+/** How the desk shows a block of its own, and the first moment it can have run out there. */
+const sight = (desk, now) => ({ end: desk.end, left: desk.left, due: desk.end || now + desk.left * 1000 });
+/** Whether the desk still shows the block it showed as `was`. Without proof it is another one: the desk's blocks have no ID. */
+function stillShows(desk, was) {
+  if (desk.id !== null || desk.kind !== 'focus' || desk.minutes !== was.credit) return false;
+  if (desk.phase === 'running') return was.end ? Math.abs(desk.end - was.end) <= SAME_END : desk.left === was.left && was.left < was.credit * 60;
+  // The desk stamps the moment of a pause. The time left then fits only a block with this end.
+  return desk.phase === 'paused' && (was.end ? Math.abs(was.end - desk.left * 1000 - desk.trusted) <= SAME_END : desk.left === was.left);
 }
 const deskKey = d => `${d.phase}:${d.kind}:${d.minutes}:${d.left}:${d.end}`;
 
@@ -216,9 +225,7 @@ function decide(own, k, desk, now) {
   if (over) {
     // Reset, stopped or skipped here. After a relaunch the desk may have moved on to something else.
     const same = !own.was || own.was === deskKey(desk);
-    // Paused on the desk while the two were apart, it is still the same block: its minutes were not counted there.
-    const waits = own.worth?.seg === link.seg && own.worth.base !== null && desk.earned - own.worth.base < own.worth.credit && desk.minutes === link.minutes;
-    if ((same || waits) && desk.follows && desk.phase === 'paused' && desk.kind === 'focus' && k.finished.includes(link.seg)) {
+    if (same && desk.follows && desk.phase === 'paused' && desk.kind === 'focus' && k.finished.includes(link.seg)) {
       // Resumed and finished here, which the desk could not show. It is mirrored for a moment, whole, to be counted.
       if (own.refused?.has(link.seg)) return quiet(link);
       const { minutes } = desk, plan = finishPlan(link.seg, { ...desk, id: link.seg, credit: minutes }, now, null);
@@ -236,8 +243,8 @@ function decide(own, k, desk, now) {
     if (k.phase !== link.phase) { // Changed here. This side wins even if the desk changed too.
       if (k.phase === 'paused') {
         if (desk.phase === 'running') {
-          // The desk has moved on to another block, which this pause was not meant for.
-          if (desk.follows && dChanged && desk.end > now && (desk.minutes !== link.minutes || worth === 0)) return startHere(desk);
+          // The desk has moved on to another block, which this pause was not meant for: leave both alone.
+          if (desk.follows && link.owned && own.worth?.seg === k.seg && own.worth.base === null) return quiet(null);
           // The desk refuses less time than its own clock shows, or more than it started with.
           const left = Math.min(desk.left, Math.max(1, Math.ceil(k.left / 1000), Math.ceil((desk.end - now) / 1000)));
           return { to: 'desk', requests: [[timerEdit('Pause', desk, left, 0)]], link: { ...link, phase: 'paused' },
@@ -329,7 +336,8 @@ function recall(file, fs) {
     if (!text(seg) || !text(phase)) return none;
     return { seg, phase, seen: text(seen) ? seen : null,
       link: link && text(link.seg) && ['running', 'paused'].includes(link.phase) && (link.mirror === true || (whole(link.minutes) && Number.isFinite(link.end))) ? link : null,
-      worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit, base: Number.isSafeInteger(worth.base) ? worth.base : null } : null };
+      worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit, base: null,
+        ...(Number.isSafeInteger(worth.base) && [worth.end, worth.left, worth.due].every(whole) ? { base: worth.base, end: worth.end, left: worth.left, due: worth.due } : {}) } : null };
   } catch { return none; }
 }
 
@@ -416,18 +424,37 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     && own.stuck.phase === plan.desk.phase && own.stuck.minutes === plan.desk.minutes;
   /**
    * Learns what the block here still adds to the desk: its minutes in full, or nothing once the desk has counted it.
-   * A mirrored block has its ID there. A block of the desk's own has none, and by the time the two sides meet again its
-   * timer may show something else, so it is told by the desk's sum, which has grown by its minutes since `base`.
+   * A mirrored block has its ID there. A block of the desk's own has none, and by the time the two sides meet again the
+   * desk may show something else. It was counted there if the desk's sum has grown by its minutes since it was last
+   * seen, and it can have run out by now. `base` is that sum, or null once the desk can no longer count it.
    */
   function weigh(own, k) {
-    const { desk, link } = own;
-    if (!desk.follows || k.kind !== 'focus') return;
-    if (desk.id === k.seg) own.worth = { seg: k.seg, credit: desk.credit, base: null };
-    else if (link && !link.mirror && link.seg === k.seg) {
-      if (desk.phase === 'done' && desk.minutes === link.minutes) own.worth = { seg: k.seg, credit: 0, base: null }; // The desk has counted it.
-      else if (own.worth?.seg !== k.seg) own.worth = { seg: k.seg, credit: link.minutes, base: desk.earned };
-      else if (own.worth.base !== null && desk.earned - own.worth.base >= own.worth.credit) own.worth = { seg: k.seg, credit: 0, base: null };
+    const { desk, link } = own, first = own.first;
+    own.first = false;
+    if (!desk.follows) return;
+    if (k.kind === 'focus') {
+      if (desk.id === k.seg) { own.worth = { seg: k.seg, credit: desk.credit, base: null }; return; }
+      if (link && !link.mirror && link.seg === k.seg) {
+        if (desk.phase === 'done' && desk.minutes === link.minutes) { own.worth = { seg: k.seg, credit: 0, base: null }; return; } // The desk has counted it.
+        if (own.worth?.seg !== k.seg) own.worth = { seg: k.seg, credit: link.minutes, base: desk.earned, ...sight(desk, now()) };
+      }
     }
+    const { worth } = own;
+    if (!worth || worth.base === null || (worth.seg !== k.seg && !k.finished.includes(worth.seg))) return;
+    // A state this side made or has dealt with needs no proof. A pause made here is not stamped, for one.
+    const dealt = link && !link.mirror && link.seg === worth.seg && own.seen === deskKey(desk) && ['running', 'paused'].includes(desk.phase);
+    if (dealt || stillShows(desk, worth)) {
+      // Back after the sync was off, with the same block on both sides.
+      if (first && !link) own.link = { seg: worth.seg, phase: worth.end ? 'running' : 'paused', minutes: worth.credit, end: worth.end, owned: true };
+      own.worth = { ...worth, base: desk.earned, ...sight(desk, now()) };
+      return;
+    }
+    const ready = now() >= worth.due, alike = desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit;
+    const other = !alike || desk.phase === 'idle' || (desk.phase === 'running' && desk.left === worth.credit * 60); // Reset, or started afresh.
+    // Paused and resumed there it cannot be told apart, and one that ran out unseen is counted as it makes way.
+    if (ready && (desk.earned - worth.base >= worth.credit || (!other && desk.phase === 'running' && desk.end <= now()))) own.worth = { seg: worth.seg, credit: 0, base: null };
+    else if (other) own.worth = { seg: worth.seg, credit: worth.credit, base: null };
+    else if (!ready) own.worth = { ...worth, base: desk.earned }; // Minutes from elsewhere.
   }
   /** Runs passes until both sides agree. One at a time; a change during a pass asks for another. */
   async function step(own) {
@@ -521,8 +548,8 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   return {
     enable(on) {
       if (on === !!run) return;
-      if (!on) return stop(); // Off is like a closed desk: what both sides agreed on still tells a shared block from a new one.
-      run = { abort: new AbortController(), link: kept.link, seen: null, was: kept.link && kept.seen, worth: kept.worth, away, desk: null, follows: false, refused: new Set(), refusedAt: 0n, revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
+      if (!on) { stop(); Object.assign(kept, { link: null, seen: null }); return save(); } // Switched off: next time only a block that is still the same is joined.
+      run = { abort: new AbortController(), link: kept.link, seen: null, was: kept.link && kept.seen, worth: kept.worth, first: true, away, desk: null, follows: false, refused: new Set(), refusedAt: 0n, revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
       setStatus('waiting');
       void follow(run);
     },
