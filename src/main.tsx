@@ -14,6 +14,7 @@ import { startTicker, timerActions, runTimerCommand, prepareTimerDeparture } fro
 import { flushReadyStores } from "./lib/store";
 import { keepStorage } from "./lib/keepStorage";
 import { stats } from "./state/stats";
+import { connectBlocks } from "./state/blockReport";
 import { startSync } from "./lib/sync";
 import { startIdleNudge } from "./state/idleNudgeRunner";
 import { publishFocusSignal } from "./state/focusSignal";
@@ -29,6 +30,7 @@ else {
   void connectGlobalHotkeys();
   void connectControl();
   void connectPixelSync();
+  void connectBlocks();
   window.desktop?.onTimerRequest?.(runTimerCommand);
   window.desktop?.onTimerAction?.((action) => timerActions[action]());
   window.desktop?.onFlush?.(async () => { await prepareTimerDeparture(); await flushReadyStores(); });

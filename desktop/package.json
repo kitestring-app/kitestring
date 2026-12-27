@@ -59,6 +59,9 @@
       "icon": "build/Kitestring.icon",
       "identity": "-",
       "hardenedRuntime": false,
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Kitestring uses this only for the connections you turn on, such as adding finished focus blocks to Calendar."
+      },
       "target": [
         {
           "target": "dmg",
