@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTimerView } from "../state/timer";
+import { useTimerUndo } from "../state/timerUndo";
 import { floatingGlass, settings } from "../state/settings";
 import { useStore } from "../lib/store";
 import { SEGMENT_LABEL } from "../state/timerEngine";
@@ -23,6 +24,7 @@ const STATE_GLYPH: Record<"focus" | "short" | "long", GlyphName> = { focus: "tar
  */
 export function MiniTimer({ native = false }: { native?: boolean }) {
   const v = useTimerView();
+  const undo = useTimerUndo(v.state);
   const reduceMotion = useStore(settings, s => s.extras.reduceMotion);
   const glass = useStore(floatingGlass);
   const [audio, setAudio] = useState<FloatingAudioState>({ volume: 0.7, muted: false, playing: false, available: false });
@@ -92,6 +94,9 @@ export function MiniTimer({ native = false }: { native?: boolean }) {
           aria-label={stopwatch ? "Finish session" : "Skip to next"} onClick={() => quickTimer("skip", native)}>
           {stopwatch ? <Icon.stop /> : <Icon.skip />}
         </button>}
+        {/* It appears where Skip was, so the second half of a double click must not press it. */}
+        {undo && <button className="mini-btn mini-undo" aria-label={`Undo. ${undo.message}`} title={undo.message}
+          onClick={event => { if (event.detail < 2) quickTimer("undo", native); }}>Undo</button>}
         {music.available && <button className="mini-btn" aria-pressed={music.playing} title={track || undefined} aria-label={`${music.playing ? "Pause" : "Play"} ${track || "music and sounds"}`}
           onClick={() => native ? window.desktop?.audioControl?.({ action: "toggle" }) : audioCommand({ action: "toggle" })}>
           <Icon.music />

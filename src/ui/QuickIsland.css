@@ -61,6 +61,11 @@
   :is(.island-track, .island-task).island-extra { padding: 0 12px 0 2px; }
 }
 
+/* Undo after a Skip or Reset from the Mac pill: always readable, at the growing end so nothing else moves. */
+.island .island-undo { height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+@media (hover: hover) { .island .island-undo:hover { background: color-mix(in srgb, var(--fg) 20%, transparent); } }
+.island .island-more:has(.island-undo) { gap: 4px; margin-left: 0; }
+
 /* Playing bars on the music button. */
 .island-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
 .island-bars i { width: 3px; border-radius: 1px; background: currentColor; animation: island-bar 1s ease-in-out infinite; }

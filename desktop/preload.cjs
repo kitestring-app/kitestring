@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const mini = process.argv.includes('--mini-timer');
 const validAttentionCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 3 && value.action === 'answerAttention' && ['continue', 'stop', 'dismiss'].includes(value.choice) && typeof value.segId === 'string' && value.segId.length > 0 && value.segId.length <= 128;
-const validTimerCommand = value => validAttentionCommand(value) || (typeof value === 'string' ? ['toggle', 'pause', 'reset', 'skip', 'stop', 'stopSound', 'stopAndPause', 'beginEndHold', 'cancelEndHold'].includes(value) : !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.action === 'endHardSession' && typeof value.reason === 'string' && value.reason.length <= 500);
+const validTimerCommand = value => validAttentionCommand(value) || (typeof value === 'string' ? ['toggle', 'pause', 'reset', 'skip', 'undo', 'stop', 'stopSound', 'stopAndPause', 'beginEndHold', 'cancelEndHold'].includes(value) : !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.action === 'endHardSession' && typeof value.reason === 'string' && value.reason.length <= 500);
 // Mirrors validCommand in control.cjs, which is the check of record; a sandboxed preload cannot load it.
 const minutes = v => Number.isInteger(v) && v >= 1 && v <= 600;
 const controlFields = {

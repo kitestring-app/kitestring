@@ -1,5 +1,7 @@
 import { NativeTitlebar } from "./ui/NativeTitlebar";
 import { EndSessionHost, requestEndSession } from "./ui/timer/EndSession";
+import { TimerUndoToast } from "./ui/timer/TimerUndoToast";
+import { timerUndo, undoFits } from "./state/timerUndo";
 import { InterruptionCapture } from "./ui/ParkCapture";
 import { Credits } from "./ui/Credits";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -113,6 +115,8 @@ export default function App() {
       const el = e.target as HTMLElement;
       if (e.metaKey && e.key === "." && boundaryAlert.get().ringing) { e.preventDefault(); void timerActions.stopSound(); return; }
       if (e.key === "Escape") { setPanel(null); return; } // the settings dialog handles its own Escape
+      const editing = el.closest("input, textarea, select, [contenteditable]");
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !editing && undoFits(timerUndo.get(), timer.get())) { e.preventDefault(); timerActions.undo(); return; }
       if (e.defaultPrevented || el.closest("input, textarea, select, [contenteditable], [role=dialog]") || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       // Space on a focused button presses that button; only a page-level Space toggles the timer
@@ -152,6 +156,7 @@ export default function App() {
       <TitleSync />
       <MediaSessionSync />
       <EndSessionHost />
+      <TimerUndoToast />
       <div className={`app ${idle ? "idle" : ""}`} inert={settingsOpen || undefined}>
         <header className="topbar chrome">
           <div className="seg" role="group" aria-label="Dashboard">

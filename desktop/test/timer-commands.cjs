@@ -12,7 +12,7 @@ test('attention commands require an exact segment identity and allowlisted actio
 test('all native timer requests return the authoritative typed hard-mode refusal', async () => {
   const sent = [];
   const commands = createTimerCommands({ send: payload => { sent.push(payload); return true; } });
-  for (const command of ['pause', 'toggle', 'skip', 'reset', 'stop', 'stopAndPause']) {
+  for (const command of ['pause', 'toggle', 'skip', 'reset', 'undo', 'stop', 'stopAndPause']) {
     const result = commands.request(command), request = sent.at(-1);
     commands.reply(request.id, { ok: false, reason: 'hard-mode', message: 'Hard mode: this block runs to the end' });
     assert.deepEqual(await result, { ok: false, reason: 'hard-mode', message: 'Hard mode: this block runs to the end' });

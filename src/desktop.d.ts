@@ -2,7 +2,7 @@ export {};
 
 declare global {
   type DesktopMenuCommand = "settings" | "home" | "focus" | "ambient" | "tasks" | "sounds" | "notes" | "toggle" | "skip" | "reset" | "shortcuts" | "stopSound" | "stopAndPause" | "stop" | "endSession";
-  type DesktopTimerAction = "toggle" | "pause" | "reset" | "skip" | "stop" | "stopSound" | "stopAndPause";
+  type DesktopTimerAction = "toggle" | "pause" | "reset" | "skip" | "undo" | "stop" | "stopSound" | "stopAndPause";
   type DesktopAttentionCommand = { action: "answerAttention"; segId: string; choice: "continue" | "stop" | "dismiss" };
   type DesktopTimerCommand = DesktopTimerAction | "beginEndHold" | "cancelEndHold" | { action: "endHardSession"; reason: string } | DesktopAttentionCommand;
   type DesktopTimerOrigin = "accelerator" | "pointer";
