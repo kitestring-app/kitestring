@@ -64,7 +64,10 @@ function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, o
           additionalArguments: ['--mini-timer', ...(smokeTest ? ['--smoke-test'] : [])] },
       });
       window = created;
-      stayBehind(created, { platform });
+      // The click then no longer makes the window key either, so ask for that: Space, Cmd+W and Cmd+H after a click are
+      // meant for the timer. focus() on a panel takes the keyboard and leaves the other app in front.
+      if (stayBehind(created, { platform }))
+        created.webContents.on('before-mouse-event', (_event, mouse) => { if (mouse?.type === 'mouseDown' && !created.isFocused()) created.focus(); });
       applyLevel();
       applyMaterial();
       nativeTheme?.on('updated', applyMaterial);
