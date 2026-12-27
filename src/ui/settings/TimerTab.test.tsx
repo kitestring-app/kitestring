@@ -177,3 +177,19 @@ it("the web app offers a test notification with the same wording a segment end u
   vi.stubGlobal("window", { desktop: { testReminder: vi.fn(), armAlarm: vi.fn() } });
   expect(elements(TimerTab()).some(el => typeof el.type === "function" && el.type.name === "WebNotificationTest")).toBe(false);
 });
+
+it("the Kindle sync card shows only in the Mac app, with one status line and the choice", async () => {
+  const { pixelSync } = await import("../../state/control");
+  await settings.ready; await pixelSync.ready; settings.set(DEFAULT_SETTINGS);
+  const card = () => elements(TimerTab()).find(el => typeof el.type === "function" && el.type.name === "PixelSyncCard");
+  vi.stubGlobal("window", {});
+  expect(card()).toBeUndefined();
+  vi.stubGlobal("window", { desktop: { setPixelSync: vi.fn() } });
+  const parts = () => { const el = card()!; return elements((el.type as (props: unknown) => ReactNode)(el.props)); };
+  const toggle = () => parts().find(el => (el.props as { title?: string }).title === "Sync with Kindle (Quillperch)")!.props as { checked: boolean; onChange: (on: boolean) => void };
+  expect(toggle().checked).toBe(false); // Not chosen, and the main process reports off.
+  expect(parts().find(el => el.type === "p")!.props.children).toBe("Off");
+  toggle().onChange(true);
+  expect(pixelSync.get()).toEqual({ enabled: true });
+  expect(toggle().checked).toBe(true);
+});

@@ -16,7 +16,7 @@ it.each([false, true])("marks desktop=%s before React can paint", desktop => {
     "./state/globalHotkeys": { connectGlobalHotkeys: vi.fn() },
     "./state/idleNudgeRunner": { startIdleNudge: vi.fn() },
     "./state/stats": { stats: { ready: pending } },
-    "./state/control": { connectControl: vi.fn() },
+    "./state/control": { connectControl: vi.fn(), connectPixelSync: vi.fn() },
   };
   const source = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;

@@ -40,6 +40,20 @@ test('each command sends one request and shows the timer like the other timer co
   assert.deepEqual(commands, [{ command: 'start', kind: 'focus', minutes: 90 }, { command: 'start', kind: 'break', minutes: 5, replace: true }, { command: 'reset' },
     { command: 'start', kind: 'focus', minutes: 7 }, { command: 'complete-task' }, { command: 'add-task', title: 'New one' }, { command: 'complete-task', task: 'New one' }]);
 });
+test('kindle shows and switches the sync', async t => {
+  let kindle = { on: false, status: 'off' };
+  const { socket, commands } = await app(t, () => ({ ok: true, session: SESSION, kindle }));
+  assert.equal((await run(socket, 'kindle', 'status')).out, 'off\n');
+  kindle = { on: true, status: 'waiting' };
+  assert.equal((await run(socket, 'kindle', 'on')).out, 'on: Quillperch is not open\n');
+  kindle = { on: true, status: 'connected' };
+  assert.deepEqual(JSON.parse((await run(socket, 'kindle', 'status', '--json')).out), { ok: true, on: true, status: 'connected' });
+  kindle = { on: false, status: 'off' };
+  assert.equal((await run(socket, 'kindle', 'off')).code, 0);
+  assert.deepEqual(commands, [{ command: 'kindle' }, { command: 'kindle', on: true }, { command: 'kindle' }, { command: 'kindle', on: false }]);
+  kindle = { on: true, status: 'odd' };
+  assert.equal((await run(socket, 'kindle', 'status')).code, 3); // The socket itself drops such an answer.
+});
 test('a refusal exits 1 with the reason', async t => {
   const { socket } = await app(t, () => ({ ok: false, reason: 'hard-mode', message: 'Hard mode: this block runs to the end', session: SESSION }));
   const { code, err } = await run(socket, 'timer', 'reset');
@@ -48,20 +62,20 @@ test('a refusal exits 1 with the reason', async t => {
 });
 test('usage errors exit 2 before anything is sent', async t => {
   const { socket, commands } = await app(t);
-  for (const line of ['task', 'task nope', 'timer pause --for 5m', 'timer start --break', 'timer start --for 0', 'timer start --for 11h', 'timer start --for 90s',
+  for (const line of ['task', 'task nope', 'kindle', 'kindle maybe', 'kindle on now', 'timer pause --for 5m', 'timer start --break', 'timer start --for 0', 'timer start --for 11h', 'timer start --for 90s',
     'timer start --for 5m --source companion', 'task add', 'timer reset --source desktop']) {
     assert.equal((await run(socket, ...line.split(' '))).code, 2, line);
   }
   assert.deepEqual(commands, []);
-  for (const line of ['timer start --help', 'task add -h', 'task --help']) assert.equal((await run('/nowhere', ...line.split(' '))).code, 0, line);
+  for (const line of ['timer start --help', 'task add -h', 'task --help', 'kindle --help']) assert.equal((await run('/nowhere', ...line.split(' '))).code, 0, line);
 });
 test('an app that is absent, silent or not Kitestring exits 3', async t => {
   const dir = folder(t);
-  assert.equal((await run(join(dir, 'none.sock'), 'lengths')).code, 3);
+  assert.equal((await run(join(dir, 'none.sock'), 'kindle', 'status')).code, 3);
   for (const [name, answer] of [['silent', null], ['other', 'HTTP/1.1 400\n']]) {
     const server = createServer(s => { s.on('error', () => {}); if (answer) s.write(answer); }).listen(join(dir, name));
     await new Promise(resolve => server.on('listening', resolve));
-    assert.equal((await run(join(dir, name), 'lengths')).code, 3, name);
+    assert.equal((await run(join(dir, name), 'kindle', 'status')).code, 3, name);
     server.close();
   }
 });
