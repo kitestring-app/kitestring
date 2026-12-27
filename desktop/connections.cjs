@@ -89,8 +89,8 @@ function createHub({ connections, secrets, blocks, markerFile, publish, run = ru
     },
     /** A switch in Settings changed: a Focus that is on may have to go off, or the other way round. */
     changed() { const report = blocks.current(); if (report) void focus.report(report); },
-    /** Quitting. The block is only being put away, so nothing is sent; Do Not Disturb still goes off. */
-    stop() { stopped = true; void focus.stop(); },
+    /** Quitting. The block is only being put away, so nothing is sent; Do Not Disturb still goes off. Resolves once it has. */
+    stop() { stopped = true; return focus.stop(); },
   };
   return api;
 }

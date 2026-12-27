@@ -124,9 +124,9 @@ test('Focus goes on with a focus block and off on pause, break, switch-off and q
   f.set({ focus: false }); await tick();
   f.set({ focus: true }); await tick();
   assert.deepEqual(names(), ['DND on', 'DND off', 'DND on']);
-  f.hub.stop();
+  const closed = f.hub.stop();
   assert.deepEqual(names(), ['DND off'], 'runs at once, before the app is gone');
-  await tick();
+  assert.equal(await closed, true);
   assert.equal(fs.existsSync(path.join(f.dir, 'on')), false);
 });
 
@@ -167,10 +167,13 @@ test('Calendar leaves out twins, a switched-off queue, and time already added be
   const finish = (id, end) => { f.blocks.update(report({ segId: id, totalMs: null })); f.blocks.update(idle({ segId: `${id}2`, last: last({ segId: id, stretches: [{ start: T, end: T + end * MIN }] }) })); };
   finish('a', 25); await tick();
   assert.match(f.status.calendar.message, /More than one/);
+  f.answers['-l'] = 'ok';
+  finish('a', 26); await tick();
+  assert.equal(JSON.parse(f.ran.at(-1).at(-1)).events[0].start, T, 'a refused write is not counted as added');
   finish('a', 40); await tick();
-  assert.deepEqual(JSON.parse(f.ran.at(-1).at(-1)).events, [{ title: 'Focus: Essay', start: T + 25 * MIN, end: T + 40 * MIN }]);
+  assert.deepEqual(JSON.parse(f.ran.at(-1).at(-1)).events, [{ title: 'Focus: Essay', start: T + 26 * MIN, end: T + 40 * MIN }]);
   finish('b', 25); f.set({ calendar: false }); await tick();
-  assert.equal(f.ran.length, 2);
+  assert.equal(f.ran.length, 3);
 });
 
 test('the Calendar scripts do what they say, against a stand-in for the app', () => {

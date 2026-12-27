@@ -1219,8 +1219,10 @@ test('socket Quit and tray Quit wait for the same trusted renderer flush', async
   ipc.emit('desktop:flushed', { sender: window.webContents, senderFrame: { url: 'app://custom-pomodoro/' } }, request);
   ipc.emit('desktop:flushed', { sender: mini.webContents, senderFrame: mini.webContents.mainFrame }, request);
   ipc.emit('desktop:flushed', event(), request + 1);
+  await new Promise(resolve => setImmediate(resolve)); // Let an acknowledgement through, if one was wrongly taken.
   assert.equal(app.quitCalled, undefined);
   ipc.emit('desktop:flushed', event(), request);
+  await new Promise(resolve => setImmediate(resolve)); // Quit also waits for Do Not Disturb to go off.
   assert.equal(app.quitCalled, true);
   assert.equal(app.lastQuitPrevented, false);
   assert.equal(app.quitAttempts, 3);

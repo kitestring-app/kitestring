@@ -95,10 +95,12 @@ let native;
 let control;
 let pixelSync;
 let controlSession = null; // The last session the page published; null until the page owns the timer.
+/** The guard's own two-second limit still holds, however slow the shortcut is. */
+const acknowledgeQuit = id => void Promise.resolve(connectionsClosed).then(() => quitGuard.acknowledge(id));
 const quitGuard = createQuitGuard({
   requestFlush: (id) => {
     if (window && !window.isDestroyed()) window.webContents.send('desktop:flush', id);
-    else quitGuard.acknowledge(id);
+    else acknowledgeQuit(id);
   },
   finish: () => app.quit(),
 });
@@ -321,6 +323,7 @@ function menuCommand(command, origin) {
   return Promise.resolve({ ok: true });
 }
 let connections;
+let connectionsClosed; // Set at Quit: resolves once Do Not Disturb is off again.
 let connectionHub; // Webhook, Focus shortcuts and calendar.
 /** kitestring:// links. macOS can deliver one before the app is ready, so this exists from the start. */
 const links = createLinks({
@@ -394,7 +397,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release'); windowState?.save();
     floating?.close(); island?.dispose(); parking?.dispose(); native?.releasePower();
-    connectionHub?.stop();
+    connectionsClosed ??= connectionHub?.stop();
     pixelSync?.stop(); // First, so banking the time at Quit does not pause the desk.
     quitGuard.beforeQuit(event);
   });
@@ -570,7 +573,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('desktop:timer-state-request', event => {
       if (remotes.trusted(event)) remotes.send('desktop:timer-state', timerMenuState);
     });
-    ipcMain.on('desktop:flushed', (event, id) => { if (trustedSender(event)) quitGuard.acknowledge(id); });
+    ipcMain.on('desktop:flushed', (event, id) => { if (trustedSender(event)) acknowledgeQuit(id); });
     ipcMain.on('desktop:banner-open', (event, action) => { void banners.open(event, action); });
     ipcMain.on('desktop:status', (event, text) => {
       if (!trustedSender(event)) return;

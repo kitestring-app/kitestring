@@ -93,30 +93,31 @@ async function listCalendars(run = runTool) {
 function createCalendar({ settings, status, run = runTool, now = Date.now }) {
   let queue = Promise.resolve();
   const added = new Map(); // Block id to the end of its last event. A stopwatch finished, undone and finished again adds only the rest.
-  async function add(events) {
+  async function add(id, title, stretches) {
     if (!settings().calendar) return; // Switched off while this waited its turn.
     const calendar = settings().calendarName;
     if (!calendar) return status({ ok: false, message: 'Choose a calendar first.', at: now() });
+    const from = added.get(id) ?? 0;
+    const events = stretches.map(s => ({ title, start: Math.max(s.start, from), end: s.end })).filter(s => s.end - s.start >= 60_000);
+    if (!events.length) return;
     let result;
     try {
       const answer = (await run(OSASCRIPT, script(ADD_EVENTS, { calendar, events }), { timeout: ASKING })).trim();
       result = answer === 'ok' ? { ok: true, message: `Added to “${calendar}”.` } : answer === 'ambiguous' ? { ok: false, message: `More than one calendar is called “${calendar}”. Rename one, or choose another.` } : { ok: false, message: `There is no calendar called “${calendar}” any more. Choose another.` };
     } catch (error) { result = { ok: false, message: explain(error, 'Calendar') }; }
+    if (result.ok) {
+      added.set(id, events.at(-1).end);
+      if (added.size > 50) added.delete(added.keys().next().value);
+    }
     status({ ...result, at: now() });
   }
-  const inTurn = events => queue = queue.then(() => add(events));
   return {
     events(events) {
       if (!settings().calendar) return;
       for (const event of events) {
         if (event.type !== 'finished' || event.segment !== 'focus') continue;
         const title = settings().calendarNames && event.tasks.length ? `Focus: ${event.tasks.join(', ')}` : 'Focus';
-        const from = added.get(event.segId) ?? 0;
-        const rows = event.stretches.map(s => ({ start: Math.max(s.start, from), end: s.end })).filter(s => s.end - s.start >= 60_000).map(s => ({ title, ...s }));
-        if (!rows.length) continue;
-        added.set(event.segId, rows.at(-1).end);
-        if (added.size > 50) added.delete(added.keys().next().value);
-        void inTurn(rows);
+        queue = queue.then(() => add(event.segId, title, event.stretches));
       }
     },
   };
