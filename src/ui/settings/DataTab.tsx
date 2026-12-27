@@ -74,6 +74,9 @@ export function DataTab() {
     if (!confirm("Delete all tasks, stats, notes, settings and uploaded backgrounds in this browser? This cannot be undone.")) return;
     try {
       if (!await requestProfileReset()) { setMsg("The active timer changed. End any Hard mode block, then try again."); return; }
+      // Addresses and choices kept by the Mac app, outside the page's own storage.
+      const cleared = await window.desktop?.connectionAction?.("clear");
+      if (cleared && !cleared.ok) { setMsg(cleared.message ?? "Couldn’t remove your connections. Try again."); return; }
       location.reload();
     } catch (error) { setMsg((error as Error).message); }
   };

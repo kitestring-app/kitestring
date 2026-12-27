@@ -4,3 +4,4 @@
 .link-list b { display: block; font-weight: 500; }
 .link-list code { display: block; color: var(--fg-dim); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 .link-list .btn { flex: none; }
+.connection-list { align-items: center; margin-top: 10px; }

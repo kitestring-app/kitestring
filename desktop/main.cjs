@@ -27,7 +27,9 @@ const { createPixelSync } = require('./pixel-sync.cjs');
 const { createWindowState, MIN_SIZE } = require('./window-state.cjs');
 const { createCrashGuard, createUpdateWatch } = require('./recovery.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
-const { createConnections, registerConnections } = require('./connections.cjs');
+const { createBlocks } = require('./blocks.cjs');
+const { createConnections, createHub, registerConnections } = require('./connections.cjs');
+const { createSecrets } = require('./secrets.cjs');
 const { createLinks } = require('./links.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -319,6 +321,7 @@ function menuCommand(command, origin) {
   return Promise.resolve({ ok: true });
 }
 let connections;
+let connectionHub; // Webhook, Focus shortcuts and calendar.
 /** kitestring:// links. macOS can deliver one before the app is ready, so this exists from the start. */
 const links = createLinks({
   enabled: () => connections?.get().links === true, session: () => quitting ? null : controlSession, request: controlRequest,
@@ -391,6 +394,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release'); windowState?.save();
     floating?.close(); island?.dispose(); parking?.dispose(); native?.releasePower();
+    connectionHub?.stop();
     pixelSync?.stop(); // First, so banking the time at Quit does not pause the desk.
     quitGuard.beforeQuit(event);
   });
@@ -622,7 +626,11 @@ if (!app.requestSingleInstanceLock()) {
     });
     floatingControls.restoreMenuBar();
     connections = createConnections({ file: path.join(app.getPath('userData'), 'connections.json') });
-    registerConnections(ipcMain, { trusted: trustedSender, connections });
+    const blocks = createBlocks();
+    connectionHub = createHub({ connections, blocks, markerFile: path.join(app.getPath('userData'), 'focus-shortcut-on'),
+      secrets: createSecrets({ file: path.join(app.getPath('userData'), 'connection-secrets.enc'), safeStorage }),
+      publish: status => { if (window && !window.isDestroyed()) window.webContents.send('desktop:connections-status', status); } });
+    registerConnections(ipcMain, { trusted: trustedSender, connections, hub: connectionHub, blocks });
     createWindow();
     native.restore();
     void links.ready();

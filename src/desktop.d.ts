@@ -75,7 +75,25 @@ declare global {
     | { command: "set-action"; action: string }
     | { command: "kindle"; on?: boolean };
   /** Opt-in connections to other apps, kept by the Mac app outside every page store. */
-  interface DesktopConnections { links: boolean }
+  interface DesktopConnections {
+    links: boolean;
+    webhook: boolean; webhookAll: boolean; webhookNames: boolean;
+    /** Names of the shortcuts to run when focus starts and stops; empty for none. */
+    focus: boolean; focusOn: string; focusOff: string;
+    calendar: boolean; calendarName: string; calendarNames: boolean;
+  }
+  interface ConnectionResult { ok: boolean; at: number; message: string }
+  /** What the main process may show. Addresses and tokens never come back to the page. */
+  interface DesktopConnectionStatus { webhookHost: string | null; webhook: ConnectionResult | null; focus: ConnectionResult | null; calendar: ConnectionResult | null }
+  type DesktopConnectionAction = "webhook-url" | "webhook-test" | "shortcuts" | "calendars" | "clear";
+  /** How the timer stands, for the opt-in connections (desktop/blocks.cjs). */
+  interface DesktopBlockReport {
+    segId: string; segment: "focus" | "short" | "long"; state: "running" | "paused" | "idle";
+    totalMs: number | null; endsAt: number | null; bankedMs: number;
+    task: string | null; action: string | null;
+    /** The block recorded most recently, from the saved history. */
+    last: { segId: string; segment: "focus" | "short" | "long"; completed: boolean; ms: number; stretches: { start: number; end: number }[]; tasks: string[] } | null;
+  }
   /** A request from the loopback timer API (desktop/timer-http.cjs). */
   interface DesktopCliRequest { cli: string; expires: number }
   type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
@@ -110,6 +128,10 @@ declare global {
       getConnections?: () => Promise<DesktopConnections | null>;
       /** Null when the change was refused or could not be saved. */
       setConnections?: (patch: Partial<DesktopConnections>) => Promise<DesktopConnections | null>;
+      connectionStatus?: () => Promise<DesktopConnectionStatus | null>;
+      onConnectionStatus?: (callback: (status: DesktopConnectionStatus) => void) => () => void;
+      connectionAction?: (name: DesktopConnectionAction, value?: string) => Promise<{ ok: boolean; message?: string; items?: string[] } | null>;
+      publishBlock?: (report: DesktopBlockReport) => void;
       /** Replaces every opt-in global shortcut; null when the bridge refused the value. */
       setGlobalHotkeys?: (value: import("./state/globalHotkeys").GlobalHotkeys & { recording?: boolean }) => Promise<import("./state/globalHotkeys").GlobalHotkeyStatus | null>;
       consumeSuspensionAt?: () => { at: number; suspended: boolean } | null;
