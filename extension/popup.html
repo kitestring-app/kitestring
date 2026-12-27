@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kitestring Site Blocker</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="popup">
+    <header>
+      <img src="icons/48.png" width="36" height="36" alt="" />
+      <div>
+        <h1>Site Blocker</h1>
+        <p id="status" role="status">Looking for Kitestring…</p>
+      </div>
+    </header>
+    <button id="current" class="primary" hidden></button>
+    <form id="add">
+      <input id="site" aria-label="Website to block during focus" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <button>Add</button>
+    </form>
+    <p id="message" class="error" role="alert" hidden></p>
+    <ul id="sites" aria-label="Sites blocked during focus"></ul>
+    <p id="empty" hidden>Add the sites that pull you away. Chrome asks you to allow each one.</p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
