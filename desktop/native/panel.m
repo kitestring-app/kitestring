@@ -5,7 +5,7 @@
 // never set, and on macOS 27 every click activates the app (https://github.com/electron/electron/issues/53889).
 // The call that sets the tag is private, so it is looked up first: on a macOS without it nothing happens.
 //
-// Delete this file, panel.cjs and scripts/build-native.cjs once Electron sets the tag itself.
+// Delete this file, panel.cjs, scripts/build-native.cjs, scripts/before-pack.cjs and its check in scripts/after-sign.cjs once Electron sets the tag itself.
 #import <AppKit/AppKit.h>
 #import <objc/message.h>
 

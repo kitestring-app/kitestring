@@ -16,6 +16,7 @@ on:
       - desktop/native/**
       - desktop/package.json
       - desktop/scripts/build-native.cjs
+      - desktop/scripts/before-pack.cjs
       - desktop/scripts/panel-click/**
   workflow_dispatch:
 
@@ -27,7 +28,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The same machine and command as the release in mac-release.yml.
+  dmg:
+    name: panel-click-dmg
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - run: node desktop/node_modules/electron/install.js
+      - run: npm --prefix desktop run dist
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: panel-click-dmg
+          path: desktop/out/Kitestring-*-arm64.dmg
+          retention-days: 3
+          if-no-files-found: error
   panel-click:
+    needs: dmg
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -38,16 +60,19 @@ jobs:
       - run: npm --prefix desktop ci
       - run: node desktop/node_modules/electron/install.js
       - run: npm --prefix desktop run build:native
-        env:
-          REQUIRE_NATIVE: '1'
       - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
-      - run: npm ci
-      - name: Build the app
-        run: npm --prefix desktop run dist
-        env:
-          REQUIRE_NATIVE: '1'
-      - name: The packaged app
-        run: node desktop/scripts/panel-click/packaged.cjs "$RUNNER_TEMP/input" desktop/out/mac-arm64/Kitestring.app
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: panel-click-dmg
+          path: ${{ runner.temp }}/dmg
+      - name: The packaged app, installed from its DMG
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mount"
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/mount" "$RUNNER_TEMP"/dmg/Kitestring-*.dmg
+          ditto "$RUNNER_TEMP/mount/Kitestring.app" /Applications/Kitestring.app
+          hdiutil detach "$RUNNER_TEMP/mount"
+          node desktop/scripts/panel-click/packaged.cjs "$RUNNER_TEMP/input" /Applications/Kitestring.app
       # With it first, so nothing the other run did can make it pass.
       - name: With the helper
         if: always()

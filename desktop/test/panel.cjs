@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { stayBehind } = require('../panel.cjs');
-const { build, scripts } = require('../package.json');
+const { buildNative } = require('../scripts/build-native.cjs');
+const { build } = require('../package.json');
 const handle = Buffer.alloc(8);
 const window = { getNativeWindowHandle: () => handle };
 
@@ -23,10 +24,18 @@ test('a missing, refusing or failing helper never stops a window from opening', 
   assert.equal(stayBehind({}, { platform: 'darwin', native: () => ({ preventActivation: () => true }) }), false);
 });
 
-test('the build compiles the helper and ships it outside the archive, where macOS can load it', () => {
-  assert.match(scripts.dist, /build:web && npm run build:native && electron-builder/);
+test('the packager itself builds the helper and ships it outside the archive, where macOS can load it', () => {
+  assert.equal(build.beforePack, 'scripts/before-pack.cjs');
   assert.ok(build.files.includes('native/panel.node'));
   assert.deepEqual(build.asarUnpack, ['native/panel.node']);
+});
+
+test('a helper that does not compile stops the build, and an old one is removed first', () => {
+  const steps = [];
+  const remove = file => steps.push(path.basename(file));
+  buildNative({ remove, exec: tool => steps.push(tool) });
+  assert.deepEqual(steps, ['panel.node', 'xcrun']);
+  assert.throws(() => buildNative({ remove, exec() { throw new Error('no clang'); } }), /panel\.node was not built.*xcode-select --install/);
 });
 
 test('the private call is looked up before it is used', () => {

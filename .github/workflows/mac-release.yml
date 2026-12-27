@@ -49,8 +49,6 @@ jobs:
       - run: npm --prefix desktop ci
       - run: node desktop/node_modules/electron/install.js
       - name: Build the web app and the DMG
-        env:
-          REQUIRE_NATIVE: '1'
         run: npm --prefix desktop run dist
       - name: Verify the signature
         run: codesign --verify --deep --strict desktop/out/mac-arm64/Kitestring.app

@@ -26,7 +26,7 @@ test('the signing hook seals the full bundle under appId and verifies it strictl
     module,
     process: signingProcess,
     require: (name) => name === 'node:child_process'
-      ? { execFileSync: (...args) => calls.push(args) } : require(name),
+      ? { execFileSync: (...args) => calls.push(args) } : name === 'node:fs' ? { existsSync: () => true } : require(name),
   });
   const context = { appOutDir: '/tmp/package output', electronPlatformName: 'darwin',
     packager: { appInfo: { productFilename: build.productName, id: build.appId } } };
@@ -52,8 +52,14 @@ test('a codesign failure stops the build hook', async () => {
     module,
     process: { env: {} },
     require: (name) => name === 'node:child_process'
-      ? { execFileSync: () => { throw new Error('codesign failed'); } } : require(name),
+      ? { execFileSync: () => { throw new Error('codesign failed'); } } : name === 'node:fs' ? { existsSync: () => true } : require(name),
   });
   await assert.rejects(module.exports({ appOutDir: '/tmp/output', electronPlatformName: 'darwin',
     packager: { appInfo: { productFilename: build.productName, id: build.appId } } }), /codesign failed/);
+});
+
+test('an app packaged without the native helper stops the build before it is signed', async () => {
+  const hook = require(`../${build.afterSign}`);
+  await assert.rejects(hook({ appOutDir: '/tmp/no-such-output', electronPlatformName: 'darwin',
+    packager: { appInfo: { productFilename: build.productName, id: build.appId } } }), /packaged without native\/panel\.node/);
 });
