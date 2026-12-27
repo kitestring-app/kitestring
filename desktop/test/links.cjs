@@ -47,7 +47,7 @@ test('does nothing but explain itself while links are off', async () => {
   await f.links.receive('kitestring://nonsense');
   assert.match(f.told[2], /does not understand/);
   await f.links.receive('kitestring://open?view=notes');
-  assert.deepEqual(f.opened, ['notes'], 'a refused link never blocks the next one');
+  assert.deepEqual(f.opened, [undefined, 'notes'], 'a refused link never blocks the next one');
 });
 
 test('starts a block with a length, a task and a pinned action, in that order', async () => {
@@ -108,7 +108,7 @@ test('a link that launches the app waits for the timer, then runs once', async (
 
 test('links before ready are held, in order, and a flood is capped', async () => {
   const opened = [];
-  const links = createLinks({ enabled: () => true, session: () => null, open: view => opened.push(view), tell() {}, request() {} });
+  const links = createLinks({ enabled: () => true, session: () => ({ state: 'idle' }), open: view => { if (view) opened.push(view); }, tell() {}, request() {} });
   for (let i = 0; i < 30; i++) void links.receive(`kitestring://open?view=${i ? 'notes' : 'tasks'}`);
   assert.deepEqual(opened, []);
   await links.ready();
@@ -133,6 +133,13 @@ test('connections start off, persist, and take only known values from the main p
     assert.equal(createConnections({ file }).get().links, false);
     assert.equal(createConnections({ file: path.join(file, 'nope'), log() {} }).change({ links: true }), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a view waits for the page when the link itself launched the app', async () => {
+  const f = fixture({ live: false });
+  f.onWait = () => { assert.deepEqual(f.opened, [undefined], 'the window is already up'); if (f.waits === 3) f.session = { state: 'idle' }; };
+  await f.links.receive('kitestring://open?view=tasks');
+  assert.deepEqual([f.opened, f.told], [[undefined, 'tasks'], []]);
 });
 
 test('the packaged app claims the kitestring scheme', () => {

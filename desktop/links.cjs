@@ -44,10 +44,12 @@ function createLinks({ enabled, request, session, open, tell, wait = ms => new P
   let ready = false;
 
   async function run(link) {
-    if (link.action === 'open') { open(link.view); return null; }
+    // Show the window at once, but a page still loading cannot take a view yet.
+    if (link.action === 'open') { open(); if (!link.view) return null; }
     for (let waited = 0; !session() && waited < readyMs; waited += 100) await wait(100);
     const now = session();
     if (!now) return 'Kitestring is not ready yet. Try the link again.';
+    if (link.action === 'open') { open(link.view); return null; }
     const send = async command => {
       const result = await request(command);
       if (!result?.ok) throw new Error(result?.message || 'Kitestring could not do that right now.');
