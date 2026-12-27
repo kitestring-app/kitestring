@@ -27,7 +27,9 @@ const { createPixelSync } = require('./pixel-sync.cjs');
 const { createWindowState, MIN_SIZE } = require('./window-state.cjs');
 const { createCrashGuard, createUpdateWatch } = require('./recovery.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
-const { createConnections, registerConnections } = require('./connections.cjs');
+const { createBlocks } = require('./blocks.cjs');
+const { createConnections, createHub, registerConnections } = require('./connections.cjs');
+const { createSecrets } = require('./secrets.cjs');
 const { createLinks } = require('./links.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -93,10 +95,12 @@ let native;
 let control;
 let pixelSync;
 let controlSession = null; // The last session the page published; null until the page owns the timer.
+/** The guard's own two-second limit still holds, however slow the shortcut is. */
+const acknowledgeQuit = id => void Promise.resolve(connectionsClosed).then(() => quitGuard.acknowledge(id));
 const quitGuard = createQuitGuard({
   requestFlush: (id) => {
     if (window && !window.isDestroyed()) window.webContents.send('desktop:flush', id);
-    else quitGuard.acknowledge(id);
+    else acknowledgeQuit(id);
   },
   finish: () => app.quit(),
 });
@@ -319,6 +323,8 @@ function menuCommand(command, origin) {
   return Promise.resolve({ ok: true });
 }
 let connections;
+let connectionsClosed; // Set at Quit: resolves once Do Not Disturb is off again.
+let connectionHub; // Webhook, Focus shortcuts and calendar.
 /** kitestring:// links. macOS can deliver one before the app is ready, so this exists from the start. */
 const links = createLinks({
   enabled: () => connections?.get().links === true, session: () => quitting ? null : controlSession, request: controlRequest,
@@ -391,6 +397,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     quitting = true; changeAttention('release'); windowState?.save();
     floating?.close(); island?.dispose(); parking?.dispose(); native?.releasePower();
+    connectionsClosed ??= connectionHub?.stop();
     pixelSync?.stop(); // First, so banking the time at Quit does not pause the desk.
     quitGuard.beforeQuit(event);
   });
@@ -566,7 +573,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('desktop:timer-state-request', event => {
       if (remotes.trusted(event)) remotes.send('desktop:timer-state', timerMenuState);
     });
-    ipcMain.on('desktop:flushed', (event, id) => { if (trustedSender(event)) quitGuard.acknowledge(id); });
+    ipcMain.on('desktop:flushed', (event, id) => { if (trustedSender(event)) acknowledgeQuit(id); });
     ipcMain.on('desktop:banner-open', (event, action) => { void banners.open(event, action); });
     ipcMain.on('desktop:status', (event, text) => {
       if (!trustedSender(event)) return;
@@ -622,7 +629,11 @@ if (!app.requestSingleInstanceLock()) {
     });
     floatingControls.restoreMenuBar();
     connections = createConnections({ file: path.join(app.getPath('userData'), 'connections.json') });
-    registerConnections(ipcMain, { trusted: trustedSender, connections });
+    const blocks = createBlocks();
+    connectionHub = createHub({ connections, blocks, markerFile: path.join(app.getPath('userData'), 'focus-shortcut-on'),
+      secrets: createSecrets({ file: path.join(app.getPath('userData'), 'connection-secrets.enc'), safeStorage }),
+      publish: status => { if (window && !window.isDestroyed()) window.webContents.send('desktop:connections-status', status); } });
+    registerConnections(ipcMain, { trusted: trustedSender, connections, hub: connectionHub, blocks });
     createWindow();
     native.restore();
     void links.ready();

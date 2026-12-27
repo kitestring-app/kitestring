@@ -12,7 +12,7 @@ const SHORTEST = 60_000; // A minute is the least a calendar can show.
  */
 export function focusEvents(
   chunks: readonly LoggedChunk[], taskList: readonly { id: string; title: string }[],
-  { from = -Infinity, to = Infinity, finishedOnly = true, names = true }: { from?: number; to?: number; finishedOnly?: boolean; names?: boolean } = {},
+  { from = -Infinity, to = Infinity, finishedOnly = true, names = true, shortest = SHORTEST }: { from?: number; to?: number; finishedOnly?: boolean; names?: boolean; shortest?: number } = {},
 ): FocusEvent[] {
   const titles = new Map(taskList.map(task => [task.id, task.title.trim()]));
   const blocks = new Map<string, LoggedChunk[]>();
@@ -34,7 +34,7 @@ export function focusEvents(
       current.end = Math.max(current.end, end);
       if (name) current.tasks.add(name);
     }
-    stretches.filter(s => s.end - s.start >= SHORTEST).forEach((s, i) => {
+    stretches.filter(s => s.end - s.start >= shortest).forEach((s, i) => {
       if (s.end < from || s.start > to) return;
       events.push({ id: i ? `${id}-${i + 1}` : id, start: s.start, end: s.end, title: s.tasks.size ? `Focus: ${[...s.tasks].join(", ")}` : "Focus", completed });
     });

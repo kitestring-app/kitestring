@@ -17,6 +17,9 @@ Build with `npm run build`. For the localhost companion, run
 [web/Mac parity](docs/PARITY.md), [Mac build and install](desktop/README.md)
 and [the code walkthrough](docs/learn/index.html).
 
+The optional [Site Blocker](extension/README.md) extension for Chrome blocks the sites
+you choose while a focus block runs.
+
 Checks:
 
 ```sh

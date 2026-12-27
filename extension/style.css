@@ -1,0 +1,27 @@
+:root { color-scheme: dark; --sky: #121124; --panel: #211e3a; --line: #4a4570; --fg: #f4f1ff; --dim: #bdb7dc; --kite: #f7cf7e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--sky); color: var(--fg); font: 14px/1.45 system-ui, sans-serif; }
+h1 { margin: 0; font-weight: 650; text-wrap: balance; }
+p { margin: 0; color: var(--dim); }
+[hidden] { display: none !important; }
+button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; font-weight: 550; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button.primary { border-color: var(--kite); background: var(--kite); color: #241c08; }
+:focus-visible { outline: 2px solid var(--kite); outline-offset: 2px; }
+
+.popup { width: 340px; padding: 16px; display: grid; gap: 14px; }
+.popup header { display: flex; gap: 12px; align-items: center; }
+.popup h1 { font-size: 15px; }
+.popup form { display: flex; gap: 8px; }
+.popup input { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #0c0b19; color: var(--fg); font: inherit; }
+.popup input::placeholder { color: var(--dim); opacity: 1; }
+.popup ul { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.popup li { display: flex; gap: 8px; align-items: center; padding: 6px 2px; border-top: 1px solid var(--panel); }
+.popup li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.popup li button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.popup .error { color: #ffb3a1; }
+
+.blocked { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 32px; text-align: center; background: linear-gradient(#2b2747, var(--sky)); }
+.blocked h1 { font-size: clamp(24px, 5vw, 34px); overflow-wrap: anywhere; }
+.blocked p { max-width: 44ch; text-wrap: balance; font-size: 16px; }
+.blocked button { margin-top: 10px; min-height: 44px; padding: 0 20px; font-size: 16px; }
