@@ -114,7 +114,7 @@ test('what could not be cleared is still ours the next time', async () => {
   delete f.slack.fail['dnd.info'];
   await f.focus({ endsAt: T + 40 * MIN });
   assert.deepEqual([f.slack.profile.status_text, f.slack.snooze], ['Focusing', 40]);
-  f.slack.fail['dnd.endSnooze'] = 'down';
+  f.slack.fail['dnd.endSnooze'] = 'snooze_end_failed';
   await f.focus({ state: 'paused', endsAt: null });
   delete f.slack.fail['dnd.endSnooze'];
   await f.it.stop();

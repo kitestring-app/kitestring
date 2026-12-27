@@ -83,7 +83,7 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     const api = (method, body) => call(send, key, method, body);
     let failed = null;
     if (mine.snoozes.length) try {
-      if (ourSnooze((await api('dnd.info')).data)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
+      if (ourSnooze((await api('dnd.info')).data)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_not_active') throw error; }); // Already over.
       mine.snoozes = [];
     } catch (error) { failed = error; }
     if (mine.statuses.length) try {
