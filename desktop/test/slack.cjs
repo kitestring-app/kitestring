@@ -105,6 +105,22 @@ test('a failure is explained once and never repeated in a loop', async () => {
   assert.equal(g.slack.profile.status_text, '', 'the status that did go up still comes down');
 });
 
+test('what could not be cleared is still ours the next time', async () => {
+  const f = fixture();
+  await f.focus();
+  f.slack.fail['dnd.info'] = 'down';
+  await f.focus({ state: 'paused', endsAt: null });
+  assert.deepEqual([f.slack.profile.status_text, f.slack.snooze, f.said.at(-1).ok], ['', 25, false], 'the status comes down all the same');
+  delete f.slack.fail['dnd.info'];
+  await f.focus({ endsAt: T + 40 * MIN });
+  assert.deepEqual([f.slack.profile.status_text, f.slack.snooze], ['Focusing', 40]);
+  f.slack.fail['dnd.endSnooze'] = 'down';
+  await f.focus({ state: 'paused', endsAt: null });
+  delete f.slack.fail['dnd.endSnooze'];
+  await f.it.stop();
+  assert.equal(f.slack.snooze, false);
+});
+
 test('takes over its own status after a crash', async () => {
   const f = fixture({ profile: { status_text: 'Focusing', status_emoji: ':dart:' } });
   await f.focus(); await f.it.stop();

@@ -77,17 +77,25 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
     mine = next;
     say(true, kept.length === 2 ? 'Your own status and snooze were left alone.' : kept[0] === 'status' ? 'Your own status was left alone.' : kept[0] === 'snooze' ? 'Your own snooze was left alone.' : 'Slack knows you are focusing.');
   }
+  /** Each part is forgotten only once it is down or turns out to be the person's now, so a failure here is picked up by the next change. */
   async function lower() {
-    const key = token(), was = mine;
-    mine = null;
-    if (!key || !was) return;
+    const key = token();
+    if (!key) mine = null;
+    if (!mine) return;
     const api = (method, body) => call(send, key, method, body);
-    if (was.snooze !== null && oursStill((await api('dnd.info')).data, was.snooze)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
-    if (was.status) {
+    let failed = null;
+    if (mine.snooze !== null) try {
+      if (oursStill((await api('dnd.info')).data, mine.snooze)) await api('dnd.endSnooze', {}).catch(error => { if (error.slack !== 'snooze_end_failed') throw error; }); // Already over.
+      mine.snooze = null;
+    } catch (error) { failed = error; }
+    if (mine.status) try {
       const { profile = {} } = (await api('users.profile.get')).data;
-      if (sameStatus(profile, was.status)) await api('users.profile.set', { profile: { status_text: '', status_emoji: '', status_expiration: 0 } });
-    }
-    if (was.snooze !== null || was.status) say(true, 'Cleared.');
+      if (sameStatus(profile, mine.status)) await api('users.profile.set', { profile: { status_text: '', status_emoji: '', status_expiration: 0 } });
+      mine.status = null;
+    } catch (error) { failed ??= error; }
+    if (failed) throw failed;
+    mine = null;
+    say(true, 'Cleared.');
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   async function settle() {
@@ -114,7 +122,7 @@ function createSlack({ settings, token, status, fetch: send = globalThis.fetch, 
       const focusing = slack && (slackStatus || slackDnd) && report.segment === 'focus' && report.state === 'running';
       return want(focusing ? { segId: report.segId, until: report.endsAt, text: slackText, wantsStatus: slackStatus, wantsSnooze: slackDnd } : null);
     },
-    stop: () => want(null),
+    stop() { if (mine) applied = undefined; return want(null); }, // Asks again even if the last try to clear failed.
   };
 }
 module.exports = { API, SCOPES, validToken, checkToken, createSlack };

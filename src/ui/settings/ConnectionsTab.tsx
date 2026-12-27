@@ -211,14 +211,18 @@ function TaskPicker({ app, load }: { app: TaskSource["app"]; load: () => ReturnT
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const rows = found ? notImported(app, found, all) : [];
+  // Once a row is here it leaves the list for good: after it is ticked off over there, only a new look can offer its next turn.
+  if (found && rows.length < found.length) setFound(rows);
   const chosen = rows.filter(row => picked.has(row.id));
   const look = async () => {
     setBusy(true); setMessage("");
+    const before = tasks.get();
     const result = await load();
+    const fresh = notImported(app, notImported(app, result.tasks ?? [], before), tasks.get()); // One may have been ticked off meanwhile.
     setBusy(false); setPicked(new Set());
-    setFound(result.ok ? result.tasks ?? [] : null);
+    setFound(result.ok ? fresh : null);
     if (!result.ok) setMessage(result.message ?? "");
-    else if (!notImported(app, result.tasks ?? [], tasks.get()).length) setMessage("Nothing new to add.");
+    else if (!fresh.length) setMessage("Nothing new to add.");
   };
   const add = () => { setMessage(`Added ${chosen.length.toLocaleString()} ${chosen.length === 1 ? "task" : "tasks"}.`); importTasks(app, chosen); setPicked(new Set()); };
   return <>
