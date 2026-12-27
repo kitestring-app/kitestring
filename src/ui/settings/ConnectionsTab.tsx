@@ -16,6 +16,11 @@ export function ConnectionsTab() {
       <p className="lede">Link Kitestring to your other apps. Everything here is off until you turn it on.</p>
       {mac && <MacConnections />}
       <CalendarFileCard />
+      <div className="card">
+        <h2 className="card-title">Block websites during focus</h2>
+        <p className="help">The Site Blocker extension for Chrome follows this timer. While a focus block runs, it blocks the sites you choose. They open again in breaks and when you pause. Your list stays in Chrome.</p>
+        <a className="btn small" href="https://github.com/kitestring-app/kitestring/tree/main/extension#readme" target="_blank" rel="noreferrer">Set up in Chrome</a>
+      </div>
     </>
   );
 }
