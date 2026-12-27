@@ -17,6 +17,20 @@ describe("spoken companion alarms", () => {
     expect(fetch.mock.calls.at(-1)![0]).toBe("/api/test");
     expect(JSON.parse(fetch.mock.calls.at(-1)![1].body)).toEqual({ kind: "break-over", volume: 0.6, alertSound });
   });
+  it("rings your own sound as Signature on the local companion, and as itself on the Mac app", async () => {
+    vi.stubGlobal("location", { hostname: "localhost" });
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    vi.stubGlobal("fetch", fetch);
+    const { armCompanion, testCompanion } = await import("./companion");
+    await armCompanion(123, "focus-done", 0.6, "custom");
+    expect(JSON.parse(fetch.mock.calls.at(-1)![1].body).alertSound).toBe("signature");
+    await testCompanion("focus-done", 0.6, "custom");
+    expect(JSON.parse(fetch.mock.calls.at(-1)![1].body).alertSound).toBe("signature");
+    const armAlarm = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("window", { desktop: { armAlarm } });
+    await armCompanion(123, "focus-done", 0.6, "custom");
+    expect(armAlarm).toHaveBeenLastCalledWith(expect.objectContaining({ alertSound: "custom" }));
+  });
   it.each(ALERT_SOUNDS)("passes %s through the desktop bridge without HTTP", async (alertSound) => {
     const armAlarm = vi.fn().mockResolvedValue(true), fetch = vi.fn();
     vi.stubGlobal("window", { desktop: { armAlarm } });

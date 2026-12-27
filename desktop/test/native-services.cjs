@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const { createNativeServices } = require('../native-services.cjs');
 
-function harness({ saved = null, supported = true, failWrites = false } = {}) {
+function harness({ saved = null, supported = true, failWrites = false, customAlert } = {}) {
   let time = 1_000_000;
   let nextTimer = 0;
   let stored = saved === null ? null : structuredClone(saved);
@@ -53,6 +53,7 @@ function harness({ saved = null, supported = true, failWrites = false } = {}) {
     },
     stateFile: '/test-data/alarm.json',
     alertsDir: '/test-assets/alerts',
+    customAlert,
     attention: (kind) => { savedAtEffects.push(structuredClone(stored)); attention.push(kind); },
     onStopSound: () => { stopped++; },
     showWindow: () => { shown++; },
@@ -719,4 +720,13 @@ test('testReminder shows the mode notice the renderer sends, keeping custom text
     ['Focus session done', 'Nice work. Take your break: stand up, look far away, drink water.'],
     ['Focus session done', 'Nice work. Take your break: stand up, look far away, drink water.'],
   ]);
+});
+
+test('your own sound rings from its fixed file and falls back to Signature when the file is missing', () => {
+  for (const [own, expected] of [['/data/custom-alert.wav', '/data/custom-alert.wav'], [null, '/test-assets/alerts/signature-focus-done.wav']]) {
+    const h = harness({ customAlert: () => own });
+    fire(h, { alertSound: 'custom' });
+    assert.equal(sounds(h).length, 1);
+    assert.equal(sounds(h)[0].args.at(-1), expected);
+  }
 });

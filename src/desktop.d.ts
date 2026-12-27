@@ -181,6 +181,8 @@ declare global {
       setPixelSync?: (on: boolean | null) => Promise<PixelSyncStatus | null>;
       onPixelSyncStatus?: (callback: (status: PixelSyncStatus) => void) => () => void;
       armAlarm?: (alarm: DesktopAlarm) => Promise<boolean>;
+      /** Keeps a copy of the person's own alarm sound (a short WAV) for native alarms; null removes it. */
+      setCustomAlert?: (wav: Uint8Array | null) => Promise<boolean>;
       disarmAlarm?: () => void;
       /** phase "warning" is the soft heads-up before a focus block ends; no minutes means Hidden time's generic line. */
       speak?: (input: { kind: DesktopAlarm["kind"]; announcement?: DesktopAnnouncement | { phase: "warning"; minutes?: number } }) => Promise<boolean>;

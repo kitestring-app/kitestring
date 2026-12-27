@@ -10,7 +10,7 @@ export const FADED: Record<Mark, string> = {
   startQuiet: ".credits, .focus-center .quote",
 };
 /** Something is open or being filled in: a menu, a panel, a dialog, the next-action form. */
-const OPEN = '.app [aria-expanded="true"], #root > .panel:not([hidden]):not(.alarm-toast), [role="dialog"], dialog[open], .next-action :is(input, select, textarea)';
+const OPEN = '.app [aria-expanded="true"], #root > .panel:not([hidden]):not(.alarm-toast), [role="dialog"], dialog[open], .next-action :is(input, select, textarea), .reflection-card :is(input, textarea)';
 
 /** True while fading would take away something in use, so the screen stays as it is. */
 export function chromeInUse(mark: Mark): boolean {

@@ -61,30 +61,42 @@ export function setMasterVolume(v: number) {
 }
 
 import { ALERT_SAMPLE_RATE, renderSelectedAlert, type AlertKind, type AlertSound } from "./alertSynth";
+import { customAlertSamples } from "./customAlert";
 export type { AlertSound } from "./alertSynth";
 
 type AlertVoice = { out: GainNode; oscs: AudioScheduledSourceNode[] };
 let scheduled: AlertVoice | null = null;
 const active = new Set<AlertVoice>();
 const rendered = new Map<string, AudioBuffer>();
+let customBuffer: { samples: Float32Array; buffer: AudioBuffer } | null = null;
+
+function toBuffer(c: AudioContext, samples: Float32Array) {
+  const buffer = c.createBuffer(1, samples.length, ALERT_SAMPLE_RATE);
+  buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  return buffer;
+}
+
+function alertBuffer(c: AudioContext, sound: Exclude<AlertSound, "none">, kind: AlertKind) {
+  const samples = sound === "custom" ? customAlertSamples() : null;
+  if (samples) {
+    if (customBuffer?.samples !== samples) customBuffer = { samples, buffer: toBuffer(c, samples) };
+    return customBuffer.buffer;
+  }
+  const key = `${sound}:${kind}`;
+  let buffer = rendered.get(key);
+  if (!buffer) rendered.set(key, buffer = toBuffer(c, renderSelectedAlert(sound, kind)));
+  return buffer;
+}
 let endWatch: ConstantSourceNode | null = null;
 
 /** Page previews and scheduled alerts play the same waveform as the bundled native WAVs. */
 function playVoice(sound: Exclude<AlertSound, "none">, volume: number, inSeconds: number, kind: AlertKind = "focus-done") {
   const c = getCtx();
-  const key = `${sound}:${kind}`;
-  let buf = rendered.get(key);
-  if (!buf) {
-    const data = renderSelectedAlert(sound, kind);
-    buf = c.createBuffer(1, data.length, ALERT_SAMPLE_RATE);
-    buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    rendered.set(key, buf);
-  }
   const out = c.createGain();
   out.gain.value = Math.min(1, Math.max(0, volume));
   out.connect(c.destination);
   const src = c.createBufferSource();
-  src.buffer = buf;
+  src.buffer = alertBuffer(c, sound, kind);
   src.connect(out);
   const voice = trackChime(out, src);
   src.start(c.currentTime + Math.max(0, inSeconds));
@@ -101,8 +113,7 @@ function trackChime(out: GainNode, source: AudioScheduledSourceNode) {
 
 /** Register before resume so Stop sound also cancels cues still awaiting autoplay. */
 export function playChimeSamples(c: AudioContext, samples: Float32Array, volume: number) {
-  const buffer = c.createBuffer(1, samples.length, ALERT_SAMPLE_RATE);
-  buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  const buffer = toBuffer(c, samples);
   const out = c.createGain(), source = c.createBufferSource();
   out.gain.value = Math.min(1, Math.max(0, volume));
   out.connect(c.destination); source.buffer = buffer; source.connect(out);

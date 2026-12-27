@@ -1,0 +1,16 @@
+.custom-sound { margin-bottom: 10px; }
+/* The same label column as the sound pickers above (.card label.row). */
+.custom-sound-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 16px; margin-bottom: 6px; }
+.custom-sound-label { font-weight: 600; font-size: 14px; }
+.custom-sound-controls { min-width: 0; flex-wrap: wrap; }
+.custom-sound-name { min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-sound-pick { flex: none; position: relative; overflow: hidden; cursor: pointer; }
+.custom-sound-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.custom-sound-pick.is-disabled { opacity: 0.6; }
+.custom-sound-pick:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; }
+.custom-sound-status:empty { display: none; }
+.custom-sound-error { color: var(--danger-fg, var(--warn)); }
+@media (max-width: 600px) {
+  .custom-sound-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .custom-sound-name { flex: 1 0 100%; max-width: 100%; }
+}

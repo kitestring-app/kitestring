@@ -1,0 +1,13 @@
+.reflection-card form { display: grid; gap: 10px; }
+.reflection-card label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.reflection-card .input { width: 100%; font-weight: 400; }
+.reflection-card textarea { resize: none; line-height: 1.4; }
+/* Room for the focus ring inside the scrolling body. */
+.reflection-card .focus-card-body { margin: -4px; padding: 4px; }
+/* Short windows: the field and its buttons come first; the pin above repeats what the second step edits. */
+@media (max-height: 640px) {
+  .reflection-card > p, .focus-center:has(.reflection-card) .next-action { display: none; }
+  .reflection-card label { font-size: 13px; gap: 4px; }
+  .reflection-card textarea { height: 40px; min-height: 40px; padding-block: 8px; }
+  .reflection-card .recovery-buttons { flex-wrap: nowrap; }
+}

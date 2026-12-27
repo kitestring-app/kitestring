@@ -24,6 +24,8 @@ export interface Settings {
     autoRun: "off" | "cycle" | "always";
     countdownRepeat: boolean; // restart completed countdowns without a break
     interruptionPrompt: boolean;
+    /** Opt-in "Look back" card after a focus block or a session (state/reflection.ts). */
+    reflect: "never" | "block" | "session";
     hardMode: boolean;
     flipPalette: "midnight" | "porcelain" | "mulberry" | "lagoon" | "fern" | "slate" | "ember" | "sandstone";
     taskEta: boolean; // timer follows the current task's estimate
@@ -31,7 +33,8 @@ export interface Settings {
     display: "remaining" | "elapsed" | "hidden";
     showNumbers: boolean;
     progressBar: boolean;
-    alertSound: "signature" | "bell" | "chime" | "digital" | "wood" | "none";
+    /** "custom" is the person's own file (audio/customAlert.ts); a device without it plays Signature. */
+    alertSound: "signature" | "bell" | "chime" | "digital" | "wood" | "none" | "custom";
     startChime: boolean;
     startChimeSound: "bubble" | "music-box" | "bell";
     /** Minutes before a focus block ends to give a soft heads-up (start chime sound, plus a spoken line when speech is on). 0 is off. */
@@ -123,6 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoRun: "off",
     countdownRepeat: false,
     interruptionPrompt: true,
+    reflect: "never",
     hardMode: false,
     flipPalette: "midnight",
     taskEta: false,
@@ -223,7 +227,7 @@ export function sanitizeSettings(stored: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const t = s.timer;
   const rawTimer = (stored as { timer?: Partial<Settings["timer"]> } | null)?.timer;
-  const sounds = ["signature", "bell", "chime", "digital", "wood", "none"] as const;
+  const sounds = ["signature", "bell", "chime", "digital", "wood", "none", "custom"] as const;
   const oldSound = oneOf(t.alertSound, sounds, d.timer.alertSound);
   const hasAppearance = !!(stored as { appearance?: unknown } | null)?.appearance;
   const timer: Settings["timer"] = {
@@ -231,6 +235,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     autoRun: oneOf(legacy.autoRun, ["off", "cycle", "always"] as const, legacy.autoStart ? "always" : "off"),
     countdownRepeat: typeof t.countdownRepeat === "boolean" ? t.countdownRepeat : false,
     interruptionPrompt: typeof t.interruptionPrompt === "boolean" ? t.interruptionPrompt : true,
+    reflect: oneOf(t.reflect, ["never", "block", "session"] as const, "never"),
     flipPalette: oneOf(t.flipPalette, ["midnight", "porcelain", "mulberry", "lagoon", "fern", "slate", "ember", "sandstone"] as const, "midnight"),
     mode: oneOf(t.mode, ["pomodoro", "countdown", "stopwatch", "animedoro", "5217"] as const, d.timer.mode),
     lengths: {
@@ -243,7 +248,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     longEvery: clamp(t.longEvery, 1, 12, d.timer.longEvery),
     display: oneOf(t.display, ["remaining", "elapsed", "hidden"] as const, "remaining"),
     style: oneOf(t.style, ["default", "flip", "bar", "gauge", "dots", "pie", "clock", "tape"] as const, d.timer.style),
-    alertSound: oneOf(t.alertSound, ["signature", "bell", "chime", "digital", "wood", "none"] as const, d.timer.alertSound),
+    alertSound: oldSound,
     focusDoneSound: oneOf(rawTimer?.focusDoneSound ?? oldSound, sounds, oldSound),
     breakOverSound: oneOf(rawTimer?.breakOverSound ?? oldSound, sounds, oldSound),
     startChime: typeof t.startChime === "boolean" ? t.startChime : true,
