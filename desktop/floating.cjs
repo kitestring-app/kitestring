@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { APP_ORIGIN } = require('./security.cjs');
 const { readJSON, writeJSON } = require('./native-services.cjs');
+const panel = require('./panel.cjs');
 const MINI_URL = `${APP_ORIGIN}/?mini=1`;
 function fitBounds(saved, area) {
   const width = Math.min(area.width, Math.max(240, Number.isFinite(saved?.width) ? saved.width : 280));
@@ -9,7 +10,7 @@ function fitBounds(saved, area) {
     x: Math.round(Math.max(area.x, Math.min(area.x + area.width - width, Number.isFinite(saved?.x) ? saved.x : area.x + area.width - width - 24))),
     y: Math.round(Math.max(area.y, Math.min(area.y + area.height - height, Number.isFinite(saved?.y) ? saved.y : area.y + 24))) };
 }
-function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, onChange = () => {}, nativeTheme, platform = process.platform }) {
+function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, onChange = () => {}, nativeTheme, platform = process.platform, stayBehind = panel.stayBehind }) {
   let window = null;
   let onTop = true;
   const glassAvailable = () => platform === 'darwin' && nativeTheme?.prefersReducedTransparency === false;
@@ -63,6 +64,7 @@ function createFloating({ BrowserWindow, screen, stateFile, smokeTest = false, o
           additionalArguments: ['--mini-timer', ...(smokeTest ? ['--smoke-test'] : [])] },
       });
       window = created;
+      stayBehind(created, { platform });
       applyLevel();
       applyMaterial();
       nativeTheme?.on('updated', applyMaterial);

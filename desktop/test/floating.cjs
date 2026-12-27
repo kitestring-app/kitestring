@@ -204,3 +204,12 @@ test('a position write failure cannot block close or leak display and theme list
     assert.equal(h.floating.snapshot(), null);
   } finally { h.cleanup(); }
 });
+
+test('the floating window is told to stay behind before it is shown', () => {
+  const told = [];
+  const f = fixture({}, { platform: 'darwin', stayBehind: (window, options) => told.push([window, options, window.isVisible()]) });
+  try {
+    f.floating.open(true);
+    assert.deepEqual(told, [[f.created[0], { platform: 'darwin' }, false]]);
+  } finally { f.cleanup(); }
+});
