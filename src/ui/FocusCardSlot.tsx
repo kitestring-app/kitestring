@@ -24,6 +24,6 @@ export function FocusCardSlot({ onChooseTask, onRecall, override }: { onChooseTa
       recovery(<LongerOfferCard />)}
     </div>
   </div>
-    {!override && onRecall && view.state.startedAt === null && (view.state.elapsedBefore > 0 || view.state.segment !== "focus" || view.state.reentry || view.state.boundary || (view.state.context?.spentMs ?? 0) > 0) && <button className="btn small chrome" onClick={onRecall}>Explain from memory in Notes</button>}
+    {!override && onRecall && view.state.startedAt === null && (view.state.elapsedBefore > 0 || view.state.segment !== "focus" || view.state.reentry || view.state.boundary || (view.state.context?.spentMs ?? 0) > 0) && <button className="btn small chrome recall-offer" onClick={onRecall}>Explain from memory in Notes</button>}
   </>;
 }

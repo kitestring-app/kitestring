@@ -56,7 +56,7 @@ export function LookSection() {
   return (
     <>
       <div className="card look-card">
-        <h3>Look</h3>
+        <h2 className="card-title">Look</h2>
         <p className="help">Changes the whole app: colours, type, surfaces, icons and motion. Your wallpapers, timer and tasks stay as they are.</p>
         <div className="look-grid" role="radiogroup" aria-label="Look" onKeyDown={radioKeys}>
           {LOOKS.map((id) => {
@@ -91,7 +91,7 @@ export function LookSection() {
       </div>
 
       <div className="card look-card">
-        <h3>Wallpaper effect</h3>
+        <h2 className="card-title">Wallpaper effect</h2>
         <p className="help">Drawn over any wallpaper, in every look, on Home, Focus and Ambient.</p>
         <div className="fx-grid" role="radiogroup" aria-label="Wallpaper effect" onKeyDown={radioKeys}>
           {WALLPAPER_FX.map((fx) => (

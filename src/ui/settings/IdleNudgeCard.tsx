@@ -26,7 +26,7 @@ export function IdleNudgeCard() {
   const off = !cfg.enabled;
   return (
     <div className="card">
-      <h3>Remind me to start</h3>
+      <h2 className="card-title">Remind me to start</h2>
       <Toggle title="Idle reminder" help="A quiet notification when the timer has been idle for a while. Never during a block. Stays on this device." checked={cfg.enabled} onChange={enable} />
       <div className="field-grid" aria-disabled={off}>
         <label htmlFor="nudge-every">Remind every</label>

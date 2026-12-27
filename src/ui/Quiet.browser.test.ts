@@ -221,6 +221,62 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 60000);
 
+  it("does not move the time when a block is paused and its return card opens, in any look", async () => {
+    const place = () => chrome.evaluate("(() => { const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return [top('.focus-center .time-display'), top('.focus-center .controls .iconbtn.primary')]; })()");
+    const toggle = () => chrome.evaluate("document.querySelector('.focus-center .controls .iconbtn.primary').click()");
+    for (const look of ["glass", "classic", "sketch", "companion", "sunrise", "chessboard", "sweet-tape"]) {
+      await chrome.evaluate(`import('/src/state/settings.ts').then(s => s.settings.set({ ...s.settings.get(), appearance: { ...s.settings.get().appearance, look: '${look}' } }))`);
+      for (const [width, height, mobile] of [[1280, 820, false], [1440, 900, false], [390, 844, true]] as const) {
+        await size(width, height, mobile);
+        await pause(300);
+        const ran = await place();
+        await toggle();
+        await chrome.waitFor("document.querySelector('.recovery-card[aria-label=\"Session context\"]')");
+        await pause(200);
+        const paused = await place();
+        const at = JSON.stringify({ look, width, ran, paused });
+        expect(Math.max(...paused.map((v: number, i: number) => Math.abs(v - ran[i]))), at).toBeLessThanOrEqual(1);
+        expect(await chrome.evaluate("(() => { const c = document.querySelector('.recovery-card').getBoundingClientRect(), b = document.querySelector('.bottombar').getBoundingClientRect(); return c.bottom <= b.top; })()"), at).toBe(true);
+        await toggle();
+        await chrome.waitFor("document.querySelector('.focus-center.is-running') && !document.querySelector('.recovery-card')");
+      }
+    }
+  }, 60000);
+
+  it("does not move the time when a block starts again after a reset, with the offer to recall the last one", async () => {
+    const top = () => chrome.evaluate("document.querySelector('.focus-center .time-display').getBoundingClientRect().top");
+    for (const [width, height, mobile] of [[1440, 900, false], [1280, 720, false], [390, 844, true]] as const) {
+      await size(width, height, mobile);
+      await pause(300);
+      const ran = await top();
+      await chrome.evaluate("import('/src/state/timer.ts').then(t => { t.timer.set({ ...t.timer.get(), startedAt: t.timer.get().startedAt - 60000 }); t.timerActions.reset(); })");
+      await chrome.waitFor("document.querySelector('.controls.idle ~ .recall-offer')");
+      await pause(300);
+      const idle = await top();
+      await chrome.evaluate("document.querySelector('.focus-center .controls .primary').click()");
+      await chrome.waitFor("document.querySelector('.focus-center.is-running') && !document.querySelector('.recall-offer')");
+      await pause(300);
+      const again = await top();
+      expect(Math.max(Math.abs(idle - ran), Math.abs(again - idle)), JSON.stringify({ width, height, ran, idle, again })).toBeLessThanOrEqual(1);
+    }
+  }, 30000);
+
+  it("steps down the headings of every Settings section one level at a time", async () => {
+    await press("s", "KeyS", 83);
+    await chrome.waitFor("document.querySelector('.drawer main h1')");
+    const skipped = await chrome.evaluate(`(async () => {
+      const out = [], tabs = document.querySelectorAll('.drawer nav button');
+      for (const tab of tabs) {
+        tab.click(); await new Promise(r => setTimeout(r, 150));
+        let last = 0;
+        for (const h of document.querySelectorAll('.drawer main :is(h1, h2, h3, h4)')) { const level = +h.tagName[1]; if (level > last + 1) out.push(tab.textContent.trim() + ': ' + h.textContent); last = level; }
+      }
+      return { out, count: tabs.length };
+    })()`);
+    expect(skipped.count).toBeGreaterThanOrEqual(8);
+    expect(skipped.out).toEqual([]);
+  }, 30000);
+
   it("offers a five-second Undo after an accidental Skip or Reset, by button and by keyboard", async () => {
     await size(1280, 820);
     const block = () => chrome.evaluate("import('/src/state/timer.ts').then(t => t.timer.get().segId)");

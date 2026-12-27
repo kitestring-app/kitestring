@@ -48,7 +48,7 @@ export function GlobalHotkeysCard() {
 
   return (
     <div className="card global-hotkeys">
-      <h3>Global shortcuts</h3>
+      <h2 className="card-title">Global shortcuts</h2>
       <p className="help">Optional. Control the timer while another app is in front. Each one stays off until you set it, and stays on this Mac. Timer shortcuts follow Hard mode.</p>
       {HOTKEY_ACTIONS.map(action => {
         const value = saved[action];

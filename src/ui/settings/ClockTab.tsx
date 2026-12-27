@@ -38,15 +38,15 @@ export function ClockTab() {
       <h1>Clock</h1>
       <p className="lede">Customize your clock and greetings.</p>
       <div className="card">
-        <h3>Clock format</h3>
+        <h2 className="card-title">Clock format</h2>
         <Choices value={c.format} onChange={(v) => set({ format: v })} options={[{ id: "12", label: "12-hour", preview: swatch("2:24") }, { id: "24", label: "24-hour", preview: swatch("14:24") }]} />
       </div>
       <div className="card">
-        <h3>Clock & timer size</h3>
+        <h2 className="card-title">Clock & timer size</h2>
         <Choices<Size> value={c.size} onChange={(v) => set({ size: v })} options={[{ id: "small", label: "Small", preview: swatch("2:24", 18) }, { id: "regular", label: "Regular", preview: swatch("2:24", 28) }, { id: "huge", label: "Huge", preview: swatch("2:24", 40) }]} />
       </div>
       <div className="card">
-        <h3>Clock & timer style</h3>
+        <h2 className="card-title">Clock & timer style</h2>
         <Choices<FontId> value={c.font} onChange={(v) => { set({ font: v }); applyFont(v); }} options={(Object.keys(FONTS) as FontId[]).map((id) => ({ id, label: FONTS[id].label, preview: swatch("25:00", 26, id) }))} />
       </div>
       <div className="card">

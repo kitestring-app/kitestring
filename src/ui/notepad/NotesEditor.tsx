@@ -3,7 +3,8 @@ import { NOTES_LIMIT } from "../../state/notesModel";
 import { formatSelection, safeLink, toggleChecklist } from "./markdown";
 import type { Format } from "./markdown";
 import { MarkdownPreview } from "./MarkdownPreview";
-const FORMATS: [Format, string, string][] = [["bold", "Bold", "B"], ["italic", "Italic", "I"], ["heading", "Heading", "H"], ["bullet", "Bullet list", "• List"], ["numbered", "Numbered list", "1. List"], ["checklist", "Checklist", "☑ List"], ["link", "Link", "Link"]];
+/** The marker in front of "List" is only a picture of the format, so CSS draws it and the button's text stays part of its label. */
+const FORMATS: [format: Format, label: string, text: string, marker?: string][] = [["bold", "Bold", "B"], ["italic", "Italic", "I"], ["heading", "Heading", "H"], ["bullet", "Bullet list", "List", "•"], ["numbered", "Numbered list", "List", "1."], ["checklist", "Checklist", "List", "☑"], ["link", "Link", "Link"]];
 export function NotesEditor({ text, onChange }: { text: string; onChange: (text: string) => void }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const selection = useRef({ start: 0, end: 0 });
@@ -19,10 +20,10 @@ export function NotesEditor({ text, onChange }: { text: string; onChange: (text:
   };
   return <div className="notes-editor">
     <div className="note-toolbar" role="group" aria-label="Note formatting">
-      {FORMATS.map(([format, label, glyph]) => <button type="button" className="btn small" key={format} aria-label={label} title={label} onMouseDown={event => event.preventDefault()} onClick={() => {
+      {FORMATS.map(([format, label, visible, marker]) => <button type="button" className="btn small" key={format} aria-label={label} title={label} onMouseDown={event => event.preventDefault()} onClick={() => {
         if (document.activeElement === input.current) remember();
         if (format === "link") { setLinkOpen(value => !value); setUrl(""); } else apply(format);
-      }}>{glyph}</button>)}
+      }}>{marker ? <span className="note-marker" data-marker={marker}>{visible}</span> : visible}</button>)}
     </div>
     {linkOpen && <form className="note-link row" onSubmit={event => { event.preventDefault(); const href = safeLink(url); if (!href) { setError("Enter a full https://, http:// or mailto: link."); return; } apply("link", href); setLinkOpen(false); }}>
       <label>Link address<input className="input" value={url} autoFocus onChange={event => setUrl(event.target.value)} placeholder="https://example.com" /></label>

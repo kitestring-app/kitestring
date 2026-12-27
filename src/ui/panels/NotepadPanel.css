@@ -1,4 +1,5 @@
 .note-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.note-marker::before { content: attr(data-marker) " "; content: attr(data-marker) " " / ""; }
 .note-toolbar button:first-child { font-weight: 700; }
 .note-toolbar button:nth-child(2) { font-style: italic; }
 .note-source { min-height: 180px; width: 100%; resize: none; line-height: 1.6; }

@@ -18,7 +18,7 @@ export function QuotesTab() {
       <h1>Quotes</h1>
       <p className="lede">A few words to come back to.</p>
       <section className="card" aria-labelledby="quote-settings-heading">
-        <h3 id="quote-settings-heading">Your daily quote</h3>
+        <h2 className="card-title" id="quote-settings-heading">Your daily quote</h2>
         <p className="help">A new quote each day, chosen from your category.</p>
         <label htmlFor="quote-category">Category</label>
         <select id="quote-category" disabled={quotes.randomCategory} className="input" style={{ margin: "8px 0 16px" }} value={quotes.category} onChange={(e) => {
@@ -32,7 +32,7 @@ export function QuotesTab() {
         <Toggle title="Show quotes in Home" checked={quotes.inHome} onChange={(inHome) => settingsUpdate("quotes", { inHome })} />
       </section>
       <section className="card" aria-labelledby="quote-preview-heading">
-        <h3 id="quote-preview-heading">{offset ? "Shuffle preview" : "Today's quote"}</h3>
+        <h2 className="card-title" id="quote-preview-heading">{offset ? "Shuffle preview" : "Today's quote"}</h2>
         <div aria-live="polite" aria-atomic="true">
           {quote ? <blockquote style={{ margin: "24px 0", maxWidth: 640 }}>
             <p style={{ fontSize: 21, lineHeight: 1.6 }}>“{quote.text}”</p>
