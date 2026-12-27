@@ -59,6 +59,9 @@ async function run() {
   island.setEnabled(true); island.setWanted(true); await pause(1500);
   const pill = opened.at(-1);
   await finder(); await press(pill); results.pillClick = await state(pill);
+  // Pressing the time opens Kitestring. The click no longer does that by itself, so the app has to manage it, as main.cjs does.
+  main.show(); app.focus({ steal: true }); main.moveTop(); await pause(1500);
+  results.openFromPill = await state(main);
   island.dispose(); await pause(500);
 
   let timer = await openFloating(true);
@@ -72,6 +75,9 @@ async function run() {
 
   timer = await openFloating(false);
   await finder(); await press(timer); results.timerNotOnTop = await state(timer);
+  main.hide(); await finder(); await press(timer);
+  main.show(); app.focus({ steal: true }); main.moveTop(); await pause(1500);
+  results.openFromTimer = await state(main);
   floating.setOnTop(true); await finder(); await press(timer);
   helper('key', 4, 1); await pause(1000); // Cmd+H
   results.hideKey = { hidden: app.isHidden(), front: helper('front') };
@@ -90,7 +96,7 @@ const problems = r => [
   [r.typed.keys.includes('a') && r.typed.front === FINDER, 'typing did not reach the floating timer'],
   [r.closeKey.closes === 1 && r.closeKey.timerGone, 'Cmd+W did not close the floating timer'],
   [r.hideKey.hidden, 'Cmd+H did not hide the app'],
-  ...['mainClick', 'mainClickWithPanel'].map(name => [r[name].focused && r[name].front !== FINDER, `${name}: the main window did not come forward`]),
+  ...['mainClick', 'mainClickWithPanel', 'openFromPill', 'openFromTimer'].map(name => [r[name].focused && r[name].front !== FINDER, `${name}: the main window did not come forward`]),
 ].filter(([ok]) => !ok).map(([, message]) => message);
 setTimeout(() => { console.error('Timed out'); app.exit(1); }, 90_000);
 run().then(results => {
