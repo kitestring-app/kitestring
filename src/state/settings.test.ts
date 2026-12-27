@@ -9,7 +9,7 @@ describe("effective default settings tab", () => {
     expect(extras.defaultTab).toBe("stats");
     expect(effectiveDefaultTab({ ...extras, hideStats: false })).toBe("stats");
   });
-  it.each(["recent", "themes", "clock", "timer", "quotes", "extras", "data", "about"] as const)("preserves the %s preference with Stats hidden", defaultTab => {
+  it.each(["recent", "themes", "clock", "timer", "quotes", "extras", "connections", "data", "about"] as const)("preserves the %s preference with Stats hidden", defaultTab => {
     expect(effectiveDefaultTab({ hideStats: true, defaultTab })).toBe(defaultTab);
   });
 });
