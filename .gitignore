@@ -29,6 +29,7 @@ dist-ssr
 desktop/out/
 desktop/dist/
 desktop/node_modules/
+desktop/native/panel.node
 .agents/gui-test/
 .vitest/
 .agents/gui-test-2/

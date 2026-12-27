@@ -204,3 +204,25 @@ test('a position write failure cannot block close or leak display and theme list
     assert.equal(h.floating.snapshot(), null);
   } finally { h.cleanup(); }
 });
+
+test('a click gives the timer the keyboard, once, only when macOS no longer does', () => {
+  for (const helped of [true, false]) {
+    const f = fixture({}, { platform: 'darwin', stayBehind: () => helped });
+    try {
+      f.floating.open(true);
+      const window = f.created[0]; let focused = false, calls = 0;
+      window.isFocused = () => focused; window.focus = () => { focused = true; calls++; };
+      for (const type of ['mouseMove', 'mouseDown', 'mouseUp', 'mouseDown']) window.webContents.emit('before-mouse-event', {}, { type });
+      assert.equal(calls, helped ? 1 : 0);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('the floating window is told to stay behind before it is shown', () => {
+  const told = [];
+  const f = fixture({}, { platform: 'darwin', stayBehind: (window, options) => told.push([window, options, window.isVisible()]) });
+  try {
+    f.floating.open(true);
+    assert.deepEqual(told, [[f.created[0], { platform: 'darwin' }, false]]);
+  } finally { f.cleanup(); }
+});
