@@ -81,11 +81,14 @@ declare global {
     /** Names of the shortcuts to run when focus starts and stops; empty for none. */
     focus: boolean; focusOn: string; focusOff: string;
     calendar: boolean; calendarName: string; calendarNames: boolean;
+    slack: boolean; slackStatus: boolean; slackDnd: boolean; slackText: string;
+    reminders: boolean; /** Tick an imported task off where it came from once it is done here. */ tasksDone: boolean;
   }
   interface ConnectionResult { ok: boolean; at: number; message: string }
   /** What the main process may show. Addresses and tokens never come back to the page. */
-  interface DesktopConnectionStatus { webhookHost: string | null; webhook: ConnectionResult | null; focus: ConnectionResult | null; calendar: ConnectionResult | null }
-  type DesktopConnectionAction = "webhook-url" | "webhook-test" | "shortcuts" | "calendars" | "clear";
+  interface DesktopConnectionStatus { webhookHost: string | null; slackTeam: string | null; todoist: boolean; slack: ConnectionResult | null; webhook: ConnectionResult | null; focus: ConnectionResult | null; calendar: ConnectionResult | null }
+  type DesktopConnectionAction = "webhook-url" | "webhook-test" | "shortcuts" | "calendars" | "slack-token" | "clear"
+    | "todoist-token" | "todoist-tasks" | "todoist-done" | "reminders-lists" | "reminders-tasks" | "reminders-done";
   /** How the timer stands, for the opt-in connections (desktop/blocks.cjs). */
   interface DesktopBlockReport {
     segId: string; segment: "focus" | "short" | "long"; state: "running" | "paused" | "idle";
@@ -130,7 +133,7 @@ declare global {
       setConnections?: (patch: Partial<DesktopConnections>) => Promise<DesktopConnections | null>;
       connectionStatus?: () => Promise<DesktopConnectionStatus | null>;
       onConnectionStatus?: (callback: (status: DesktopConnectionStatus) => void) => () => void;
-      connectionAction?: (name: DesktopConnectionAction, value?: string) => Promise<{ ok: boolean; message?: string; items?: string[] } | null>;
+      connectionAction?: (name: DesktopConnectionAction, value?: string) => Promise<{ ok: boolean; message?: string; items?: string[]; tasks?: { id: string; title: string }[]; state?: "sent" | "off" } | null>;
       publishBlock?: (report: DesktopBlockReport) => void;
       /** Replaces every opt-in global shortcut; null when the bridge refused the value. */
       setGlobalHotkeys?: (value: import("./state/globalHotkeys").GlobalHotkeys & { recording?: boolean }) => Promise<import("./state/globalHotkeys").GlobalHotkeyStatus | null>;

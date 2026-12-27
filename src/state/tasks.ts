@@ -18,7 +18,10 @@ export interface Task {
   /** Optional list name on a top-level task. Subtasks belong to their parent's list. A list exists while a task names it. */
   list?: string;
   createdAt: number;
+  /** Where an imported task came from. `sent` once its completion went back there. */
+  source?: TaskSource;
 }
+export interface TaskSource { app: "todoist" | "reminders"; id: string; sent?: true }
 
 /** A task that gains children stops carrying its own allowance. */
 export function leafAllowances(all: Task[]): Task[] {
@@ -172,8 +175,8 @@ export function duplicateTask(id: string) {
   const all = tasks.get();
   const t = all.find((x) => x.id === id);
   if (!t) return;
-  const copyId = addTask({ ...t, id: undefined, done: false, createdAt: Date.now(), title: t.title });
-  for (const k of childrenOf(all, id)) addTask({ ...k, id: undefined, parentId: copyId, done: false, createdAt: Date.now() });
+  const copyId = addTask({ ...t, id: undefined, source: undefined, done: false, createdAt: Date.now(), title: t.title });
+  for (const k of childrenOf(all, id)) addTask({ ...k, id: undefined, source: undefined, parentId: copyId, done: false, createdAt: Date.now() });
 }
 
 export function moveTask(id: string, dir: -1 | 1) {

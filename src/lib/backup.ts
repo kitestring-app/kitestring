@@ -83,6 +83,7 @@ const LONGEST_RUN = 366 * DAY;
 const TITLE_LIMIT = 10_000;
 const EPOCH_MAX = Date.UTC(2100, 0, 1);
 
+const isTaskSource = (v: unknown) => isObj(v) && (v.app === "todoist" || v.app === "reminders") && isStr(v.id, 200) && optional(v.sent, x => x === true);
 function checkTask(t: unknown): string | null {
   if (!isObj(t)) return "task is not an object";
   if (!isStr(t.id, 64) || !t.id) return "task id";
@@ -94,6 +95,7 @@ function checkTask(t: unknown): string | null {
   if (!optional(t.etaMin, (x) => isNum(x, 0, 600))) return "task estimate";
   if (!optional(t.parentId, (x) => isStr(x, 64))) return "task parent";
   if (!optional(t.list, (x) => isStr(x, 200))) return "task list name";
+  if (!optional(t.source, isTaskSource)) return "task source";
   return null;
 }
 
@@ -319,6 +321,7 @@ function exportable(key: BackupKey, value: unknown): unknown {
     if (!optional(task.emoji, x => isStr(x, 16))) delete task.emoji;
     if (!optional(task.color, isHexColor)) delete task.color;
     if (!optional(task.list, x => isStr(x, 200))) delete task.list;
+    if (!optional(task.source, isTaskSource)) delete task.source;
     if (!optional(task.etaMin, x => isNum(x, 0, 600))) { if (isNum(task.etaMin, 600, Infinity)) task.etaMin = 600; else delete task.etaMin; }
     return task;
   }).filter(row => checkTask(row) === null);
