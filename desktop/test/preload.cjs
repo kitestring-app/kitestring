@@ -144,10 +144,11 @@ test('mini bridge exposes only restricted timer controls and cannot open windows
   bridge.showMain();
   bridge.timerControl('toggle');
   bridge.timerControl('skip');
+  bridge.timerControl('undo');
   bridge.timerControl('invalid');
   bridge.timerControl({ action: 'toggle' });
   assert.deepEqual(sent, [['desktop:show-main']]);
-  assert.deepEqual(invoked.slice(1), [['desktop:timer-control', 'toggle'], ['desktop:timer-control', 'skip']]);
+  assert.deepEqual(invoked.slice(1), [['desktop:timer-control', 'toggle'], ['desktop:timer-control', 'skip'], ['desktop:timer-control', 'undo']]);
   assert.equal(events.listenerCount('desktop:prepare-toggle'), 0);
 });
 

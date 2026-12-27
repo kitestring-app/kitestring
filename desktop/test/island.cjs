@@ -143,6 +143,24 @@ test('lingers briefly after a pause, then goes; paused audio alone never opens i
   assert.equal(h.windows[1].destroyed, true, 'a block that ends or resets goes at once');
 });
 
+test('stays for Undo after a Reset or Skip with no audio, and goes when the offer ends', () => {
+  const h = fixture();
+  const feed = timer => h.island.setWanted(islandWanted(timer, null), islandResumable(timer, null));
+  const idle = { running: false, hasProgress: false, ringing: false, sounding: false };
+  h.island.setEnabled(true);
+  feed({ ...idle, undoable: true });
+  assert.equal(h.windows.length, 0, 'an offer alone never opens the pill');
+  feed({ ...idle, running: true, hasProgress: true });
+  const [w] = h.windows;
+  feed({ ...idle, undoable: true });
+  assert.equal(w.destroyed, false, 'the Undo button is on screen');
+  feed({ ...idle, undoable: false });
+  assert.equal(w.destroyed, true, 'the offer ended');
+  feed({ ...idle, running: true }); feed({ ...idle, undoable: true }); feed({ ...idle, running: true, hasProgress: true });
+  assert.equal(h.windows[1].destroyed, false, 'Undo puts the block back and the pill stays');
+  assert.equal(h.timers.length, 0);
+});
+
 test('steps aside while the main window is in front and returns when it leaves', () => {
   const h = fixture();
   h.island.setEnabled(true); h.island.setCovered(true); h.island.setWanted(true);

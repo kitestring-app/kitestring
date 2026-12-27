@@ -48,7 +48,7 @@ function applicationMenu({ command, showWindow, closeWindow, toggleTimer, floati
 }
 function validTimerState(value) {
   return value && typeof value === 'object' && ['focus', 'short', 'long'].includes(value.segment) &&
-    ['running', 'hasProgress', 'ringing', 'sounding'].every(key => typeof value[key] === 'boolean') && (value.hardLocked === undefined || typeof value.hardLocked === 'boolean');
+    ['running', 'hasProgress', 'ringing', 'sounding'].every(key => typeof value[key] === 'boolean') && ['hardLocked', 'undoable'].every(key => value[key] === undefined || typeof value[key] === 'boolean');
 }
 function timerMenuItems(state, command, appMenu = false, globalStopRegistered = false) {
   const breakTime = state.segment !== 'focus';

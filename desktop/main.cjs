@@ -309,7 +309,7 @@ function menuCommand(command, origin) {
   }
   if (validTimerCommand(command)) return timerCommands.request(command, origin);
   if (!window || window.isDestroyed() || window.webContents.isLoadingMainFrame()) return Promise.resolve({ ok: false, reason: 'unavailable' });
-  if (!['toggle', 'skip', 'reset', 'stop', 'stopSound', 'stopAndPause'].includes(command)) showWindow();
+  if (!['toggle', 'skip', 'reset', 'undo', 'stop', 'stopSound', 'stopAndPause'].includes(command)) showWindow();
   window.webContents.send('desktop:menu-command', command);
   return Promise.resolve({ ok: true });
 }
