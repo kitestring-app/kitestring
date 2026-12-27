@@ -8,7 +8,7 @@ export function AboutTab() {
       <p className="lede">A free, local-first focus dashboard. Your timer, tasks, notes and stats are stored on this device, and the core tools work offline once the app has loaded. Optional account sync sends your saved data to your account. Internet radio, music embeds and photo themes use the network and connect to their providers when you use them.</p>
       <p><EvidenceLink /></p>
       <div className="card">
-        <h3><MadeBy /></h3>
+        <h2 className="card-title"><MadeBy /></h2>
         <p className="help">Kitestring is free. If it helps you focus, you can say thanks here.</p>
         <div className="row" style={{ flexWrap: "wrap" }}>
           <AboutContactButton className="btn small">About and contact</AboutContactButton>
@@ -16,7 +16,7 @@ export function AboutTab() {
         </div>
       </div>
       <div className="card">
-        <h3>Keyboard shortcuts</h3>
+        <h2 className="card-title">Keyboard shortcuts</h2>
         <table className="muted" style={{ borderSpacing: "18px 6px", marginLeft: -18 }}>
           <tbody>
             {[["⌘.", "Stop Sound"], ["Space", "Start / pause"], ["R", "Reset segment"], ["N", "Skip / finish"], ["T", "Tasks"], ["M", "Sounds & music"], ["P", "Park a thought"], ["S", "Settings"], ["F", "Fullscreen"], ["Esc", "Close panels"]].map(([k, v]) => (
@@ -26,7 +26,7 @@ export function AboutTab() {
         </table>
       </div>
       {window.desktop && <div className="card">
-        <h3>Mac menu shortcuts</h3>
+        <h2 className="card-title">Mac menu shortcuts</h2>
         <table className="muted" style={{ borderSpacing: "18px 6px", marginLeft: -18 }}>
           <tbody>{[
             ["⌘,", "Settings"], ["⌃⌘F", "Toggle Full Screen"], ["⌘1 / ⌘2 / ⌘3", "Home / Focus / Ambient"],
@@ -40,7 +40,7 @@ export function AboutTab() {
       </div>}
       {window.desktop?.parkingStatus && <p className="help">⌥⌘P parks a thought from any app on your Mac.</p>}
       <div className="card">
-        <h3>Credits</h3>
+        <h2 className="card-title">Credits</h2>
         <p className="help">Inspired by Flocus. Sounds are generated in your browser or come from CC0 recordings; photo themes are hot-linked from Unsplash under the Unsplash License. Live stations are the creators' official YouTube streams.</p>
       </div>
     </>

@@ -126,7 +126,7 @@ export function TimerTab() {
       <div className="card preset-card">
         <div className="preset-row">
           <div className="preset-text">
-            <h3 id="reminders-label">Reminders</h3>
+            <h2 className="card-title" id="reminders-label">Reminders</h2>
             <p className="help">{supportPresetLabel() === "Calm" ? "No chimes, notifications, ticking or auto-start. New installs start here."
               : supportPresetLabel() === "Strong" ? "Chimes, notifications, spoken alerts, a two-minute heads-up and auto-start, to pull you back on time."
               : <><b>{supportPresetLabel()}</b>: your own mix. Pick Calm or Strong to reset it.</>}</p>
@@ -142,7 +142,7 @@ export function TimerTab() {
         {presetMessage && <p className="help" role="status">{presetMessage}</p>}
       </div>
       <div className="card">
-        <h3>Timer mode</h3>
+        <h2 className="card-title">Timer mode</h2>
         <select className="input" aria-label="Timer mode" style={{ maxWidth: 320 }} value={t.mode} onChange={(e) => set({ mode: e.target.value as TimerMode })}>
           {MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
@@ -158,11 +158,11 @@ export function TimerTab() {
             <option value="never">Never automatically</option><option value="block">End of block</option><option value="session">End of session</option>
           </select>
         </div>
-        <h3 style={{ marginTop: 24 }}>Timer lengths</h3>
+        <h2 className="card-title" style={{ marginTop: 24 }}>Timer lengths</h2>
         {(t.mode === "pomodoro" || t.mode === "animedoro") && (
           <div id="chess-rhythm" role="group" aria-label="Chess rhythm preset">
             <p className="card-kicker">Chess rhythm</p>
-            <h4>45 · 12</h4>
+            <h3 className="card-subtitle">45 · 12</h3>
             <p className="help">45 min focus · 12 min break · 25 min long break — a steady board pace.</p>
             <button type="button" className="btn small primary" aria-pressed={preset === CHESS_PRESET_ID} onClick={() => {
               const row = PRESETS.find((p) => p.id === CHESS_PRESET_ID)!;
@@ -209,7 +209,7 @@ export function TimerTab() {
           <QuickPickList kind="focus" label="Focus" list={t.quickPicks.focus} onChange={focus => set({ quickPicks: { ...t.quickPicks, focus } })} />
           <QuickPickList kind="breaks" label="Break" list={t.quickPicks.breaks} onChange={breaks => set({ quickPicks: { ...t.quickPicks, breaks } })} />
         </div>}
-        <h3>Auto-run</h3>
+        <h2 className="card-title">Auto-run</h2>
         <Choices<Settings["timer"]["autoRun"]>
           value={t.autoRun}
           onChange={(autoRun) => set({ autoRun })}
@@ -224,7 +224,7 @@ export function TimerTab() {
       </div>
 
       <div className="card">
-        <h3>Timer style</h3>
+        <h2 className="card-title">Timer style</h2>
         <p className="help">Choose how the time remaining is displayed.</p>
         <Choices<TimerStyle>
           value={t.style}
@@ -240,7 +240,7 @@ export function TimerTab() {
       </div>
 
       <div className="card">
-        <h3>Alerts</h3>
+        <h2 className="card-title">Alerts</h2>
         <Toggle title="Start chime" help="A soft cue when a focus block starts." checked={t.startChime} onChange={startChime => set({ startChime })} />
         <div className="row" style={{ marginBottom: 10 }}>
           <label className="row"><span>Start sound</span>
@@ -300,7 +300,7 @@ export function TimerTab() {
       <IdleNudgeCard />
 
       <div className="card">
-        <h3>Ticking</h3>
+        <h2 className="card-title">Ticking</h2>
         <Choices<Settings["timer"]["ticking"]> value={t.ticking} onChange={ticking => set({ ticking })} options={[
           { id: "off", label: "Off" }, { id: "breaks", label: "Breaks only" }, { id: "focus", label: "Focus only" }, { id: "both", label: "Both" },
         ]} />
@@ -316,7 +316,7 @@ export function TimerTab() {
       </div>
 
       <div className="card">
-        <h3>Session tallies</h3>
+        <h2 className="card-title">Session tallies</h2>
         <p className="help">The icons above the timer. Story sets change as your round progresses.</p>
         <Choices<TallyId>
           value={t.tally}
@@ -334,7 +334,7 @@ export function TimerTab() {
         />
       </div>
       <div className="card" role="group" aria-label="Time display">
-        <h3>Time display</h3>
+        <h2 className="card-title">Time display</h2>
         <Choices<Settings["timer"]["display"]> value={t.display} onChange={(display) => set({ display })}
           options={[{ id: "remaining", label: "Remaining" }, { id: "elapsed", label: "Elapsed" }, { id: "hidden", label: "Hidden" }]} />
         <p className="help">Tap the timer face to switch these choices. Hidden keeps time and progress out of view everywhere. You can still ask a screen reader for the time.</p>

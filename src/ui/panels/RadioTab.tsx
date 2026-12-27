@@ -74,16 +74,17 @@ export function RadioTab({ hidden = false }: { hidden?: boolean }) {
             const active = selected.id === station.id;
             const paused = !active || !engaged;
             const pinned = preferences.pinned.includes(station.id);
+            const detail = active && engaged && playback.track ? playback.track : `${station.description} · ${station.network}`;
             return (
               <li key={station.id} className={`radio-station has-hue${active ? " selected" : ""}${active && engaged ? " on-air" : ""}`} style={hueStyle(station.hue)}>
-                <button className="radio-station-play" disabled={!ready} aria-label={`${paused ? "Play" : "Pause"} ${station.name}`} aria-pressed={active && engaged} onClick={() => radioPlayer.toggle(station.id)}>
+                <button className="radio-station-play" disabled={!ready} aria-label={`${paused ? "Play" : "Pause"} ${station.name}, ${detail}`} aria-pressed={active && engaged} onClick={() => radioPlayer.toggle(station.id)}>
                   <span className="radio-station-tile">
                     <SourceTile glyph={station.glyph} size={40} />
                     <span className="radio-station-state">{paused ? <Icon.play /> : <Icon.pause />}</span>
                   </span>
                   <span className="radio-station-text">
-                    <b>{station.name}</b>
-                    <span className="muted small">{active && engaged && playback.track ? playback.track : `${station.description} · ${station.network}`}</span>
+                    <b>{station.name}</b>{" "}
+                    <span className="muted small">{detail}</span>
                   </span>
                   {active && engaged && <AudioBars className="radio-station-bars" count={4} kind="radio" playing={playing} />}
                 </button>

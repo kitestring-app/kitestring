@@ -83,7 +83,7 @@ export function DataTab() {
       <h1>Your data</h1>
       <p className="lede">Your data stays on this device until you sign in to sync. No ads, no tracking.</p>
       <div className="card">
-        <h3>Cloud sync</h3>
+        <h2 className="card-title">Cloud sync</h2>
         {sync.state === "off" ? <p className="help">The localhost companion keeps data on this device. Sign in on the hosted site or in the Mac app to sync.</p> : !sync.email ? (
           <form method="post" onSubmit={(e) => { e.preventDefault(); const secret = password; setPassword(""); void run(() => signIn(email, secret)); }}>
             <label className="opt">Email<input className="input" type="email" autoComplete="username" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
@@ -107,7 +107,7 @@ export function DataTab() {
         {(authError || sync.error) && <p className="help" role="alert">{authError || sync.error}</p>}
       </div>
       <div className="card">
-        <h3>Settings file</h3>
+        <h2 className="card-title">Settings file</h2>
         <p className="help">Share your setup or move it to another device. Add your sounds, device options and focus data for a full backup. Images are optional. Timer snapshots restore only when this device’s timer is idle; running and paused blocks keep their recorded time.</p>
         <div className="row data-file-actions">
           <button className="btn primary" disabled={backupBusy} aria-expanded={exportOpen} aria-controls="settings-export" onClick={() => { setExportOpen(!exportOpen); setPreview(null); setMsg(""); }}><Icon.down />Export settings…</button>
@@ -115,14 +115,14 @@ export function DataTab() {
           <input ref={file} aria-label="Choose settings file" type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && void importAll(e.target.files[0])} />
         </div>
         {exportOpen && <section className="data-file-panel" id="settings-export" aria-labelledby="settings-export-heading">
-          <h4 id="settings-export-heading">Export settings</h4>
+          <h3 className="card-subtitle" id="settings-export-heading">Export settings</h3>
           <BackupSections available={BACKUP_SECTIONS} selected={exportSections} onChange={setExportSections} busy={backupBusy} exporting />
           <Toggle title="Include my name" checked={includeName} disabled={backupBusy} onChange={setIncludeName} />
           <p className="help">Your display name is left out unless you include it. Focus data and saved mixes can contain personal text. Images allow 5 MB each, 10 MB total. Files can be up to 20 MB.</p>
           <div className="row"><button className="btn primary" disabled={backupBusy} onClick={() => void exportAll()}>Download settings file</button><button className="btn" disabled={backupBusy} onClick={() => setExportOpen(false)}>Cancel export</button></div>
         </section>}
         {preview && <section className="data-file-panel" aria-labelledby="settings-import-heading">
-          <h4 id="settings-import-heading">Import preview</h4>
+          <h3 className="card-subtitle" id="settings-import-heading">Import preview</h3>
           <p className="help">Version {preview.version} · {preview.exportedAt ? `Exported ${new Date(preview.exportedAt).toLocaleString()}` : "Export date not recorded"}</p>
           <BackupSections available={availableImportSections(preview)} selected={importSections} onChange={setImportSections} busy={backupBusy} backup={preview} />
           <p className="help">Only ticked sections replace their saved values. Unticked sections stay as they are. A running Hard mode block is kept. Images merge with your saved backgrounds.</p>
@@ -131,7 +131,7 @@ export function DataTab() {
         {msg && <p className="muted small" role="status" style={{ marginTop: 12 }}>{msg}</p>}
       </div>
       <div className="card">
-        <h3>Reset</h3>
+        <h2 className="card-title">Reset</h2>
         <p className="help">Start over from scratch.</p>
         <button className="btn danger" onClick={() => void wipe()}>Delete all data</button>
       </div>
