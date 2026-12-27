@@ -74,6 +74,10 @@ export interface Settings {
     defaultTab: SettingsTab | "recent";
     randomizer: "off" | "load" | "daily";
     reduceMotion: boolean;
+    /** Opt-in bars above the records in Stats. */
+    charts: boolean;
+    /** Optional focus minutes for the day, shown as a quiet ring on Home. 0 is off. */
+    dailyGoalMin: number;
   };
   sounds: { master: number };
   /** The whole look of the app, and an optional effect drawn over any wallpaper.
@@ -90,6 +94,7 @@ export function effectiveDefaultTab(extras: Pick<Settings["extras"], "hideStats"
   return extras.hideStats && extras.defaultTab === "stats" ? "recent" : extras.defaultTab;
 }
 
+export const DAILY_GOAL_MAX = 960;
 export const WARN_BEFORE = [0, 1, 2, 3, 5] as const;
 export type WarnBefore = (typeof WARN_BEFORE)[number];
 
@@ -160,6 +165,8 @@ export const DEFAULT_SETTINGS: Settings = {
     defaultTab: "recent",
     randomizer: "off",
     reduceMotion: false,
+    charts: false,
+    dailyGoalMin: 0,
   },
   sounds: { master: 0.7 },
   appearance: { lookBackdrop: true, artIn: { home: false, focus: false, ambient: false }, look: "glass", fx: "none", fxStrength: 0.5, reminderGlass: "frosted", scheme: "auto" },
@@ -281,6 +288,8 @@ export function sanitizeSettings(stored: unknown): Settings {
       displayName: s.extras.displayName.slice(0, 40),
       defaultTab: oneOf(s.extras.defaultTab, ["recent", ...SETTINGS_TABS] as const, "recent"),
       randomizer: oneOf(s.extras.randomizer, ["off", "load", "daily"] as const, "off"),
+      charts: s.extras.charts === true,
+      dailyGoalMin: clamp(s.extras.dailyGoalMin, 0, DAILY_GOAL_MAX, 0),
     },
     sounds: { ...s.sounds, master: clamp(s.sounds.master, 0, 1, d.sounds.master) },
     appearance: {
