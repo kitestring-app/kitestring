@@ -26,6 +26,8 @@ const { createControl, validCommand: validControlCommand, validSession, validCon
 const { createWindowState, MIN_SIZE } = require('./window-state.cjs');
 const { createCrashGuard, createUpdateWatch } = require('./recovery.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
+const { createConnections, registerConnections } = require('./connections.cjs');
+const { createLinks } = require('./links.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true,
@@ -313,6 +315,13 @@ function menuCommand(command, origin) {
   window.webContents.send('desktop:menu-command', command);
   return Promise.resolve({ ok: true });
 }
+let connections;
+/** kitestring:// links. macOS can deliver one before the app is ready, so this exists from the start. */
+const links = createLinks({
+  enabled: () => connections?.get().links === true, session: () => quitting ? null : controlSession, request: controlRequest,
+  open: view => { showWindow(); if (view) void menuCommand(view); },
+  tell: text => { if (!quitting) native?.nudge(text); },
+});
 function rebuildApplicationMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(applicationMenu({
     command: menuCommand, showWindow, closeWindow: focused => {
@@ -383,6 +392,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
   app.on('activate', () => { if (startHidden) return; if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; showWindow(); });
+  app.on('open-url', (event, url) => { event.preventDefault(); void links.receive(url); });
   app.on('window-all-closed', () => { /* The tray or Dock keeps the app reachable. */ });
   app.whenReady().then(async () => {
     app.setName('Kitestring');
@@ -595,7 +605,10 @@ if (!app.requestSingleInstanceLock()) {
         focused: window.isFocused(), parking: parking.snapshot(), floating: floating.snapshot(), native: native.snapshot(), fullscreen: window.isFullScreen(), status: currentStatus, banners: banners.snapshot(), frames: [...smokeFrames] };
     });
     floatingControls.restoreMenuBar();
+    connections = createConnections({ file: path.join(app.getPath('userData'), 'connections.json') });
+    registerConnections(ipcMain, { trusted: trustedSender, connections });
     createWindow();
     native.restore();
+    void links.ready();
   }).catch((error) => { console.error(error); app.quit(); });
 }

@@ -237,6 +237,22 @@ test('the control session is taken only from the main page, only when well forme
   window.webContents.emit('did-start-navigation', {}, 'app://custom-pomodoro/', false, true);
   assert.equal(await status(), null);
 });
+test('a kitestring link runs only once links are on, and open brings the window forward', async () => {
+  const follow = async url => { let prevented = false; app.emit('open-url', { preventDefault: () => { prevented = true; } }, url); assert.equal(prevented, true); await new Promise(resolve => setImmediate(resolve)); };
+  window.hide();
+  const told = nativeNotifications.length;
+  await follow('kitestring://open?view=notes');
+  assert.equal(window.visible, false);
+  assert.match(nativeNotifications.at(-1).options.body, /Links are off/);
+  assert.equal(nativeNotifications.length, told + 1);
+  assert.equal(ipc.invoke('desktop:connections-set', { sender: window.webContents, senderFrame: { url: window.url } }, { links: true }), null);
+  assert.equal(ipc.invoke('desktop:connections-set', event(), { links: true }).links, true);
+  await follow('kitestring://open?view=notes');
+  assert.equal(window.visible, true);
+  assert.equal(window.sent, 'desktop:menu-command');
+  assert.deepEqual(window.sentArgs, ['notes']);
+  ipc.invoke('desktop:connections-set', event(), { links: false });
+});
 test('standard menu restores a hidden main window and sends validated commands', () => {
   window.hide();
   applicationMenu[0].submenu.find(item => item.label === 'Settings…').click();

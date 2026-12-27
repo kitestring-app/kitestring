@@ -1,4 +1,5 @@
 import { canWriteClockStore } from "../lib/store";
+import { intent, updateIntent } from "./intent";
 import { sanitizeSettings, settings, settingsUpdate } from "./settings";
 import { dayKey, focusRecordDays, startOfDay, stats } from "./stats";
 import { addTask, currentTask, focusPick, tasks, toggleTaskGroup } from "./tasks";
@@ -135,6 +136,13 @@ async function execute(command: DesktopControlCommand): Promise<DesktopControlOu
       const task = matches[0];
       if (!task.done) toggleTaskGroup(task.id); // The same as ticking its box.
       return { ok: true, taskId: task.id };
+    }
+    case "set-action": {
+      const action = command.action.replace(/\p{Cc}+/gu, " ").trim();
+      if (!only(command, "action") || action.length > 500) return invalid();
+      await intent.ready;
+      if (action !== intent.get().action) updateIntent({ action });
+      return { ok: true };
     }
     default: return invalid();
   }

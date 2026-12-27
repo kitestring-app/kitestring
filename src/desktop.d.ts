@@ -71,7 +71,10 @@ declare global {
     | { command: "resume"; endsAt?: number }
     | { command: "pause" | "stop" | "skip" | "reset" }
     | { command: "add-task"; title: string }
-    | { command: "complete-task"; task?: string };
+    | { command: "complete-task"; task?: string }
+    | { command: "set-action"; action: string };
+  /** Opt-in connections to other apps, kept by the Mac app outside every page store. */
+  interface DesktopConnections { links: boolean }
   /** A request from the loopback timer API (desktop/timer-http.cjs). */
   interface DesktopCliRequest { cli: string; expires: number }
   type DesktopCliResult = Awaited<ReturnType<typeof import("./state/timer").runCliTimer>>;
@@ -101,6 +104,9 @@ declare global {
       setSecureDns?: (url: string) => Promise<boolean>;
       onMenuCommand?: (callback: (command: DesktopMenuCommand) => void) => () => void;
       parkingStatus?: () => Promise<{ registered: boolean } | null>;
+      getConnections?: () => Promise<DesktopConnections | null>;
+      /** Null when the change was refused or could not be saved. */
+      setConnections?: (patch: Partial<DesktopConnections>) => Promise<DesktopConnections | null>;
       /** Replaces every opt-in global shortcut; null when the bridge refused the value. */
       setGlobalHotkeys?: (value: import("./state/globalHotkeys").GlobalHotkeys & { recording?: boolean }) => Promise<import("./state/globalHotkeys").GlobalHotkeyStatus | null>;
       consumeSuspensionAt?: () => { at: number; suspended: boolean } | null;

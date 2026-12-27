@@ -35,7 +35,7 @@ test('main bridge is frozen and routes the supported native methods', async () =
     'armAlarm', 'attention', 'cancelSpeech', 'cloud', 'consumeSuspension', 'consumeSuspensionAt', 'disarmAlarm', 'floatTimer',
     'getSecureDns', 'notificationStatus', 'nudge', 'onAudioAction', 'onAudioRequest', 'onFloatTimer', 'onFloatingPreferences', 'onFlush', 'onFullScreenTransition', 'onLifecycle', 'onMenuCommand', 'onParked', 'onTimerAction', 'onTimerRequest', 'parkingStatus', 'preventSleep', 'setGlobalHotkeys', 'publishAudioLevels', 'publishAudioState', 'publishTimerState', 'release',
     'platform', 'getFullScreen', 'onFullScreenChange', 'setFloatingPreferences', 'setSecureDns', 'setStatus', 'setTopIsland', 'speak', 'testReminder', 'toggleFullScreen', 'windowEvent',
-    'publishControlSession', 'onControlRequest',
+    'publishControlSession', 'onControlRequest', 'getConnections', 'setConnections',
   ].sort());
   assert.equal(Object.isFrozen(bridge), true);
   bridge.setStatus(42);

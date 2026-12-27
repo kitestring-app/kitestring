@@ -74,7 +74,7 @@ async function geometry(label) {
 }
 async function key(key,shift=false) { await c.send('Input.dispatchKeyEvent',{type:'keyDown',key,code:key,modifiers:shift?8:0}); await c.send('Input.dispatchKeyEvent',{type:'keyUp',key,code:key,modifiers:shift?8:0}); await delay(30); }
 async function settingsPolishChecks(width,look) {
-  for(const label of ['Themes','Clock','Focus Timer','Stats','Quotes','Extras','Your data','About']) {
+  for(const label of ['Themes','Clock','Focus Timer','Stats','Quotes','Extras','Connections','Your data','About']) {
     await ev(`[...document.querySelectorAll('.drawer .tab')].find(b=>b.textContent.trim()===${JSON.stringify(label)}).click();document.querySelector('.drawer main').scrollTop=0`);
     await settle();
     const heading=await ev(`(()=>{const h=document.querySelector('.drawer main h1'),s=getComputedStyle(h),p=document.querySelector('.drawer main p');return {title:h.textContent,width:h.getBoundingClientRect().width,height:h.getBoundingClientRect().height,clip:s.clipPath,display:s.display,visibility:s.visibility,descriptionVisible:p.getBoundingClientRect().height>0&&getComputedStyle(p).visibility==='visible'}})()`);
@@ -97,7 +97,7 @@ async function settingsPolishChecks(width,look) {
     await c.send('Input.dispatchMouseEvent',{type:'mouseWheel',...point,deltaX:180,deltaY:0});
     await c.waitFor(`document.querySelector('.drawer nav').scrollLeft>0`);
     await ev(`document.querySelector('.drawer nav button').focus()`);
-    for(let n=0;n<7;n++)await key('Tab');
+    for(let n=0;n<8;n++)await key('Tab');
     assert.equal(await ev(`document.activeElement.textContent.trim()`),'About');
     assert.equal(await ev(`(()=>{const a=document.activeElement.getBoundingClientRect(),n=document.querySelector('.drawer nav').getBoundingClientRect();return a.left>=n.left-.5&&a.right<=n.right+.5})()`),true);
   }
@@ -109,7 +109,7 @@ async function settingsChecks() {
     await ev(`import('/src/state/settings.ts').then(s=>s.settingsUpdate('lastTab','data'))`);
     await ev(`document.querySelector('[aria-label="Settings (S)"]').focus();document.querySelector('[aria-label="Settings (S)"]').click()`);
     await c.waitFor("document.querySelector('.drawer')");await settle();
-    const header=await ev(`(() => {const d=document.querySelector('.drawer'),b=d.querySelector('.settings-close'),r=b.getBoundingClientRect(),v=b.querySelector('span').getBoundingClientRect(),n=d.querySelector('nav'),a=n.querySelector('[aria-current="true"]'),ar=a.getBoundingClientRect(),nr=n.getBoundingClientRect();return {count:d.querySelectorAll('[aria-label="Close settings · Escape"]').length,outsideNav:!n.contains(b),focus:document.activeElement===b,tap:[r.width,r.height],visible:[v.width,v.height],activeInView:ar.left>=nr.left&&ar.right<=nr.right,title:d.querySelector('header h2').textContent,surfaces:['header','nav','main'].map(s=>getComputedStyle(d.querySelector(s)).backgroundColor)}})()`);
+    const header=await ev(`(() => {const d=document.querySelector('.drawer'),b=d.querySelector('.settings-close'),r=b.getBoundingClientRect(),v=b.querySelector('span').getBoundingClientRect(),n=d.querySelector('nav'),a=n.querySelector('[aria-current="true"]'),ar=a.getBoundingClientRect(),nr=n.getBoundingClientRect();return {count:d.querySelectorAll('[aria-label="Close settings · Escape"]').length,outsideNav:!n.contains(b),focus:document.activeElement===b,tap:[r.width,r.height],visible:[v.width,v.height],activeInView:ar.left>=nr.left-.5&&ar.right<=nr.right+.5,title:d.querySelector('header h2').textContent,surfaces:['header','nav','main'].map(s=>getComputedStyle(d.querySelector(s)).backgroundColor)}})()`);
     assert.equal(header.count,1);assert.equal(header.outsideNav,true);assert.equal(header.focus,true);assert.deepEqual(header.tap,[44,44]);assert.deepEqual(header.visible,[36,36]);assert.equal(header.activeInView,true);assert.equal(header.title,'Your data');assert.equal(new Set(header.surfaces).size,1);
     assert.equal(await ev(`[...document.querySelectorAll('.drawer .tab')].every(b=>getComputedStyle(b).whiteSpace==='nowrap')`),true);
     await settingsPolishChecks(width,look);

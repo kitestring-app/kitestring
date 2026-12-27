@@ -248,3 +248,13 @@ it("reads and sets lengths when a saved length holds part of a minute", async ()
   expect(await run({ command: "lengths" })).toMatchObject({ ok: true, lengths: { focus: 25, break: 7.5 } });
   expect(await run({ command: "set-lengths", focus: 30 })).toMatchObject({ ok: true, lengths: { focus: 30, break: 7.5 } });
 });
+
+it("pins a next action from outside, once, and never as an empty change", async () => {
+  const { run } = await setup();
+  const { intent } = await import("./intent");
+  expect(await run({ command: "set-action", action: " Outline\nthe intro " })).toMatchObject({ ok: true });
+  expect(intent.get()).toMatchObject({ action: "Outline the intro", rev: 1 });
+  expect(await run({ command: "set-action", action: "Outline the intro" })).toMatchObject({ ok: true });
+  expect(intent.get().rev).toBe(1);
+  expect(await run({ command: "set-action", action: "x".repeat(501) })).toMatchObject({ ok: false });
+});

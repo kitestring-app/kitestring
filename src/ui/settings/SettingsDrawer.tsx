@@ -5,6 +5,7 @@ import { Icon } from "../icons";
 import { TimerTab } from "./TimerTab";
 import { ClockTab } from "./ClockTab";
 import { ExtrasTab } from "./ExtrasTab";
+import { ConnectionsTab } from "./ConnectionsTab";
 import { DataTab } from "./DataTab";
 import { AboutTab } from "./AboutTab";
 import { ThemesTab } from "./ThemesTab";
@@ -20,6 +21,7 @@ const TABS: { id: SettingsTab; icon: keyof typeof Icon; view: () => ReactNode }[
   { id: "stats", icon: "stats", view: StatsTab },
   { id: "quotes", icon: "quote", view: QuotesTab },
   { id: "extras", icon: "sparkle", view: ExtrasTab },
+  { id: "connections", icon: "link", view: ConnectionsTab },
   { id: "data", icon: "data", view: DataTab },
   { id: "about", icon: "info", view: AboutTab },
 ];

@@ -14,6 +14,7 @@ const controlFields = {
   resume: { endsAt: v => Number.isFinite(v) && v >= 0 }, pause: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => typeof v === 'string' && v.length <= 200 },
   'complete-task': { task: v => typeof v === 'string' && v.length <= 500 },
+  'set-action': { action: v => typeof v === 'string' && v.length <= 500 },
 };
 const validControlCommand = value => !!value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(controlFields, value.command) &&
   Object.keys(value).every(key => key === 'command' || (Object.hasOwn(controlFields[value.command], key) && controlFields[value.command][key](value[key])));
@@ -72,6 +73,8 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
     if (!valid) return Promise.resolve(null);
     return ipcRenderer.invoke('desktop:global-hotkeys', { showApp: value.showApp, toggle: value.toggle, stop: value.stop, skip: value.skip, ...(flag ? { recording: value.recording } : {}) });
   },
+  getConnections: () => ipcRenderer.invoke('desktop:connections-get'),
+  setConnections: (patch) => patch && typeof patch === 'object' && !Array.isArray(patch) ? ipcRenderer.invoke('desktop:connections-set', patch) : Promise.resolve(null),
   toggleFullScreen: () => ipcRenderer.invoke('desktop:toggle-fullscreen'),
   onFullScreenTransition: (callback) => subscribe('desktop:fullscreen-transition', value => { if (value === 'start' || value === 'end') callback(value); }),
   consumeSuspensionAt: () => { const value = ipcRenderer.sendSync('desktop:consume-suspension-at'); return value && typeof value.at === 'number' && Number.isFinite(value.at) && typeof value.suspended === 'boolean' ? { at: value.at, suspended: value.suspended } : null; },

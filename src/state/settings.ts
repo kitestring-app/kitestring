@@ -6,7 +6,8 @@ export type TimerMode = "pomodoro" | "countdown" | "stopwatch" | "animedoro" | "
 export type TimerStyle = "default" | "flip" | "bar" | "gauge" | "dots" | "pie" | "clock" | "tape";
 export type Size = "small" | "regular" | "huge";
 export type DashMode = "home" | "focus" | "ambient";
-export type SettingsTab = "themes" | "clock" | "timer" | "stats" | "quotes" | "extras" | "data" | "about";
+export const SETTINGS_TABS = ["themes", "clock", "timer", "stats", "quotes", "extras", "connections", "data", "about"] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export type FontId = "look" | "sans" | "rounded" | "mono" | "serif" | "heavy" | "digital";
 export type TallyId = "dots" | "tomato" | "check" | "star" | "tree" | "tokyo" | "stem" | "chess";
 
@@ -278,7 +279,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     extras: {
       ...s.extras,
       displayName: s.extras.displayName.slice(0, 40),
-      defaultTab: oneOf(s.extras.defaultTab, ["recent", "themes", "clock", "timer", "stats", "quotes", "extras", "data", "about"] as const, "recent"),
+      defaultTab: oneOf(s.extras.defaultTab, ["recent", ...SETTINGS_TABS] as const, "recent"),
       randomizer: oneOf(s.extras.randomizer, ["off", "load", "daily"] as const, "off"),
     },
     sounds: { ...s.sounds, master: clamp(s.sounds.master, 0, 1, d.sounds.master) },
@@ -293,7 +294,7 @@ export function sanitizeSettings(stored: unknown): Settings {
       scheme: oneOf(s.appearance.scheme, SCHEMES, "auto"),
     },
     dash: oneOf(s.dash, ["home", "focus", "ambient"] as const, d.dash),
-    lastTab: oneOf(s.lastTab, ["themes", "clock", "timer", "stats", "quotes", "extras", "data", "about"] as const, d.lastTab),
+    lastTab: oneOf(s.lastTab, SETTINGS_TABS, d.lastTab),
   };
 }
 

@@ -131,7 +131,7 @@ describe.skipIf(!chromePath || process.env.TOOLTIP_BROWSER !== "1")("tooltips in
       await click(`[data-panel="${panel}"]`);
     }
     await click('[aria-label="Settings (S)"]');
-    for (const tab of ["Themes", "Clock", "Focus Timer", "Stats", "Quotes", "Extras", "Your data", "About"]) {
+    for (const tab of ["Themes", "Clock", "Focus Timer", "Stats", "Quotes", "Extras", "Connections", "Your data", "About"]) {
       await evaluate(`([...document.querySelectorAll('.drawer .tab')].find(b => b.textContent.trim() === '${tab}')).click()`);
       await delay(30); await auditButtons();
     }

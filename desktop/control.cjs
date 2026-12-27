@@ -36,6 +36,7 @@ const FIELDS = {
   pause: {}, resume: {}, stop: {}, skip: {}, reset: {},
   'add-task': { title: v => text(v, 200) && v.trim().length > 0 },
   'complete-task': { task: v => text(v, 500) && v.length > 0 },
+  'set-action': { action: v => text(v, 500) && !/[\r\n]/.test(v) },
 };
 // Kept off the socket: only an in-app caller may line a block up with one that already runs elsewhere.
 const INTERNAL = { start: { endsAt: finite }, resume: { endsAt: finite } };
@@ -47,6 +48,7 @@ function validCommand(value, internal = true) {
   if (value.command === 'set-lengths') return Object.keys(value).length > 1;
   if (value.command === 'pick-task') return Object.hasOwn(value, 'task');
   if (value.command === 'add-task') return 'title' in value;
+  if (value.command === 'set-action') return 'action' in value;
   // A block needs both its kind and its length; neither means the Start button.
   return value.command !== 'start' || (('kind' in value) === ('minutes' in value) && ('kind' in value || Object.keys(value).length === 1));
 }
