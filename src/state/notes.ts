@@ -22,16 +22,18 @@ export const notes = { ...store, ready: store.ready.then(async () => {
 export function setNotesText(text: string) { notes.set(text); }
 export function setInterruptionPrompt(enabled: boolean) { settingsUpdate("timer", { interruptionPrompt: enabled }); }
 
-/** Append to the current plain-text note, publishing only after the guarded save. */
-export async function appendRecall(text: string): Promise<void> {
+export const appendRecall = (text: string) => appendToNotes("Explain from memory", text);
+
+/** Append to the current plain-text note under a heading, publishing only after the guarded save. */
+export async function appendToNotes(heading: string, text: string): Promise<void> {
   await notes.ready;
   if (!text.trim()) throw new Error("Write something to save, or close without an answer.");
-  if (storageMode() !== "indexeddb" || storeReadFailed("notes")) throw new Error("Storage is unavailable. Your explanation is kept here. Reload to retry.");
+  if (storageMode() !== "indexeddb" || storeReadFailed("notes")) throw new Error("Storage is unavailable. Your text is kept here. Reload to retry.");
   const saved = await commitStoreEntries(() => {
     const current = notes.get();
-    const next = `${current}${current ? "\n\n" : ""}## Explain from memory\n${text}`;
-    if (next.length > NOTES_LIMIT) throw new Error("Notes is full. Your explanation is kept here. Make room in Notes and retry.");
+    const next = `${current}${current ? "\n\n" : ""}## ${heading}\n${text}`;
+    if (next.length > NOTES_LIMIT) throw new Error("Notes is full. Your text is kept here. Make room in Notes and retry.");
     return [["notes", next]];
   });
-  if (!saved) throw new Error("Notes changed while saving. Your explanation is kept here. Retry to append to the latest Notes.");
+  if (!saved) throw new Error("Notes changed while saving. Your text is kept here. Retry to append to the latest Notes.");
 }

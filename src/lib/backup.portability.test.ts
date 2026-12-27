@@ -48,7 +48,7 @@ const alternateStrings: Record<string, string> = {
   "timer.startChimeSound": "bell",
   "timer.display": "hidden", "timer.mode": "countdown", "timer.autoRun": "cycle", "timer.flipPalette": "fern",
   "timer.style": "flip", "timer.alertSound": "bell", "timer.focusDoneSound": "chime",
-  "timer.breakOverSound": "wood", "timer.ticking": "both", "timer.tickStyle": "digital", "timer.tally": "stem",
+  "timer.breakOverSound": "wood", "timer.reflect": "block", "timer.ticking": "both", "timer.tickStyle": "digital", "timer.tally": "stem",
   "clock.format": "24", "clock.size": "small", "clock.font": "mono",
   "themes.home.kind": "color", "themes.focus.kind": "color", "themes.ambient.kind": "color",
   "themes.home.id": "#123abc", "themes.focus.id": "#345abc", "themes.ambient.id": "#567abc",

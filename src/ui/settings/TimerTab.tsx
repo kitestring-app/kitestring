@@ -178,6 +178,11 @@ export function TimerTab() {
           <select id="review-parked" className="input" style={{ maxWidth: 320 }} aria-label="Review parked thoughts" value={review.boundary} onChange={e => chooseReviewBoundary(e.target.value as ReviewBoundary)}>
             <option value="never">Never automatically</option><option value="block">End of block</option><option value="session">End of session</option>
           </select>
+          <label htmlFor="reflect">Look back in Notes</label>
+          <select id="reflect" className="input" style={{ maxWidth: 320 }} value={t.reflect} aria-describedby="reflect-help" onChange={e => set({ reflect: e.target.value as Settings["timer"]["reflect"] })}>
+            <option value="never">Never</option><option value="block">After each focus block</option><option value="session">End of session</option>
+          </select>
+          <p className="help" id="reflect-help">A small card on Focus asks how it went, saves your words to Notes, then asks for your next step. You can close it at any point.</p>
         </div>
         <h2 className="card-title" style={{ marginTop: 24 }}>Timer lengths</h2>
         {(t.mode === "pomodoro" || t.mode === "animedoro") && (

@@ -3,6 +3,7 @@ import { timerAnnouncement, timerDisplay } from "./timerDisplay";
 import { intent, updateIntent } from "./intent";
 import { longerOfferAvailable, recordTinyFinish, settleLongerOffer, tinyStarts } from "./tinyStarts";
 import { answerParkingReview, chooseReviewBoundary, closeParkingReview, deferParkingReview, openParkingReview, parkingReview, queueParkingReview, registerReviewOwner, type ParkingReviewState, type ReviewBoundary } from "./parkingReview";
+import { queueReflection, settleReflection } from "./reflection";
 import { acknowledgeGap, acknowledgeRound, checkReturnActivity, purposefulAction, registerActivityOwner, returnActivity } from "./returnActivity";
 import { continueDuration, isRecoveryBoundary, isSessionContext, selectRecovery } from "./recoveryPolicy";
 import type { SessionContext } from "./recoveryPolicy";
@@ -208,9 +209,9 @@ function settleAway(at: number, now = Date.now()) {
     if (finished) {
       if (s.segment === "focus") {
         if (s.tinyStart) recordTinyFinish(s.segId);
-        queueParkingReview("block", s.segId);
+        queueBoundary("block", s.segId, s);
       }
-      if (E.endsSession(T().mode, s.segment) || E.endsCycle(T().mode, s.segment)) queueParkingReview("session", s.segId);
+      if (E.endsSession(T().mode, s.segment) || E.endsCycle(T().mode, s.segment)) queueBoundary("session", s.segId, s);
     }
   } else {
     next = { ...E.markCredited(paused, cutoff, s.segment === "focus" ? total : null), context,
@@ -509,6 +510,11 @@ function shareUndo(offer: ReturnType<typeof timerUndo.get>) {
   timerUndo.set(offer);
   commands?.postMessage({ type: "timer-undo", offer });
 }
+/** One place says a block or session ended; each opt-in card decides whether it was asked for. */
+function queueBoundary(kind: "block" | "session", token: string, block: E.TimerState) {
+  queueParkingReview(kind, token);
+  queueReflection(kind, block.segId, block, block.context?.taskTitle ?? currentTask(tasks.get())?.title);
+}
 const segmentName = (segment: E.Segment) => T().mode === "animedoro" && segment === "long" ? "Watch time" : E.SEGMENT_LABEL[segment];
 
 const localTimerActions = {
@@ -534,7 +540,7 @@ const localTimerActions = {
     credit(s, now, false);
     const taskId = s.segment === "focus" ? s.taskId ?? currentTaskId() : undefined;
     logHardEnd(s.segId, s.segment, now, clean, taskId);
-    queueParkingReview("session", s.segId);
+    queueBoundary("session", s.segId, s);
     recordHardInterruption({ segId: s.segId, taskId, at: now, segment: s.segment }, clean);
     const next = E.advance(s, { ...T(), autoRun: "off" }, now, false, "focus");
     timer.set(next);
@@ -569,7 +575,7 @@ const localTimerActions = {
     const before = timer.get();
     credit(before, now, false);
     purposefulAction();
-    queueParkingReview("session", timer.get().boundary?.id ?? timer.get().segId);
+    queueBoundary("session", timer.get().boundary?.id ?? timer.get().segId, before);
     const next = E.advance(timer.get(), { ...T(), autoRun: "off" }, now, false, "focus");
     timer.set(next);
     captureStoppedAttempt(before, next, now);
@@ -634,7 +640,7 @@ const localTimerActions = {
     purposefulAction();
     const finished = totalMs(s) === null, review = parkingReview.get();
     credit(s, now, finished);
-    if (finished) queueParkingReview("session", s.segId);
+    if (finished) queueBoundary("session", s.segId, s);
     timer.set(E.advance(s, { ...T(), autoRun: "off" }, now, finished));
     offerUndo(s, now, finished ? "Session finished." : `${segmentName(s.segment)} skipped.`, finished ? { before: review, after: parkingReview.get() } : undefined);
   },
@@ -688,9 +694,9 @@ const localTimerActions = {
     credit(s, now, true);
     if (s.segment === "focus") {
       if (s.tinyStart) recordTinyFinish(s.segId);
-      queueParkingReview("block", s.segId);
+      queueBoundary("block", s.segId, s);
     }
-    if (E.endsSession(T().mode, s.segment) || E.endsCycle(T().mode, s.segment)) queueParkingReview("session", s.segId);
+    if (E.endsSession(T().mode, s.segment) || E.endsCycle(T().mode, s.segment)) queueBoundary("session", s.segId, s);
     releaseChime(); // the end chime is sounding right now: let it finish
     armedKey = "";
     const next = E.advance(s, missed ? { ...T(), autoRun: "off", countdownRepeat: false } : T(), now, true);
@@ -955,6 +961,7 @@ export function startTicker({ follower = false }: { follower?: boolean } = {}) {
   }
   timer.subscribe(() => {
     if (recoveryHydrated && canWriteClockStore("timer") && !departing && !settlingSnapshot && timer.get().startedAt !== null && clockPresence.get()?.segId !== timer.get().segId) noteAlive();
+    if (recoveryHydrated && canWriteClockStore("timer")) settleReflection(timer.get());
     syncAudio();
   });
   settings.subscribe(syncAudio);
@@ -1160,7 +1167,7 @@ export function answerRecovery(expected: RecoveryCommand, action: RecoveryAnswer
     const eta = T().taskEta && task ? etaOf(tasks.get(), task) || null : null;
     const total = action === "continue" ? continueDuration(override, eta, E.durationMs(T(), "focus")) : E.durationMs(T(), segment);
     purposefulAction();
-    if (action === "stop") queueParkingReview("session", s.boundary!.id);
+    if (action === "stop") queueBoundary("session", s.boundary!.id, s);
     const next = { ...E.advance(s, { ...T(), autoRun: "off" }, now, false, segment), context,
       startedAt: action === "stop" ? null : now, frozen: action !== "stop", frozenTotal: total,
       hardLocked: action !== "stop" && T().hardMode, taskId: context?.taskId,

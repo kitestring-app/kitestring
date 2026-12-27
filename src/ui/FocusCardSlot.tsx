@@ -6,6 +6,7 @@ import { dismissReward, rewardMoment } from "../state/intent";
 import { FocusCard } from "./FocusCard";
 import { RecoveryCard } from "./RecoveryCard";
 import { LongerOfferCard } from "./StartSupport";
+import { ReflectionCard } from "./ReflectionCard";
 import { StoppedCard } from './StoppedCard';
 
 export function FocusCardSlot({ onChooseTask, onRecall, override }: { onChooseTask: () => void; onRecall?: () => void; override?: ReactNode }) {
@@ -15,7 +16,7 @@ export function FocusCardSlot({ onChooseTask, onRecall, override }: { onChooseTa
       <FocusCard title="Action finished" icon="circle-check" label="Your chosen reward" note="Your chosen reward is ready whenever you want it."
         className="reward-moment" onClose={() => dismissReward(moment.id)}>
         <p className="muted small">Finished: {moment.action}</p><p className="recovery-action">{moment.reward}</p>
-      </FocusCard> : <StoppedCard fallback={fallback} />} />;
+      </FocusCard> : <ReflectionCard fallback={<StoppedCard fallback={fallback} />} />} />;
   return <><div className={`focus-card-slot ${override ? "next-step-slot" : ""}`}>
     {override}
     <div className="focus-card-default" hidden={!!override}>

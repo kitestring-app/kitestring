@@ -54,6 +54,7 @@ export const STORE_CLASS = {
   returnActivity: { class: "internal", section: null },
   tinyStarts: { class: "internal", section: null },
   parkingReview: { class: "internal", section: null },
+  reflection: { class: "internal", section: null },
   rewardMoment: { class: "internal", section: null },
   stopAttempt: { class: "internal", section: null },
   stopOutcomes: { class: "device", section: "focus" },

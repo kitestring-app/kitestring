@@ -24,6 +24,8 @@ export interface Settings {
     autoRun: "off" | "cycle" | "always";
     countdownRepeat: boolean; // restart completed countdowns without a break
     interruptionPrompt: boolean;
+    /** Opt-in "Look back" card after a focus block or a session (state/reflection.ts). */
+    reflect: "never" | "block" | "session";
     hardMode: boolean;
     flipPalette: "midnight" | "porcelain" | "mulberry" | "lagoon" | "fern" | "slate" | "ember" | "sandstone";
     taskEta: boolean; // timer follows the current task's estimate
@@ -124,6 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoRun: "off",
     countdownRepeat: false,
     interruptionPrompt: true,
+    reflect: "never",
     hardMode: false,
     flipPalette: "midnight",
     taskEta: false,
@@ -232,6 +235,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     autoRun: oneOf(legacy.autoRun, ["off", "cycle", "always"] as const, legacy.autoStart ? "always" : "off"),
     countdownRepeat: typeof t.countdownRepeat === "boolean" ? t.countdownRepeat : false,
     interruptionPrompt: typeof t.interruptionPrompt === "boolean" ? t.interruptionPrompt : true,
+    reflect: oneOf(t.reflect, ["never", "block", "session"] as const, "never"),
     flipPalette: oneOf(t.flipPalette, ["midnight", "porcelain", "mulberry", "lagoon", "fern", "slate", "ember", "sandstone"] as const, "midnight"),
     mode: oneOf(t.mode, ["pomodoro", "countdown", "stopwatch", "animedoro", "5217"] as const, d.timer.mode),
     lengths: {
