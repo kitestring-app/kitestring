@@ -53,7 +53,7 @@ function createHub({ connections, secrets, blocks, markerFile, publish, run = ru
     calendar.events(events);
     void focus.report(report);
   });
-  const list = async (read, app) => { try { return { ok: true, items: await read(run) }; } catch (error) { return { ok: false, message: explain(error, app) }; } };
+  const list = async (read, app) => { try { return { ok: true, ...await read(run) }; } catch (error) { return { ok: false, message: explain(error, app) }; } };
   const ACTIONS = {
     'webhook-url'(value) {
       if (value === '') { webhook.forget(); last.webhook = null; connections.change({ webhook: false }); return secrets.set('webhook', null) ? { ok: true } : { ok: false, message: 'Couldn’t remove the address. Try again.' }; }
@@ -69,9 +69,10 @@ function createHub({ connections, secrets, blocks, markerFile, publish, run = ru
     async clear() {
       webhook.forget();
       const reset = connections.change({ ...DEFAULTS, focusOff: settings().focusOff });
-      await focus.stop(); // Needs the name of the second shortcut, so that goes last.
+      const released = await focus.stop();
       for (const name of Object.keys(last)) last[name] = null;
-      return secrets.clear() && reset && connections.change({ focusOff: '' }) ? { ok: true } : { ok: false, message: 'Couldn’t remove your connections. Try again.' };
+      // If the second shortcut failed, its name stays so the next launch can still turn Do Not Disturb off.
+      return secrets.clear() && reset && (!released || connections.change({ focusOff: '' })) ? { ok: true } : { ok: false, message: 'Couldn’t remove your connections. Try again.' };
     },
   };
   const api = {

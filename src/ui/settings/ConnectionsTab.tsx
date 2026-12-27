@@ -100,7 +100,7 @@ function useNames(action: "shortcuts" | "calendars", shown: boolean) {
     const result = await act(action);
     setBusy(false);
     setItems(result.items ?? []);
-    if (!result.ok) setMessage(result.message ?? "");
+    if (!result.ok || result.message) setMessage(result.message ?? "");
     else if (!result.items?.length) setMessage(action === "shortcuts" ? "No shortcuts yet. Make one in the Shortcuts app first." : "Calendar has no calendar that can be changed.");
   };
   useEffect(() => { if (shown) void load(); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps

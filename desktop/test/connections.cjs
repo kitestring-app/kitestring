@@ -159,6 +159,20 @@ test('Calendar gets one event per stretch of a finished focus block', async () =
   assert.match((await f.hub.act('calendars')).message, /Privacy & Security, Automation/);
 });
 
+test('Calendar leaves out twins, a switched-off queue, and time already added before an undo', async () => {
+  const f = fixture({ answers: { '-l': '["Work","Home","Work"]' } });
+  assert.deepEqual(await f.hub.act('calendars'), { ok: true, items: ['Home'], message: 'More than one calendar is called “Work”. Rename one to use it here.' });
+  f.answers['-l'] = 'ambiguous'; f.ran.length = 0;
+  f.set({ calendar: true, calendarName: 'Home' });
+  const finish = (id, end) => { f.blocks.update(report({ segId: id, totalMs: null })); f.blocks.update(idle({ segId: `${id}2`, last: last({ segId: id, stretches: [{ start: T, end: T + end * MIN }] }) })); };
+  finish('a', 25); await tick();
+  assert.match(f.status.calendar.message, /More than one/);
+  finish('a', 40); await tick();
+  assert.deepEqual(JSON.parse(f.ran.at(-1).at(-1)).events, [{ title: 'Focus: Essay', start: T + 25 * MIN, end: T + 40 * MIN }]);
+  finish('b', 25); f.set({ calendar: false }); await tick();
+  assert.equal(f.ran.length, 2);
+});
+
 test('the Calendar scripts do what they say, against a stand-in for the app', () => {
   const pushed = [], calendars = [{ name: () => 'Holidays', writable: () => false }, { name: () => 'Work', writable: () => true, events: { push: e => pushed.push(e) } }];
   const Application = name => { assert.equal(name, 'Calendar'); return { calendars: () => calendars, Event: e => e }; };
@@ -166,6 +180,8 @@ test('the Calendar scripts do what they say, against a stand-in for the app', ()
   const add = vm.runInNewContext(`(${ADD_EVENTS})`, { Application });
   assert.equal(add([JSON.stringify({ calendar: 'Work', events: [{ title: 'Focus', start: T, end: T + MIN }] })]), 'ok');
   assert.deepEqual([pushed[0].summary, +pushed[0].startDate, +pushed[0].endDate], ['Focus', T, T + MIN]);
+  calendars.push(calendars[1]);
+  assert.equal(add([JSON.stringify({ calendar: 'Work', events: [] })]), 'ambiguous');
   assert.equal(add([JSON.stringify({ calendar: 'Holidays', events: [] })]), 'no-calendar');
 });
 
@@ -177,5 +193,11 @@ test('clearing removes the address and every choice, and lets go of Focus', asyn
   assert.deepEqual(await f.hub.act('clear'), { ok: true });
   assert.equal(f.ran.at(-1)[2], 'DND off');
   assert.deepEqual([f.connections.get().webhook, f.connections.get().focusOff, f.hub.status().webhookHost, fs.existsSync(path.join(f.dir, 'secrets.enc'))], [false, '', null, false]);
+  f.set({ focus: true, focusOn: 'DND on', focusOff: 'DND off' }); await tick();
+  f.answers['DND off'] = Object.assign(new Error('x'), { detail: '' });
+  await f.hub.act('clear');
+  const next = fixture({ dir: f.dir });
+  next.blocks.update(idle()); await tick();
+  assert.deepEqual(next.ran, [['shortcuts', 'run', 'DND off']], 'a failed release is tried again at the next launch');
   for (const bad of ['constructor', 'nope', 5]) assert.equal(await f.hub.act(bad), null);
 });

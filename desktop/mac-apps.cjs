@@ -23,7 +23,7 @@ const cleanName = value => typeof value === 'string' && value.length > 0 && valu
 const unique = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
 
 async function listShortcuts(run = runTool) {
-  return unique((await run(SHORTCUTS, ['list'])).split('\n').map(name => name.trim()).filter(cleanName));
+  return { items: unique((await run(SHORTCUTS, ['list'])).split('\n').map(name => name.trim()).filter(cleanName)) };
 }
 
 /**
@@ -57,7 +57,8 @@ function createFocusMode({ settings, marker, status, run = runTool, now = Date.n
   }
   return {
     report(report) { return want(settings().focus && !!settings().focusOn && report.segment === 'focus' && report.state === 'running'); },
-    stop: () => want(false),
+    /** True once nothing of ours is on. */
+    stop: () => want(false).then(() => !on),
   };
 }
 /** Whether the first shortcut has run without the second yet. */
@@ -73,29 +74,35 @@ const LIST_CALENDARS = `function run() {
 }`;
 const ADD_EVENTS = `function run(argv) {
   const input = JSON.parse(argv[0]), app = Application('Calendar');
-  const calendar = app.calendars().find(c => c.name() === input.calendar && c.writable());
-  if (!calendar) return 'no-calendar';
+  const found = app.calendars().filter(c => c.name() === input.calendar && c.writable()), calendar = found[0];
+  if (found.length !== 1) return found.length ? 'ambiguous' : 'no-calendar';
   for (const e of input.events) calendar.events.push(app.Event({ summary: e.title, startDate: new Date(e.start), endDate: new Date(e.end) }));
   return 'ok';
 }`;
+/** Two with the same name cannot be told apart, so neither is offered: a wrong guess could land in a shared one. */
+function distinct(names, what) {
+  const all = names.filter(cleanName), twins = unique(all.filter((name, i) => all.indexOf(name) !== i));
+  return { items: unique(all.filter(name => !twins.includes(name))), ...(twins.length ? { message: `More than one ${what} is called “${twins[0]}”. Rename one to use it here.` } : {}) };
+}
 const script = (source, input) => ['-l', 'JavaScript', '-e', source, ...(input === undefined ? [] : [JSON.stringify(input)])];
 const ASKING = 120_000; // macOS may be asking the person for permission.
 
 async function listCalendars(run = runTool) {
-  return unique(JSON.parse(await run(OSASCRIPT, script(LIST_CALENDARS), { timeout: ASKING })).filter(cleanName));
+  return distinct(JSON.parse(await run(OSASCRIPT, script(LIST_CALENDARS), { timeout: ASKING })), 'calendar');
 }
 function createCalendar({ settings, status, run = runTool, now = Date.now }) {
   let queue = Promise.resolve();
+  const added = new Map(); // Block id to the end of its last event. A stopwatch finished, undone and finished again adds only the rest.
   async function add(events) {
+    if (!settings().calendar) return; // Switched off while this waited its turn.
     const calendar = settings().calendarName;
-    if (!calendar) return { ok: false, message: 'Choose a calendar first.' };
+    if (!calendar) return status({ ok: false, message: 'Choose a calendar first.', at: now() });
     let result;
     try {
       const answer = (await run(OSASCRIPT, script(ADD_EVENTS, { calendar, events }), { timeout: ASKING })).trim();
-      result = answer === 'ok' ? { ok: true, message: `Added to “${calendar}”.` } : { ok: false, message: `There is no calendar called “${calendar}” any more. Choose another.` };
+      result = answer === 'ok' ? { ok: true, message: `Added to “${calendar}”.` } : answer === 'ambiguous' ? { ok: false, message: `More than one calendar is called “${calendar}”. Rename one, or choose another.` } : { ok: false, message: `There is no calendar called “${calendar}” any more. Choose another.` };
     } catch (error) { result = { ok: false, message: explain(error, 'Calendar') }; }
     status({ ...result, at: now() });
-    return result;
   }
   const inTurn = events => queue = queue.then(() => add(events));
   return {
@@ -104,10 +111,14 @@ function createCalendar({ settings, status, run = runTool, now = Date.now }) {
       for (const event of events) {
         if (event.type !== 'finished' || event.segment !== 'focus') continue;
         const title = settings().calendarNames && event.tasks.length ? `Focus: ${event.tasks.join(', ')}` : 'Focus';
-        const rows = event.stretches.filter(s => s.end - s.start >= 60_000).map(s => ({ title, ...s }));
-        if (rows.length) void inTurn(rows);
+        const from = added.get(event.segId) ?? 0;
+        const rows = event.stretches.map(s => ({ start: Math.max(s.start, from), end: s.end })).filter(s => s.end - s.start >= 60_000).map(s => ({ title, ...s }));
+        if (!rows.length) continue;
+        added.set(event.segId, rows.at(-1).end);
+        if (added.size > 50) added.delete(added.keys().next().value);
+        void inTurn(rows);
       }
     },
   };
 }
-module.exports = { runTool, explain, cleanName, listShortcuts, listCalendars, createFocusMode, createMarker, createCalendar, LIST_CALENDARS, ADD_EVENTS };
+module.exports = { runTool, explain, cleanName, distinct, listShortcuts, listCalendars, createFocusMode, createMarker, createCalendar, LIST_CALENDARS, ADD_EVENTS };

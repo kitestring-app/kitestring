@@ -7,7 +7,7 @@ Read SPEC.md first. This is a free, local-first Flocus-style focus dashboard: Vi
 - No new runtime dependencies. Dev dependencies only if unavoidable, and say why.
 - `npx tsc -p tsconfig.app.json --noEmit` and `npm run build` must pass. `npx vitest run` must pass; add tests for non-trivial logic.
 - `erasableSyntaxOnly` + `verbatimModuleSyntax` are on: no `enum`, no `namespace`, use `import type` for types.
-- No network calls at runtime except user-chosen embeds (YouTube/Spotify/Apple/Amazon) and Unsplash theme images. No analytics, no external fonts.
+- No network calls at runtime except user-chosen embeds (YouTube/Spotify/Apple/Amazon), Unsplash theme images, and the connections in Settings > Connections, each of which sends nothing until the person turns it on. No analytics, no external fonts.
 - Never commit secrets, tokens, emails or personal paths. Assets you add must be CC0 or allow redistribution; record source + license in `public/LICENSES.md`.
 - Do not commit; leave changes in the working tree. The lead reviews and commits.
 - Never drive or request access to the user's own browser or desktop (no CDP to their Chrome, no computer-use). Verify with tests, or a headless Chrome you launch yourself with a throwaway --user-data-dir.

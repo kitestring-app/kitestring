@@ -5,7 +5,7 @@ export function AboutTab() {
   return (
     <>
       <h1>About</h1>
-      <p className="lede">A free, local-first focus dashboard. Your timer, tasks, notes and stats are stored on this device, and the core tools work offline once the app has loaded. Optional account sync sends your saved data to your account. Internet radio, music embeds and photo themes use the network and connect to their providers when you use them.</p>
+      <p className="lede">A free, local-first focus dashboard. Your timer, tasks, notes and stats are stored on this device, and the core tools work offline once the app has loaded. Optional account sync sends your saved data to your account. Internet radio, music embeds and photo themes use the network and connect to their providers when you use them. Connections in Settings stay off until you turn them on.</p>
       <p><EvidenceLink /></p>
       <div className="card">
         <h2 className="card-title"><MadeBy /></h2>
