@@ -82,8 +82,7 @@ export const reminderStatus = {
 
 export const timer = createStore<E.TimerState>("timer", { ...E.INITIAL_TIMER, segId: E.newSegId() }, (stored) => ({
   ...E.INITIAL_TIMER,
-  ...(stored as Partial<E.TimerState>),
-  segId: (stored as Partial<E.TimerState>)?.segId ?? E.newSegId(),
+  ...E.readTimer(stored),
   context: isSessionContext((stored as E.TimerState)?.context) ? (stored as E.TimerState).context : undefined,
   boundary: isRecoveryBoundary((stored as E.TimerState)?.boundary) ? (stored as E.TimerState).boundary : undefined,
   reentry: typeof (stored as E.TimerState)?.reentry === "string" ? (stored as E.TimerState).reentry : undefined,

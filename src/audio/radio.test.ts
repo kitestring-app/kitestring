@@ -9,6 +9,7 @@ class FakeAudio extends EventTarget {
   crossOrigin: string | null = null;
   src = "";
   volume = 1;
+  currentTime = 0;
   play = vi.fn(() => Promise.resolve());
   pause = vi.fn();
   load = vi.fn();
@@ -142,7 +143,7 @@ describe("shared radio transport", () => {
     await h.player.play("nightride");
     expect(h.player.state.get().status).toBe("playing");
     h.audio.dispatchEvent(new Event("error"));
-    expect(h.player.state.get().status).toBe("error");
+    expect(h.player.state.get().status).toBe("loading"); // it had been playing, so it reconnects by itself
     h.audio.play.mockImplementationOnce(() => new Promise(() => {}));
     void h.player.play("nightride");
     await vi.advanceTimersByTimeAsync(20_000);
@@ -159,6 +160,66 @@ describe("shared radio transport", () => {
     expect(h.player.state.get().status).toBe("playing");
     expect(h.source).toHaveBeenCalledOnce();
     h.audio.dispatchEvent(new Event("ended"));
+    expect(h.player.state.get().status).toBe("loading");
+  });
+
+  it("picks a dropped station back up, waiting longer each time, and asks after about four minutes", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    h.audio.play.mockRejectedValue(new Error("offline"));
+    h.audio.dispatchEvent(new Event("error"));
+    expect(h.player.state.get()).toMatchObject({ status: "loading", error: "" });
+    expect(nowPlaying.get()).toBe("radio");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.audio.play).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(h.audio.play).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.audio.play).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(h.audio.play).toHaveBeenCalledTimes(9);
+    expect(h.player.state.get().status).toBe("error");
+    expect(nowPlaying.get()).toBeNull();
+  });
+  it("reconnects as soon as the device is back online, and never after pause", async () => {
+    const network = new EventTarget();
+    vi.stubGlobal("addEventListener", network.addEventListener.bind(network));
+    vi.stubGlobal("removeEventListener", network.removeEventListener.bind(network));
+    try {
+      const h = harness();
+      await h.player.play("nightride");
+      h.audio.dispatchEvent(new Event("error"));
+      network.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.audio.play).toHaveBeenCalledTimes(2);
+      expect(h.player.state.get().status).toBe("playing");
+      h.audio.dispatchEvent(new Event("error"));
+      h.player.pause();
+      network.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(h.audio.play).toHaveBeenCalledTimes(2);
+      expect(h.player.state.get().status).toBe("paused");
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("treats silence as a drop, but leaves a stalled download alone while sound still plays", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    h.audio.dispatchEvent(new Event("stalled"));
+    expect(h.player.state.get().status).toBe("playing");
+    h.audio.currentTime = 5; h.audio.dispatchEvent(new Event("timeupdate"));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.audio.play).toHaveBeenCalledOnce();
+    h.audio.dispatchEvent(new Event("waiting"));
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(h.audio.play).toHaveBeenCalledTimes(2);
+    expect(h.player.state.get().status).toBe("playing");
+  });
+  it("does not retry when the browser needs a click first", async () => {
+    const h = harness();
+    await h.player.play("nightride");
+    h.audio.play.mockRejectedValueOnce(new DOMException("click first", "NotAllowedError"));
+    h.audio.dispatchEvent(new Event("error"));
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(h.player.state.get().status).toBe("error");
   });
 
