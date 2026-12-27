@@ -2,7 +2,7 @@ import { playStartChime } from "../../audio/startChime";
 import { chooseReviewBoundary, parkingReview, type ReviewBoundary } from "../../state/parkingReview";
 import { useTimerView } from "../../state/timer";
 import { useStore } from "../../lib/store";
-import { applySupportPreset, localPreferences, presetState, QUICK_PICK_MAX, QUICK_PICK_MAX_MINUTES, quietTimer, sanitizeQuickPickList, supportPresetLabel, settings, settingsUpdate, WARN_BEFORE, type QuickPicks, type WarnBefore, type Settings, type TimerMode, type TimerStyle, type TallyId } from "../../state/settings";
+import { applySupportPreset, DAILY_GOAL_MAX, localPreferences, presetState, QUICK_PICK_MAX, QUICK_PICK_MAX_MINUTES, quietTimer, sanitizeQuickPickList, supportPresetLabel, settings, settingsUpdate, WARN_BEFORE, type QuickPicks, type WarnBefore, type Settings, type TimerMode, type TimerStyle, type TallyId } from "../../state/settings";
 import { previewChime, type AlertSound } from "../../audio/core";
 import { ALERT_TEXT_MAX, alertNotice, cleanAlertText, customAlertText, spokenReminder } from "../../audio/alertText";
 import { FlipPalettePicker } from "../timer/FlipPalettePicker";
@@ -64,6 +64,22 @@ function QuickPickList({ kind, label, list, onChange }: { kind: keyof Omit<Quick
         onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") add(); }} />
       <button type="button" className="btn small" disabled={!valid} onClick={add}>Add</button>
     </span>}
+  </div>;
+}
+
+const GOALS = [60, 120, 180, 240];
+function DailyGoalCard() {
+  const { dailyGoalMin: goal, hideStats } = useStore(settings, s => s.extras);
+  const set = (dailyGoalMin: number) => settingsUpdate("extras", { dailyGoalMin });
+  return <div className="card">
+    <h2 className="card-title">Daily focus goal</h2>
+    <Toggle title="Show a daily goal on Home" help="A small ring that fills as you focus. No streaks, reminders or penalties." checked={goal > 0} onChange={on => set(on ? 120 : 0)} />
+    {goal > 0 && <div className="length-field">
+      <label className="length-label" htmlFor="daily-goal">Focus per day</label>
+      <span className="num-field"><NumberInput id="daily-goal" min={5} max={DAILY_GOAL_MAX} value={goal} onChange={set} /><span aria-hidden="true">min</span></span>
+      <div className="quick-picks" role="group" aria-label="Daily goal quick lengths">{GOALS.map(n => <button key={n} type="button" aria-pressed={goal === n} onClick={() => set(n)}>{n / 60}h</button>)}</div>
+    </div>}
+    {goal > 0 && hideStats && <p className="help" role="status">The ring stays hidden while Hide stats is on in Extras.</p>}
   </div>;
 }
 
@@ -300,6 +316,7 @@ export function TimerTab() {
       </div>
 
       <IdleNudgeCard />
+      <DailyGoalCard />
 
       <div className="card">
         <h2 className="card-title">Ticking</h2>

@@ -343,6 +343,57 @@ export function focusRecords(days: Map<string, DayTotals>, from: number, to: num
   });
 }
 
+/** Focus inside a window, cut at both ends like the daily records, so the numbers always agree. */
+export function focusBetween(data: StatsData, from: number, to: number): number {
+  return data.chunks.reduce((sum, c) => c.kind === "focus" ? sum + Math.max(0, Math.min(c.start + c.ms, to) - Math.max(c.start, from)) : sum, 0);
+}
+
+/** Columns for the focus chart: the chosen grouping while it stays readable, then weeks, then calendar months. */
+export const CHART_COLUMNS = 62;
+export function chartBuckets(days: Map<string, DayTotals>, from: number, to: number, weekly: boolean): { unit: "day" | "week" | "month"; buckets: TrendBucket[] } {
+  const daily = focusTrend(days, from, to, false);
+  if (!weekly && daily.length <= CHART_COLUMNS) return { unit: "day", buckets: daily };
+  const weeks = focusTrend(days, from, to, true);
+  if (weeks.length <= CHART_COLUMNS) return { unit: "week", buckets: weeks };
+  const months: TrendBucket[] = [];
+  let month = "";
+  for (const day of daily) {
+    const key = dayKey(day.start).slice(0, 7);
+    if (key !== month) { months.push({ ...day }); month = key; }
+    else { const last = months.at(-1)!; last.end = day.end; last.focusMs += day.focusMs; }
+  }
+  return { unit: "month", buckets: months };
+}
+
+export type SplitBy = "list" | "colour" | "task";
+export interface SplitTask { id: string; title: string; parentId?: string; list?: string; color?: string }
+export interface SplitRow { key: string; label: string; color?: string; ms: number }
+const SPLIT_ROWS = 8;
+/** Where the focus went. Subtasks count under their parent. Time that names nothing comes last; a long tail folds into Other. */
+export function focusSplit(data: StatsData, taskList: readonly SplitTask[], from: number, to: number, by: SplitBy, colourName: (hex: string) => string): SplitRow[] {
+  const tasks = new Map(taskList.map(t => [t.id, t]));
+  const rows = new Map<string, SplitRow & { rest: boolean }>();
+  for (const chunk of data.chunks) {
+    if (chunk.kind !== "focus") continue;
+    const ms = Math.min(chunk.start + chunk.ms, to) - Math.max(chunk.start, from);
+    if (ms <= 0) continue;
+    const own = chunk.taskId ? tasks.get(chunk.taskId) : undefined;
+    const top = own?.parentId ? tasks.get(own.parentId) ?? own : own;
+    const colour = own?.color ?? top?.color;
+    const [key, label, rest] = !chunk.taskId ? ["no-task", "No task", true] : !own || !top ? ["deleted", "Deleted tasks", true]
+      : by === "task" ? [`task:${top.id}`, top.title.trim() || "Untitled task", false]
+      : by === "list" ? top.list ? [`list:${top.list}`, top.list, false] : ["none", "No list", true]
+      : colour ? [`colour:${colour.toLowerCase()}`, colourName(colour), false] : ["none", "No colour", true];
+    const row = rows.get(key as string) ?? { key: key as string, label: label as string, ms: 0, rest: rest as boolean, ...(by === "colour" && !rest ? { color: colour } : {}) };
+    row.ms += ms;
+    rows.set(row.key, row);
+  }
+  const sorted = [...rows.values()].sort((a, b) => Number(a.rest) - Number(b.rest) || b.ms - a.ms || a.label.localeCompare(b.label));
+  const named = sorted.filter(row => !row.rest), tail = named.slice(SPLIT_ROWS);
+  const other = tail.length > 1 ? [{ key: "other", label: `Other (${tail.length})`, ms: tail.reduce((sum, row) => sum + row.ms, 0) }] : tail;
+  return [...named.slice(0, SPLIT_ROWS), ...other, ...sorted.filter(row => row.rest)].map(({ key, label, color, ms }: SplitRow) => ({ key, label, ms, ...(color ? { color } : {}) }));
+}
+
 export interface CalendarDay {
   at: number;
   key: string;

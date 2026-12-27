@@ -3,6 +3,8 @@ import { useStore } from "../../lib/store";
 import { focusRecordDays, focusRecords, formatStatsDuration, stats, statsOverview } from "../../state/stats";
 import type { Range } from "../../state/stats";
 import { SessionLog } from "../stats/SessionLog";
+import { FocusCharts } from "../stats/FocusCharts";
+import { settings, settingsUpdate } from "../../state/settings";
 import "./StatsTab.css";
 
 const RANGES: { id: Range; label: string }[] = [
@@ -15,6 +17,7 @@ const dateLabel = (at: number) => new Date(at).toLocaleDateString("en-GB", { day
 
 export function StatsTab() {
   const data = useStore(stats);
+  const charts = useStore(settings, s => s.extras.charts);
   const [page, setPage] = useState<"overview" | "log">("overview");
   const [range, setRange] = useState<Range>("today");
   const [weekly, setWeekly] = useState(false);
@@ -39,9 +42,14 @@ export function StatsTab() {
     }}>
       <h1 id="focus-stats-title">Focus records</h1>
       <p className="stats-lede">{hasHistory ? "Time focused includes partial sessions. Actions finished counts recorded task and subtask completions." : "Your focus time and finished actions, day by day."}</p>
-      <div className="stats-pills" role="group" aria-label="Stats view">
-        <button type="button" aria-pressed={page === "overview"} onClick={() => setPage("overview")}>Overview</button>
-        <button type="button" aria-pressed={page === "log"} onClick={() => setPage("log")}>Log</button>
+      <div className="stats-views">
+        <div className="stats-pills" role="group" aria-label="Stats view">
+          <button type="button" aria-pressed={page === "overview"} onClick={() => setPage("overview")}>Overview</button>
+          <button type="button" aria-pressed={page === "log"} onClick={() => setPage("log")}>Log</button>
+        </div>
+        {hasHistory && page === "overview" && <div className="stats-pills">
+          <button type="button" aria-pressed={charts} title="Bars above the records: how long, and on what" onClick={() => settingsUpdate("extras", { charts: !charts })}>Charts</button>
+        </div>}
       </div>
       {page === "log" ? <SessionLog /> : <>
         {hasHistory && <div className="stats-controls">
@@ -53,6 +61,7 @@ export function StatsTab() {
             <button type="button" aria-pressed={weekly} onClick={() => setWeekly(true)}>Weekly</button>
           </div>}
         </div>}
+        {charts && hasData && <FocusCharts data={data} days={days} from={view.from} to={clock} weekly={weekly} showTrend={range !== "today" && records.length > 1} />}
         <table className="stats-records">
           <caption>{weekly ? "Weekly records (Monday to Sunday, within the selected period)" : "Daily records"}</caption>
           <thead><tr><th scope="col">{weekly ? "Week" : "Day"}</th><th scope="col">Time focused</th><th scope="col">Actions finished</th></tr></thead>
