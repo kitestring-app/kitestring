@@ -60,6 +60,11 @@ export function ExtrasTab() {
         </div>
         <p className="help">Restore brings the dashboard back without taking the keyboard. Switch to full window also closes a floating timer that focus opened; one you turned on yourself stays, and your Floating timer setting never changes.</p>
       </div>}
+      <div className="card">
+        <h2 className="card-title">Block websites during focus</h2>
+        <p className="help">The Site Blocker extension for Chrome follows this timer. While a focus block runs, it blocks the sites you choose. They open again in breaks and when you pause. Your list stays in Chrome.</p>
+        <a className="btn small" href="https://github.com/kitestring-app/kitestring/tree/main/extension#readme" target="_blank" rel="noreferrer">Set up in Chrome</a>
+      </div>
       {window.desktop?.getSecureDns && window.desktop?.setSecureDns && <SecureDnsSettings />}
       <div className="card">
         <h2 className="card-title">Performance & display</h2>

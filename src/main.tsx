@@ -16,6 +16,7 @@ import { keepStorage } from "./lib/keepStorage";
 import { stats } from "./state/stats";
 import { startSync } from "./lib/sync";
 import { startIdleNudge } from "./state/idleNudgeRunner";
+import { publishFocusSignal } from "./state/focusSignal";
 
 document.documentElement.dataset.desktop = String(!!window.desktop);
 
@@ -31,6 +32,7 @@ else {
   window.desktop?.onTimerAction?.((action) => timerActions[action]());
   window.desktop?.onFlush?.(async () => { await prepareTimerDeparture(); await flushReadyStores(); });
   startIdleNudge();
+  if (!window.desktop) void publishFocusSignal();
   if (!window.desktop) void stats.ready.then(() => keepStorage(stats.get().chunks.length > 0));
 }
 if (!mini) void Promise.all([localPreferencesReady, calmFoundationReady]).then(startSync); // hosted version only: syncs to your account through Cloudflare Access + D1
