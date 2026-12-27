@@ -4,7 +4,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, R
 import { createPortal } from "react-dom";
 import { useStore } from "../../lib/store";
 import {
-  TASK_COLORS, editTaskOrder, addSubtask, childrenOf, clearDone, currentTask, deleteTask,
+  COLOR_NAMES, TASK_COLORS, editTaskOrder, addSubtask, childrenOf, clearDone, currentTask, deleteTask,
   duplicateTask, etaOf, focusPick, insertTaskAfter, remainingMinutes,
   tasks, toggleTaskGroup, topLevel, updateTask, saveTaskAllowance,
   findTasks, listNames, LIST_NAME_MAX, moveToList, renameList,
@@ -22,7 +22,6 @@ import { showDeleteUndo } from "../stats/DeleteUndo";
 
 const TASK_ICONS: GlyphName[] = ["target", "library", "laptop", "pen-line", "notebook-pen", "brain", "palette", "lightbulb", "rocket", "star", "sprout", "flower-2", "sun", "moon", "flame", "dumbbell", "footprints", "sparkles", "music", "headphones", "coffee", "leaf", "apple", "salad", "house", "brush", "shopping-cart", "phone", "mail", "calendar", "chart-column", "flask-conical", "microscope", "wrench", "package", "wallet", "clapperboard", "cat", "globe", "circle-check"];
 const ESTIMATES = [5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240];
-const COLOR_NAMES = ["Lavender", "Pink", "Green", "Blue", "Yellow", "Coral", "Teal"];
 const openFirst = (rows: Task[]) => [...rows.filter((t) => !t.done), ...rows.filter((t) => t.done)];
 
 /** Persist the same open-first, parent/children order the panel displays. */

@@ -4,6 +4,7 @@ import { useStore } from "../lib/store";
 import { settings } from "../state/settings";
 import { FlipFace } from "./timer/styles";
 import { AmbientTimer } from "./AmbientTimer";
+import { DailyGoal } from "./DailyGoal";
 import "./ClockView.css";
 import { QuoteLine } from "./QuoteLine";
 
@@ -54,6 +55,7 @@ export function ClockView({ ambient = false }: { ambient?: boolean }) {
       </div>
       {ambient && <AmbientTimer />}
       {!ambient && c.greetings && <h1 className="headline" style={{ marginTop: 18 }}>{greeting(now, c.dynamicGreetings, name)}</h1>}
+      {!ambient && <DailyGoal now={now} />}
       {!ambient && showQuote && <QuoteLine />}
     </section>
   );

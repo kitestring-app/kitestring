@@ -1,9 +1,11 @@
 import "fake-indexeddb/auto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { addDays, byDay, dayKey, focusRecordDays, focusRecords, startOfDay, stats } from "../../state/stats";
+import { addDays, byDay, chartBuckets, focusBetween, focusSplit, dayKey, focusRecordDays, focusRecords, startOfDay, stats } from "../../state/stats";
 import { DEFAULT_SETTINGS, sanitizeSettings, settings } from "../../state/settings";
 import { StatsTab } from "./StatsTab";
+import { axisTicks } from "../stats/FocusCharts";
+import { focusMinutesToday } from "../DailyGoal";
 vi.hoisted(() => { vi.stubGlobal("navigator", {}); vi.stubGlobal("BroadcastChannel", undefined); });
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get() }));
 beforeEach(async () => { await import("../../lib/backup"); await (await import("../../lib/store")).flushReadyStores(); });
@@ -100,4 +102,63 @@ it("defaults old settings to visible stats and preserves the hide choice through
   expect((parsed.data.settings as typeof DEFAULT_SETTINGS).extras.hideStats).toBe(true);
   settings.set(DEFAULT_SETTINGS); await b.restoreBackup(parsed, async () => ["sync-meta", {}]);
   expect(settings.get().extras.hideStats).toBe(true);
+});
+
+it("keeps charts and the daily goal off until chosen, and repairs saved values", () => {
+  expect(DEFAULT_SETTINGS.extras).toMatchObject({ charts: false, dailyGoalMin: 0 });
+  expect(sanitizeSettings({ extras: { charts: "yes", dailyGoalMin: 5000 } }).extras).toMatchObject({ charts: false, dailyGoalMin: 960 });
+  expect(sanitizeSettings({ extras: { charts: true, dailyGoalMin: -3 } }).extras).toMatchObject({ charts: true, dailyGoalMin: 0 });
+});
+it("shows charts only when chosen, with the records table always there", async () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 9, 27, 12));
+  await stats.ready;
+  stats.set({ chunks: [{ id: "a", kind: "focus", segment: "focus", start: new Date(2026, 9, 27, 9).getTime(), ms: 25 * 60000, completed: true }], tasksDone: [] });
+  settings.set(structuredClone(DEFAULT_SETTINGS));
+  expect(renderToStaticMarkup(<StatsTab />)).not.toContain("Where the time went");
+  settings.set({ ...DEFAULT_SETTINGS, extras: { ...DEFAULT_SETTINGS.extras, charts: true } });
+  const html = renderToStaticMarkup(<StatsTab />);
+  expect(html).toContain("Where the time went"); expect(html).toContain("stats-records");
+  settings.set(structuredClone(DEFAULT_SETTINGS));
+});
+it("groups chart columns by day, then week, then month, and never loses time", () => {
+  const to = new Date(2026, 9, 27, 12).getTime(), from = addDays(startOfDay(to), -900);
+  const chunks = Array.from({ length: 901 }, (_, i) => ({ id: `${i}`, kind: "focus" as const, segment: "focus" as const, start: addDays(from, i) + 3600000, ms: 60000, completed: true }));
+  const days = focusRecordDays({ chunks, tasksDone: [] }, to);
+  for (const [back, unit, minutes] of [[29, "day", 30], [181, "week", 182], [900, "month", 901]] as const) {
+    const chart = chartBuckets(days, addDays(startOfDay(to), -back), to, false);
+    expect(chart.unit).toBe(unit);
+    expect(chart.buckets.length).toBeLessThanOrEqual(62);
+    expect(chart.buckets.reduce((sum, b) => sum + b.focusMs, 0)).toBe(minutes * 60000);
+  }
+});
+it("splits time by list, colour and task, counting subtasks under their parent and adding up to the records", () => {
+  const from = new Date(2026, 9, 27).getTime(), to = from + 86400000, focus = (id: string, taskId: string | undefined, minutes: number, start = from) =>
+    ({ id, taskId, kind: "focus" as const, segment: "focus" as const, start, ms: minutes * 60000, completed: true });
+  const data = { chunks: [focus("1", "sub", 10), focus("2", "parent", 5), focus("3", "plain", 7), focus("4", undefined, 3), focus("5", "gone", 2), focus("6", "parent", 20, from - 600000)], tasksDone: [] };
+  const list = [{ id: "parent", title: "Report", list: "Work", color: "#aabbcc" }, { id: "sub", title: "Draft", parentId: "parent" }, { id: "plain", title: " " }];
+  const split = (by: "list" | "colour" | "task") => focusSplit(data, list, from, to, by, hex => `name ${hex}`).map(r => [r.label, r.ms / 60000]);
+  expect(split("list")).toEqual([["Work", 25], ["No list", 7], ["No task", 3], ["Deleted tasks", 2]]);
+  expect(split("colour")).toEqual([["name #aabbcc", 25], ["No colour", 7], ["No task", 3], ["Deleted tasks", 2]]);
+  expect(split("task")).toEqual([["Report", 25], ["Untitled task", 7], ["No task", 3], ["Deleted tasks", 2]]);
+  expect(focusBetween(data, from, to)).toBe(37 * 60000);
+});
+it("folds a long tail of tasks into Other", () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, title: `T${i}` }));
+  const chunks = many.map((t, i) => ({ id: t.id, taskId: t.id, kind: "focus" as const, segment: "focus" as const, start: 0, ms: (20 - i) * 60000, completed: true }));
+  const rows = focusSplit({ chunks, tasksDone: [] }, many, 0, 1e9, "task", String);
+  expect(rows).toHaveLength(9);
+  expect(rows.at(-1)).toMatchObject({ label: "Other (4)", ms: (12 + 11 + 10 + 9) * 60000 });
+});
+it("puts round numbers on the axis", () => {
+  const minutes = (max: number) => axisTicks(max * 60000).map(t => t / 60000);
+  expect(minutes(0)).toEqual([0, 5]);
+  expect(minutes(47)).toEqual([0, 15, 30, 45, 60]);
+  expect(minutes(146)).toEqual([0, 60, 120, 180]);
+  expect(axisTicks(90 * 3600000).length).toBeLessThanOrEqual(6);
+});
+it("counts the unrecorded part of a running block toward today, but nothing from before midnight", () => {
+  const now = new Date(2026, 9, 27, 0, 10).getTime();
+  expect(focusMinutesToday(20 * 60000, 5 * 60000, now)).toBe(25);
+  expect(focusMinutesToday(0, 40 * 60000, now)).toBe(10);
+  expect(focusMinutesToday(60000, -5000, now)).toBe(1);
 });

@@ -5,6 +5,8 @@ import { commitStoreEntries, createStore, storeReadFailed, uid } from "../lib/st
 import { logTaskDone, unlogTaskDone } from "./stats";
 
 export const TASK_COLORS = ["#C3B8F5", "#F5B5D2", "#A8E5C0", "#A5D8F0", "#F2DCA8", "#F0938A", "#A8E0DC"] as const;
+/** In the order of TASK_COLORS. */
+export const COLOR_NAMES = ["Lavender", "Pink", "Green", "Blue", "Yellow", "Coral", "Teal"];
 
 export interface Task {
   id: string;
