@@ -126,7 +126,7 @@ test('Focus goes on with a focus block and off on pause, break, switch-off and q
   assert.deepEqual(names(), ['DND on', 'DND off', 'DND on']);
   const closed = f.hub.stop();
   assert.deepEqual(names(), ['DND off'], 'runs at once, before the app is gone');
-  assert.equal(await closed, true);
+  assert.equal((await closed)[0], true);
   assert.equal(fs.existsSync(path.join(f.dir, 'on')), false);
 });
 

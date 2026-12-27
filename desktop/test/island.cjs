@@ -28,7 +28,7 @@ function fixture() {
   const clock = { now: 10_000, hidden: false };
   const island = createIsland({ BrowserWindow: FakeWindow, screen, platform: 'darwin', now: () => clock.now, isHidden: () => clock.hidden,
     setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } });
-  return { island, windows, screen, timers, clock, elapse: () => { for (const t of timers.splice(0)) t.fn(); } };
+  return { island, windows, screen, timers, clock, Window: FakeWindow, elapse: () => { for (const t of timers.splice(0)) t.fn(); } };
 }
 
 test('opens only while live and enabled, never focusable, over every Space and full-screen app', () => {
@@ -418,4 +418,14 @@ test('a pill page that keeps dying is retried twice, then left closed until the 
     h.island.setEnabled(false); h.island.setEnabled(true);
     assert.equal(h.windows.length, 4);
   } finally { console.error = quiet; }
+});
+
+test('the pill is told to stay behind when it opens, before it is shown', () => {
+  const h = fixture(), told = [];
+  class Window extends h.Window {}
+  const island = createIsland({ BrowserWindow: Window, screen: h.screen, platform: 'darwin', stayBehind: (window, options) => told.push([window.shown, options]) });
+  island.setEnabled(true); island.setWanted(true);
+  assert.equal(told.length, 1);
+  assert.ok(!told[0][0]); assert.deepEqual(told[0][1], { platform: 'darwin' });
+  island.dispose();
 });

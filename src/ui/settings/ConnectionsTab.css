@@ -7,3 +7,7 @@
 .connection-list { align-items: center; margin-top: 10px; }
 .calendar-save { flex: none; }
 .calendar-save svg { width: 18px; height: 18px; }
+.connection-steps { margin: 8px 0 12px; padding-left: 20px; }
+.connection-steps li { margin: 4px 0; }
+.task-picker { list-style: none; margin: 10px 0; padding: 0; max-height: 280px; overflow-y: auto; border-block: 1px solid var(--line); }
+.task-picker label { display: flex; gap: 10px; align-items: baseline; padding: 7px 2px; overflow-wrap: anywhere; }

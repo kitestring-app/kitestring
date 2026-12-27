@@ -20,7 +20,15 @@ export interface Task {
   /** Optional list name on a top-level task. Subtasks belong to their parent's list. A list exists while a task names it. */
   list?: string;
   createdAt: number;
+  /** Where an imported task came from. `sent` once its completion went back there. */
+  source?: TaskSource;
 }
+/** `key` names this import's one completion. It syncs with the task, so a retry, an undo or a second Mac cannot complete a repeating task twice. */
+export interface TaskSource { app: "todoist" | "reminders"; id: string; key: string; sent?: true }
+export const isTaskSource = (value: unknown): value is TaskSource => {
+  const v = value as Partial<TaskSource> | null | undefined;
+  return !!v && typeof v === "object" && (v.app === "todoist" || v.app === "reminders") && typeof v.id === "string" && v.id.length <= 200 && typeof v.key === "string" && v.key.length <= 64 && (v.sent === undefined || v.sent === true);
+};
 
 /** A task that gains children stops carrying its own allowance. */
 export function leafAllowances(all: Task[]): Task[] {
@@ -174,8 +182,8 @@ export function duplicateTask(id: string) {
   const all = tasks.get();
   const t = all.find((x) => x.id === id);
   if (!t) return;
-  const copyId = addTask({ ...t, id: undefined, done: false, createdAt: Date.now(), title: t.title });
-  for (const k of childrenOf(all, id)) addTask({ ...k, id: undefined, parentId: copyId, done: false, createdAt: Date.now() });
+  const copyId = addTask({ ...t, id: undefined, source: undefined, done: false, createdAt: Date.now(), title: t.title });
+  for (const k of childrenOf(all, id)) addTask({ ...k, id: undefined, source: undefined, parentId: copyId, done: false, createdAt: Date.now() });
 }
 
 export function moveTask(id: string, dir: -1 | 1) {

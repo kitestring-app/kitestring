@@ -324,7 +324,7 @@ function menuCommand(command, origin) {
   return Promise.resolve({ ok: true });
 }
 let connections;
-let connectionsClosed; // Set at Quit: resolves once Do Not Disturb is off again.
+let connectionsClosed; // Set at Quit: resolves once Do Not Disturb and Slack are off again.
 let connectionHub; // Webhook, Focus shortcuts and calendar.
 /** kitestring:// links. macOS can deliver one before the app is ready, so this exists from the start. */
 const links = createLinks({

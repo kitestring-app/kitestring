@@ -121,7 +121,7 @@ test('connections start off, persist, and take only known values from the main p
   try {
     const connections = createConnections({ file });
     assert.deepEqual(connections.get(), DEFAULTS);
-    for (const name of ['links', 'webhook', 'webhookAll', 'focus', 'calendar']) assert.equal(DEFAULTS[name], false, name);
+    for (const name of ['links', 'webhook', 'webhookAll', 'focus', 'calendar', 'slack', 'reminders']) assert.equal(DEFAULTS[name], false, name);
     for (const bad of [null, [], {}, { links: 1 }, { links: true, other: true }, { constructor: true }, { focusOn: '--help' }, { calendarName: 'a\nb' }]) assert.equal(connections.change(bad), null);
     const handlers = new Map();
     registerConnections({ handle: (name, fn) => handlers.set(name, fn), on() {} }, { trusted: event => event.ok, connections, hub: { changed() {} } });

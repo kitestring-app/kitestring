@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { APP_ORIGIN } = require('./security.cjs');
 const { readJSON, writeJSON } = require('./native-services.cjs');
+const panel = require('./panel.cjs');
 const ISLAND_URL = `${APP_ORIGIN}/?mini=1&island=1`;
 const LIMITS = Object.freeze({ minWidth: 120, maxWidth: 560, minHeight: 36, maxHeight: 300 });
 const plainSize = value => !!value && typeof value === 'object' && !Array.isArray(value) && Number.isFinite(value.width) && Number.isFinite(value.height) && value.width > 0 && value.height > 0;
@@ -71,7 +72,7 @@ const SETTLE_MS = 200;
 const PRESS_MS = 500;
 const HIDDEN_CHECK_MS = 1000;
 function safeRead(file) { try { return readJSON(file); } catch { return null; } }
-function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now, stateFile = null, isHidden = () => false }) {
+function createIsland({ BrowserWindow, screen, smokeTest = false, platform = process.platform, lingerMs = LINGER_MS, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now, stateFile = null, isHidden = () => false, stayBehind = panel.stayBehind }) {
   // enabled is unknown until the dashboard reports the saved setting, so a person who turned it off never sees a flash.
   let window = null, enabled = null, wanted = false, covered = false, settle = null, hiddenCheck = null, pressedAt = -Infinity, linger = null, shown = null, size = { width: 240, height: 44 }, rest = size, drag = null, crashes = [];
   // Where the person dragged the pill (its top centre, in screen points), or null for the default spot. Remembered across launches.
@@ -145,6 +146,7 @@ function createIsland({ BrowserWindow, screen, smokeTest = false, platform = pro
         additionalArguments: ['--mini-timer', ...(smokeTest ? ['--smoke-test'] : [])] },
     });
     window = created; let ready = false; created.islandReady = () => ready; shown = null;
+    stayBehind(created, { platform });
     created.setAlwaysOnTop(true, 'status');
     created.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     if (platform === 'darwin') created.setWindowButtonVisibility?.(false);
