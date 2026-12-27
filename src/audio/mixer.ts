@@ -1,4 +1,4 @@
-import { getCtx, masterOut } from "./core";
+import { audioAsleep, getCtx, masterOut } from "./core";
 import { bufferVoice, createProcedural, seamlessBuffer } from "./procedural";
 import type { SoundVoice } from "./procedural";
 import { clampVolume, parseLayers, parseMix, SOUNDS } from "../data/sounds";
@@ -183,7 +183,7 @@ export class SoundMixer {
         if (!request.desired.length && !this.layers.size) continue;
         try {
           const ctx = this.deps.context();
-          if (ctx.state === "suspended") await ctx.resume();
+          if (audioAsleep(ctx)) await ctx.resume();
           if (request.revision !== this.revision) continue;
           await this.apply(request.desired, ctx, request.onError, request.revision);
         } catch (error) {

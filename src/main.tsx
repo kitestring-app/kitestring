@@ -12,6 +12,8 @@ import { MiniTimer } from "./ui/MiniTimer";
 import { TopIsland } from "./ui/TopIsland";
 import { startTicker, timerActions, runTimerCommand, prepareTimerDeparture } from "./state/timer";
 import { flushReadyStores } from "./lib/store";
+import { keepStorage } from "./lib/keepStorage";
+import { stats } from "./state/stats";
 import { startSync } from "./lib/sync";
 import { startIdleNudge } from "./state/idleNudgeRunner";
 
@@ -29,6 +31,7 @@ else {
   window.desktop?.onTimerAction?.((action) => timerActions[action]());
   window.desktop?.onFlush?.(async () => { await prepareTimerDeparture(); await flushReadyStores(); });
   startIdleNudge();
+  if (!window.desktop) void stats.ready.then(() => keepStorage(stats.get().chunks.length > 0));
 }
 if (!mini) void Promise.all([localPreferencesReady, calmFoundationReady]).then(startSync); // hosted version only: syncs to your account through Cloudflare Access + D1
 
