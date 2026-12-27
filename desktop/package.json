@@ -26,6 +26,14 @@
     "asarUnpack": [
       "native/panel.node"
     ],
+    "protocols": [
+      {
+        "name": "Kitestring",
+        "schemes": [
+          "kitestring"
+        ]
+      }
+    ],
     "directories": {
       "output": "out",
       "buildResources": "build"
