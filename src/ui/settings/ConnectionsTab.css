@@ -5,3 +5,5 @@
 .link-list code { display: block; color: var(--fg-dim); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 .link-list .btn { flex: none; }
 .connection-list { align-items: center; margin-top: 10px; }
+.calendar-save { flex: none; }
+.calendar-save svg { width: 18px; height: 18px; }

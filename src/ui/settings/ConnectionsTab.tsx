@@ -226,7 +226,7 @@ function CalendarFileCard() {
       <Toggle title="Finished blocks only" help="Off also includes blocks you stopped, skipped or reset." checked={finishedOnly} onChange={setFinishedOnly} />
       <Toggle title="Include task names" checked={names} onChange={setNames} />
       <div className="row">
-        <button type="button" className="btn" disabled={!events.length} onClick={() => downloadFile(new Blob([calendarFile(events)], { type: "text/calendar;charset=utf-8" }), `kitestring-focus-${dayKey(Date.now())}.ics`)}><Icon.down />Save calendar file</button>
+        <button type="button" className="btn calendar-save" disabled={!events.length} onClick={() => downloadFile(new Blob([calendarFile(events)], { type: "text/calendar;charset=utf-8" }), `kitestring-focus-${dayKey(Date.now())}.ics`)}><Icon.down />Save calendar file</button>
         <span className="help" role="status">{events.length ? `${events.length.toLocaleString()} ${events.length === 1 ? "event" : "events"}` : "No focus blocks in this period yet."}</span>
       </div>
     </div>
