@@ -64,6 +64,9 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
       if (await chrome.evaluate(`!!document.querySelector('.focus-center.is-running .controls-side [aria-label="Stop session"]')`)) break;
     }
     expect(await running()).toBe(true);
+    // The block left by the test before can be saved again as its page closes. It then opens with a return card,
+    // and that card ignores keys for 1.5 seconds, which would swallow the first key a test presses.
+    await chrome.waitFor("import('/src/lib/alertTypingGuard.ts').then(g => !g.alertTypingGuard.pending())");
   }, 30000);
 
   it("a tap on a faded button only brings the screen back, and the next tap presses it", async () => {

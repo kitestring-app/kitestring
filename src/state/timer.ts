@@ -200,12 +200,12 @@ function settleAway(at: number, now = Date.now()) {
   if (awayMs > 0) logChunk({ kind: "break", segment: s.segment === "focus" ? "short" : s.segment,
     start: Math.max(at, s.startedAt), ms: awayMs, completed: false, away: true, segId: s.segId });
   const context = s.context ?? captureContext();
-  const focusMs = context.spentMs + (s.segment === "focus" ? Math.min(worked, total ?? Infinity) : 0);
+  const focusMs = s.segment === "focus" ? Math.min(worked, total ?? Infinity) : 0;
   let next: E.TimerState;
   if (expired) {
     next = E.advance(paused, { ...T(), autoRun: "off", countdownRepeat: false }, cutoff, finished);
-    next.context = { ...context, spentMs: focusMs };
-    next.boundary = { id: s.segId, ended: s.segment, at: now, missed: true };
+    next.context = { ...context, spentMs: context.spentMs + focusMs };
+    next.boundary = { id: s.segId, ended: s.segment, at: now, missed: true, focusMs };
     if (finished) {
       if (s.segment === "focus") {
         if (s.tinyStart) recordTinyFinish(s.segId);
@@ -701,11 +701,12 @@ const localTimerActions = {
     armedKey = "";
     const next = E.advance(s, missed ? { ...T(), autoRun: "off", countdownRepeat: false } : T(), now, true);
     const context = s.context ?? captureContext();
-    next.context = { ...context, spentMs: context.spentMs + (s.segment === "focus" ? total : 0) };
+    const focusMs = s.segment === "focus" ? total : 0;
+    next.context = { ...context, spentMs: context.spentMs + focusMs };
     // Stats and this boundary are batched in the same IndexedDB transaction.
     // A crash retains either the old run or the settled run, never a credit alone.
     if (missed) {
-      next.boundary = { id: s.segId, ended: s.segment, at: now, missed };
+      next.boundary = { id: s.segId, ended: s.segment, at: now, missed, focusMs };
       timer.set(next);
       cancelAllChimes(); cancelEnd(); cancelSpeech();
       void disarmCompanion(); void boundaryAlert.stop();
@@ -713,7 +714,7 @@ const localTimerActions = {
       return;
     }
     if (s.segment === "focus" && next.startedAt === null && !T().takeover) {
-      next.boundary = { id: s.segId, ended: s.segment, at: now, missed: false };
+      next.boundary = { id: s.segId, ended: s.segment, at: now, missed: false, focusMs };
     }
     if (s.segment !== "focus" && next.startedAt === null && !T().takeover) next.reentry = E.newSegId();
     if (next.segment === "focus" && next.startedAt !== null) {

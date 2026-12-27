@@ -68,7 +68,8 @@ export function RecoveryCard({ onChooseTask, fallback }: { onChooseTask: () => v
   if (interruption || transition) return null;
   if (!offer && !undo) return fallback ?? null;
   if (offer === "parking-review") return <ParkingReviewCard />;
-  const spent = (context?.spentMs ?? 0) + (s.segment === "focus" ? view.elapsed : 0);
+  // Only the block this card is about. context.spentMs adds up every block since the next action last changed.
+  const blockMs = s.boundary ? s.boundary.focusMs ?? 0 : s.segment === "focus" ? view.elapsed : 0;
   const title = offer === "missed-end" ? "Your block is finished" : offer === "re-entry" ? "Ready when you are" : offer === "stale-round" ? "Pomodoro progress from earlier session" : "Welcome back";
   const buttons = <div className="recovery-buttons">
     {offer === "stale-round" ? <>
@@ -94,7 +95,7 @@ export function RecoveryCard({ onChooseTask, fallback }: { onChooseTask: () => v
   </div>;
   // The pinned action, why and cue already sit just above the controls; the card only names what is not on screen.
   const showContext = offer !== "stale-round" && !!context?.action && (context.action !== pin.action || context.sufficientFinish !== pin.sufficientFinish || context.portion !== pin.portion);
-  const record = offer !== "gap-return" && offer !== "stale-round" ? recoveryRecordText(s.recoveryRecord?.focusMs ?? spent, s.recoveryRecord?.awayMs, view.hiddenTime) : "";
+  const record = offer !== "gap-return" && offer !== "stale-round" ? recoveryRecordText(s.recoveryRecord?.focusMs ?? blockMs, s.recoveryRecord?.awayMs, view.hiddenTime) : "";
   const showSpent = !!record;
   const body = offer === "gap-return" || offer === "stale-round" || (offer && (showContext || showSpent)) || message ? <>
     {offer === "gap-return" && <p className="recovery-action">{pin.action || "Choose a next action whenever you’re ready."}</p>}

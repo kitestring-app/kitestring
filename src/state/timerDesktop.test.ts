@@ -26,7 +26,7 @@ async function setup(follower = false) {
   t.startTicker({ follower });
   return { ...t, settings };
 }
-it.each(ALERT_SOUNDS)("arms and refreshes native alarms with the selected %s sound", async (alertSound) => {
+it.each([...ALERT_SOUNDS, "custom" as const])("arms and refreshes native alarms with the selected %s sound", async (alertSound) => {
   const { timerActions, settings } = await setup();
   timerActions.start();
   const at = armAlarm.mock.calls.at(-1)![0].at;
