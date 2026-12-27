@@ -243,6 +243,24 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     }
   }, 60000);
 
+  it("does not move the time when a block starts again after a reset, with the offer to recall the last one", async () => {
+    const top = () => chrome.evaluate("document.querySelector('.focus-center .time-display').getBoundingClientRect().top");
+    for (const [width, height, mobile] of [[1440, 900, false], [1280, 720, false], [390, 844, true]] as const) {
+      await size(width, height, mobile);
+      await pause(300);
+      const ran = await top();
+      await chrome.evaluate("import('/src/state/timer.ts').then(t => { t.timer.set({ ...t.timer.get(), startedAt: t.timer.get().startedAt - 60000 }); t.timerActions.reset(); })");
+      await chrome.waitFor("document.querySelector('.controls.idle ~ .recall-offer')");
+      await pause(300);
+      const idle = await top();
+      await chrome.evaluate("document.querySelector('.focus-center .controls .primary').click()");
+      await chrome.waitFor("document.querySelector('.focus-center.is-running') && !document.querySelector('.recall-offer')");
+      await pause(300);
+      const again = await top();
+      expect(Math.max(Math.abs(idle - ran), Math.abs(again - idle)), JSON.stringify({ width, height, ran, idle, again })).toBeLessThanOrEqual(1);
+    }
+  }, 30000);
+
   it("steps down the headings of every Settings section one level at a time", async () => {
     await press("s", "KeyS", 83);
     await chrome.waitFor("document.querySelector('.drawer main h1')");

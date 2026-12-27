@@ -739,7 +739,7 @@ html.paper-dark:root[data-look="sketch"] { --highlighter: rgb(222 152 28 / 46%);
 
 /* ---- 86. Pausing keeps the time where it was. useDashboardFit measures the place, and the space above holds it. ---- */
 .focus-center[data-held] { justify-content: flex-start; }
-.focus-center[data-held]::before { content: ""; flex: none; height: var(--hold-top, 0px); }
+.focus-center:is([data-held], [data-level])::before { content: ""; flex: none; height: var(--hold-top, 0px); }
 /* The rows that come with a pause use the places kept free below the stack. */
 .focus-center.focus-center[data-held]:has(.time-display) .controls.controls.controls { margin-bottom: 0; }
 .focus-center.focus-center.focus-center[data-held]:has(.time-display) { padding-bottom: 12px; }
