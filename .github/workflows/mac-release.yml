@@ -47,6 +47,9 @@ jobs:
         env:
           REQUIRE_NATIVE: '1'
       - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
+      - name: Order probe
+        working-directory: desktop
+        run: for n in on off on off; do NATIVE=$n npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input" | tr -d '\n ' || true; echo; done
       - name: Without the helper
         working-directory: desktop
         run: NATIVE=off npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
