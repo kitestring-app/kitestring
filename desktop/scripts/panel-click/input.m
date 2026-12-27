@@ -6,6 +6,18 @@ int main(int argc, char **argv) {
     NSString *what = argc > 1 ? @(argv[1]) : @"";
     if ([what isEqual:@"front"]) {
       printf("%s\n", NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.UTF8String ?: "none");
+    } else if ([what isEqual:@"under"] && argc == 4) {
+      // The app that owns the topmost visible window at a point.
+      CGPoint at = CGPointMake(atof(argv[2]), atof(argv[3]));
+      NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+      for (NSDictionary *window in windows) {
+        CGRect frame;
+        if ([window[(id)kCGWindowAlpha] doubleValue] > 0 && CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)window[(id)kCGWindowBounds], &frame) && CGRectContainsPoint(frame, at)) {
+          printf("%s\n", [window[(id)kCGWindowOwnerName] UTF8String] ?: "unknown");
+          return 0;
+        }
+      }
+      printf("nothing\n");
     } else if ([what isEqual:@"allowed"]) {
       printf("%s\n", CGPreflightPostEventAccess() ? "yes" : "no");
     } else if ([what isEqual:@"click"] && argc == 4) {

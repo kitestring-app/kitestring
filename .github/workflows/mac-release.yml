@@ -49,16 +49,10 @@ jobs:
       - run: xcrun clang -fobjc-arc -framework AppKit -o "$RUNNER_TEMP/input" desktop/scripts/panel-click/input.m
       - name: Without the helper
         working-directory: desktop
-        run: mkdir -p "$RUNNER_TEMP/shots" && SHOTS="$RUNNER_TEMP/shots" NATIVE=off npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
+        run: NATIVE=off npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
       - name: With the helper
         working-directory: desktop
-        run: SHOTS="$RUNNER_TEMP/shots" npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        if: always()
-        with:
-          name: panel-click-screens
-          path: ${{ runner.temp }}/shots
-          retention-days: 7
+        run: npx electron scripts/panel-click/check.cjs "$RUNNER_TEMP/input"
   dmg:
     runs-on: macos-26
     timeout-minutes: 30

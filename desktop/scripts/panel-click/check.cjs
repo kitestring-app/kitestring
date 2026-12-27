@@ -28,7 +28,6 @@ async function run() {
   const opened = [], events = [], began = Date.now();
   const names = new Map();
   const note = text => events.push(`${Date.now() - began} ${text}`);
-  const shot = name => { if (process.env.SHOTS) try { execFileSync('screencapture', ['-x', path.join(process.env.SHOTS, `${native ? 'with' : 'without'}-${name}.png`)]); } catch { /* only a picture */ } };
   for (const name of ['did-become-active', 'did-resign-active', 'browser-window-focus', 'browser-window-blur']) app.on(name, (_event, window) => note(`${name} ${window ? names.get(window) ?? '' : ''}`));
   // Hand the factories a BrowserWindow that remembers what it made, so the check can find each window.
   const Remembering = new Proxy(BrowserWindow, { construct(Target, args) { const made = new Target(...args); opened.push(made); names.set(made, `panel ${opened.length}`); return made; } });
@@ -41,7 +40,7 @@ async function run() {
   ]));
   const finder = async () => { execFileSync('open', ['-a', 'Finder']); await pause(1200); activations.length = 0; };
   const seen = window => window.webContents.executeJavaScript('seen');
-  const press = async window => { window.moveTop(); await pause(300); note(`click ${names.get(window)}`); const b = window.getBounds(); helper('click', b.x + b.width / 2, b.y + b.height / 2); await pause(900); };
+  const press = async window => { window.showInactive(); await pause(500); const b = window.getBounds(), at = [b.x + b.width / 2, b.y + b.height / 2]; note(`click ${names.get(window)}, over ${helper('under', ...at)}`); helper('click', ...at); await pause(2000); };
   const openFloating = async onTop => {
     floating = createFloating({ BrowserWindow: Remembering, screen, nativeTheme, stateFile: path.join(app.getPath('userData'), 'floating.json'), stayBehind: keep });
     floating.setOnTop(onTop); floating.open(true); await pause(1500);
@@ -52,15 +51,15 @@ async function run() {
   results.allowed = helper('allowed');
   let timer = await openFloating(true);
   await finder(); results.before = helper('front');
-  await press(timer); results.timerClick = await state(timer); shot('timer');
+  await press(timer); results.timerClick = await state(timer);
   helper('key', 0, 0); await pause(400); // the A key
   results.typed = { keys: (await seen(timer)).keys, front: helper('front') };
   helper('key', 13, 1); await pause(700); // Cmd+W
   results.closeKey = { closes, timerGone: timer.isDestroyed(), front: helper('front') };
 
   timer = await openFloating(false);
-  await finder(); await press(timer); results.timerNotOnTop = await state(timer); shot('not-on-top');
-  await finder(); await press(timer);
+  await finder(); await press(timer); results.timerNotOnTop = await state(timer);
+  floating.setOnTop(true); await finder(); await press(timer);
   helper('key', 4, 1); await pause(1000); // Cmd+H
   results.hideKey = { hidden: app.isHidden(), front: helper('front') };
   app.show(); await pause(800); floating.close();
@@ -69,10 +68,10 @@ async function run() {
   island.setEnabled(true); island.setWanted(true); await pause(1500);
   const pill = opened.at(-1);
   await finder(); island.setCovered(false); await pause(500);
-  await press(pill); results.pillClick = await state(pill); shot('pill');
+  await press(pill); results.pillClick = await state(pill);
   island.dispose?.();
   // The main window still comes forward when it is clicked.
-  await finder(); await press(main).catch(() => {}); results.mainClick = { front: helper('front'), focused: main.isFocused() }; shot('main');
+  await finder(); await press(main).catch(() => {}); results.mainClick = { front: helper('front'), focused: main.isFocused() };
   results.events = events;
   return results;
 }
