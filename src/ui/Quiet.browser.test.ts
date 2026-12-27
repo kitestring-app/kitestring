@@ -481,6 +481,8 @@ describe.skipIf(process.env.FIT_BROWSER !== "1")("the running screen steps back,
     await type('.is-child .task-title', "CV");
     await pause(100);
     expect(await titles()).toEqual(["Report", "CV"]);
+    await chrome.evaluate("[...document.querySelectorAll('.tasks-lists-row button')].find(b => b.title === 'Home').click()");
+    await chrome.waitFor("document.querySelectorAll('.task-title').length === 0");
     await chrome.evaluate("document.querySelector('.tasks-search input').focus()");
     await press("Escape", "Escape", 27);
     await press("Escape", "Escape", 27);

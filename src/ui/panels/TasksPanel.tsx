@@ -439,11 +439,11 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
   const names = listNames(all);
   const [picked, setPicked] = useState(lastList);
   const list = picked !== undefined && names.includes(picked) ? picked : undefined;
-  const showOnly = (next: string | undefined) => { lastList = next; setPicked(next); };
+  // The row being typed in stays put even when its new title no longer matches the search. Another list lets go of it.
+  const [editingRow, setEditingRow] = useState<string | null>(null);
+  const showOnly = (next: string | undefined) => { lastList = next; setPicked(next); setEditingRow(null); };
   const [query, setQuery] = useState<string | null>(null);
   const searching = !!query?.trim();
-  // The row being typed in stays put even when its new title no longer matches the search.
-  const [editingRow, setEditingRow] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null), searchToggle = useRef<HTMLButtonElement>(null);
   const shown = useMemo(() => {
     const ids = findTasks(all, query ?? "", list);
