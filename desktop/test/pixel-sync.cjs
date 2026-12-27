@@ -735,10 +735,10 @@ async function world(t, options = {}) {
   skew = 0; t.after(() => { skew = 0; });
   const p = await pair(t, { ...FOLLOWS, ...options }), memory = path.join(path.dirname(p.desk.file), 'memory.json');
   p.sync.stop();
-  const start = () => { p.sync = createPixelSync({ file: p.desk.file, memory, request: c => p.k.request(c), retryMs: 20, log: () => {}, now: clock }); p.k.sync = p.sync; p.sync.session(p.k.session); p.sync.enable(true); };
-  Object.assign(p, {
-    close: async () => { await p.desk.close(); await until(() => p.sync.status() === 'waiting', 'gone'); },
-    open: async () => { await p.desk.listen(); await until(() => p.sync.status() === 'connected', 'back'); await settle(); },
+  const start = () => { p.sync = createPixelSync({ file: p.desk.file, memory, request: c => p.k.request(c), retryMs: 20, log: () => {}, now: clock }); p.k.sync = p.sync; p.sync.session(p.k.session); p.sync.enable(p.on?.() ?? true); };
+  Object.assign(p, { start,
+    close: async () => { await p.desk.close(); if (p.on && !p.on()) return; await until(() => p.sync.status() === 'waiting', 'gone'); },
+    open: async () => { await p.desk.listen(); if (p.on && !p.on()) return; await until(() => p.sync.status() === 'connected', 'back'); await settle(); },
     /** The app quits and comes back. Quitting banks the time, so a running block returns paused. */
     relaunch: () => { p.sync.stop(); p.k.sync = null; if (p.k.session.state === 'running') p.k.pause(); start(); },
     later: ms => { skew += ms; p.sync.session(p.k.session); },
@@ -951,21 +951,64 @@ test('if the second of two edits fails, the block is not paused here', async t =
   await until(() => desk.state.end, 'shown');
   assert.deepEqual([failed, k.session.state, desk.state.follow.credit], [true, 'running', 25]);
 });
-test('the memory is private, survives damage, and is dropped when the sync is switched off', async t => {
+test('the memory is private, survives damage, and is kept when the sync is switched off', async t => {
   const w = await world(t), { desk, k } = w, file = path.join(path.dirname(desk.file), 'memory.json');
   k.start('focus', 52);
   await until(() => desk.state.follow, 'shown');
   await settle();
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual([saved.seg, saved.phase, saved.link.mirror, saved.worth], [k.session.segId, 'running', true, { seg: k.session.segId, credit: 52 }]);
+  assert.deepEqual([saved.seg, saved.phase, saved.link.mirror, saved.worth], [k.session.segId, 'running', true, { seg: k.session.segId, credit: 52, base: null }]);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-  w.sync.enable(false);
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).link, null);
+  w.sync.enable(false); // Kept, or the shared block would be taken for two when the sync is on again.
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), saved);
+  w.sync.enable(true);
   for (const bad of ['', '[]', 'null', '{"seg":1}', '{"seg":"a","phase":"running","link":{"seg":"a","phase":"x"},"worth":{"seg":"a","credit":-1}}']) {
     fs.writeFileSync(file, bad);
     w.relaunch();
     await until(() => w.sync.status() === 'connected', `connected after ${bad}`);
   }
+});
+/** The desk page ends its own block when its time is up. */
+const pageEnds = desk => assert.ok(desk.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Finish', day: 'day', end: 0, left: 0, duration: desk.state.duration, rest: false, localSelected: false }]));
+test("a block of the desk that ended there while the two were apart is not counted again here", async t => {
+  for (const apart of ['quit', 'switched off']) for (const next of ['nothing', 'reset', 'another block', 'paused block']) await t.test(`${apart}, then ${next}`, async t => {
+    const w = await world(t), { desk, k } = w;
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    await settle();
+    skew += 5 * MIN;
+    if (apart === 'quit') { k.sync.stop(); k.sync = null; } else k.sync.enable(false);
+    k.pause();
+    skew += 20 * MIN + 100;
+    pageEnds(desk);
+    if (next !== 'nothing') desk.tapReset(50);
+    if (next === 'another block' || next === 'paused block') desk.tapStart(50);
+    if (next === 'paused block') { skew += 2 * MIN; desk.tapPause(); }
+    if (apart === 'quit') w.start(); else k.sync.enable(true);
+    await until(() => k.sync.status() === 'connected', 'back');
+    await settle();
+    if (k.session.state === 'paused') k.start();
+    await settle();
+    for (let i = 0; i < 3 && k.session.state === 'running'; i++) { skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); }
+    if (desk.state.end && !desk.state.follow) { skew = Math.max(skew, desk.state.end - Date.now() + 100); pageEnds(desk); }
+    const total = Object.values(desk.state.history).reduce((a, b) => a + b, 0);
+    assert.equal(total, next === 'another block' ? 75 : 25);
+  });
+});
+test('a block of the desk paused there and finished here while the two were apart counts once', async t => {
+  const w = await world(t), { desk, k } = w;
+  desk.tapStart(25);
+  await until(() => k.session.state === 'running', 'joined');
+  await settle();
+  k.sync.enable(false);
+  skew += 5 * MIN;
+  desk.tapPause();
+  skew += 20 * MIN + 100;
+  k.finish();
+  k.sync.enable(true);
+  await until(() => desk.state.count === 1, 'counted');
+  await settle();
+  assert.equal(minutesOf(desk), 25);
 });
 // Each takes about four seconds. KS_SEEDS=from-to runs others, such as 1-120.
 const [fromSeed, toSeed] = (process.env.KS_SEEDS ?? '1-4').split('-').map(Number);
@@ -976,7 +1019,8 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
     const w = await world(t, { hard: random(4) === 0 }), { desk, k } = w, story = [], quick = () => wait(70);
     const page = random(3) > 0; // Whether a desk page is awake to finish blocks.
     const origin = new Map(), finished = new Set(), worth = new Map(), counted = new Map(), minutes = new Map();
-    let open = true, own = null, serial = 0, sleeping = false;
+    const apart = new Set(); let on = true, gone = false, open = true, own = null, serial = 0, sleeping = false;
+    w.on = () => on && !gone;
     const ownSum = s => Object.entries(s.history).reduce((sum, [key, v]) => key === 'mirrored' ? sum : sum + v, 0);
     const { apply } = desk, { request, finish } = k;
     desk.apply = edits => {
@@ -999,10 +1043,10 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
     };
     const turnPage = () => { const s = desk.state; if (page && open && s.end && s.end <= clock() && !s.clockHold) desk.apply([{ kind: 'SampleClock', value: clock() }, { kind: 'Finish', day: s.follow || s.rest ? '' : 'day', end: 0, left: 0, duration: s.duration, rest: s.rest, localSelected: false }]); };
     const acts = {
-      start: () => { if (k.session.state !== 'idle') return false; const rest = random(5) === 0, n = [5, 7, 25, 52, 90][random(5)]; k.start(rest ? 'break' : 'focus', n); began(k.session.segId, k.session.segId); minutes.set(k.session.segId, rest ? 0 : n); return n; },
-      pause: () => { if (k.session.state === 'running' && !k.hard) k.pause(); else return false; },
-      resume: () => { if (k.session.state === 'paused') k.start(); else return false; },
-      reset: () => { if (k.session.state !== 'idle' && !(k.hard && k.session.state === 'running')) k.reset(); else return false; },
+      start: () => { if (gone || k.session.state !== 'idle') return false; const rest = random(5) === 0, n = [5, 7, 25, 52, 90][random(5)]; k.start(rest ? 'break' : 'focus', n); began(k.session.segId, k.session.segId); minutes.set(k.session.segId, rest ? 0 : n); return n; },
+      pause: () => { if (!gone && k.session.state === 'running' && !k.hard) k.pause(); else return false; },
+      resume: () => { if (!gone && k.session.state === 'paused') k.start(); else return false; },
+      reset: () => { if (!gone && k.session.state !== 'idle' && !(k.hard && k.session.state === 'running')) k.reset(); else return false; },
       deskTap: () => {
         const s = desk.state;
         if (!open || s.clockHold) return false;
@@ -1011,16 +1055,19 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
         if (s.left && s.left < s.duration * 60) { desk.tapStart(s.duration, s.rest); return 'resume'; }
         own = `own${++serial}`; const n = [7, 25, 40][random(3)]; minutes.set(own, n); desk.tapStart(n, false); return n;
       },
-      deskReset: () => { if (!open || desk.state.clockHold || !(desk.state.end > clock() || (!desk.state.end && desk.state.left))) return false; const again = k.hard && k.session.state === 'running'; if (!again) own = null; desk.apply([{ kind: 'Reset', day: '', end: 0, left: desk.state.duration * 60, duration: desk.state.duration, rest: desk.state.rest, localSelected: true }]); },
+      deskReset: () => { if (!open || desk.state.clockHold || !(desk.state.end > clock() || (!desk.state.end && desk.state.left))) return false; const again = k.hard && k.session.state === 'running'; if (!on || gone) apart.add(desk.state.follow ? origin.get(desk.state.follow.id) : own); if (!again) own = null; desk.apply([{ kind: 'Reset', day: '', end: 0, left: desk.state.duration * 60, duration: desk.state.duration, rest: desk.state.rest, localSelected: true }]); },
       time: () => { const n = 1 + random(20); advance(n * MIN); return n; },
       sleep: () => { sleeping = true; const n = 1 + random(60); advance(n * MIN); sleeping = false; return n; },
-      desk: async () => { if (open) await w.close(); else await w.open(); open = !open; return open; },
-      relaunch: () => w.relaunch(),
+      desk: async () => { if (open) await w.close(); else await w.open(); open = !open; return open ? 'open' : 'closed'; },
+      relaunch: () => { if (gone) return false; w.relaunch(); },
+      quit: () => { if (!on || gone) return false; gone = true; k.sync.stop(); k.sync = null; if (k.session.state === 'running') k.pause(); },
+      back: () => { if (!gone) return false; gone = false; w.start(); },
+      toggle: async () => { if (gone) return false; on = !on; k.sync.enable(on); if (on && open) { await until(() => k.sync.status() === 'connected', 'on'); await settle(); } return on ? 'on' : 'off'; },
       hold: () => { if (desk.state.clockHold) delete desk.state.clockHold; else if (random(3) === 0) desk.state.clockHold = true; else return false; news(); return !!desk.state.clockHold; },
     };
     const check = () => {
       const { state, follow, end } = { state: k.session.state, ...desk.state };
-      if (!open || desk.state.clockHold) return;
+      if (!on || gone || !open || desk.state.clockHold) return;
       if (!follow && own && origin.get(k.session.segId) === own && !counted.has(own) && !(end && end <= clock())) { // The desk's own block, joined here.
         if (state === 'paused') assert.equal(end, 0, 'paused here, its own runs there');
         if (state === 'running') assert.ok(end && Math.abs(end - k.session.endsAt) <= 5000, 'its own is not in step');
@@ -1033,7 +1080,7 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
       if (!same) assert.fail('shows a block that is over');
     };
     try {
-      const names = 'start start pause resume resume reset deskTap deskTap deskTap deskReset time time sleep desk desk desk relaunch relaunch hold hold'.split(' ');
+      const names = 'start start pause resume resume reset deskTap deskTap deskTap deskReset time time sleep desk desk desk relaunch relaunch hold hold toggle toggle toggle quit back back'.split(' ');
       for (let i = 0, tries = 0; i < 18 && tries < 400; tries++) {
         const name = names[random(names.length)], told = await acts[name]();
         if (told === false) continue; // Nothing to do just now.
@@ -1046,6 +1093,8 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
         check();
       }
       delete desk.state.clockHold; news();
+      if (gone) { gone = false; on = true; w.start(); }
+      if (!on) { on = true; k.sync.enable(true); }
       if (!open) { await w.open(); open = true; }
       for (let i = 0; i < 4; i++) { advance(95 * MIN); await quick(); turnPage(); await quick(); }
       await settle();
@@ -1053,7 +1102,8 @@ test('random taps, restarts, relaunches, sleeps and clock holds lose and double 
       for (const from of new Set([...origin.values(), ...minutes.keys()])) {
         const rows = (desk.state.followed ?? []).filter(b => b.counted && origin.get(b.id) === from).reduce((sum, b) => sum + b.credit, 0);
         const total = rows + (counted.get(from) ?? 0), full = minutes.get(from), mine = !from.startsWith('own');
-        if (finished.has(from)) assert.equal(total, mine ? worth.get(from) ?? 0 : full, `${from} finished: ${total}`);
+        if (apart.has(from)) assert.ok(total === 0 || total === (mine ? worth.get(from) : full), `${from} set aside there: ${total}`);
+        else if (finished.has(from)) assert.equal(total, mine ? worth.get(from) ?? 0 : full, `${from} finished: ${total}`);
         else assert.ok(total === 0 || (!mine && total === full), `${from} not finished: ${total}`);
       }
     } catch (error) { t.diagnostic(`${error.message.split("\n")[0]}: ${story.join(', ')}; page ${page}, hard ${k.hard}, desk ${JSON.stringify(desk.state)}, here ${JSON.stringify(k.session)}`); throw error; }
