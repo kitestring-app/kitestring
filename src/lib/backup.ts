@@ -93,6 +93,7 @@ function checkTask(t: unknown): string | null {
   if (!optional(t.color, isHexColor)) return "task colour";
   if (!optional(t.etaMin, (x) => isNum(x, 0, 600))) return "task estimate";
   if (!optional(t.parentId, (x) => isStr(x, 64))) return "task parent";
+  if (!optional(t.list, (x) => isStr(x, 200))) return "task list name";
   return null;
 }
 
@@ -317,6 +318,7 @@ function exportable(key: BackupKey, value: unknown): unknown {
     if (typeof task.done !== "boolean") task.done = Boolean(task.done);
     if (!optional(task.emoji, x => isStr(x, 16))) delete task.emoji;
     if (!optional(task.color, isHexColor)) delete task.color;
+    if (!optional(task.list, x => isStr(x, 200))) delete task.list;
     if (!optional(task.etaMin, x => isNum(x, 0, 600))) { if (isNum(task.etaMin, 600, Infinity)) task.etaMin = 600; else delete task.etaMin; }
     return task;
   }).filter(row => checkTask(row) === null);

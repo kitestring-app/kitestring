@@ -1,12 +1,13 @@
 import { validAllowance } from "../../lib/taskAllowance";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject, SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "../../lib/store";
 import {
   TASK_COLORS, editTaskOrder, addSubtask, childrenOf, clearDone, currentTask, deleteTask,
   duplicateTask, etaOf, focusPick, insertTaskAfter, remainingMinutes,
   tasks, toggleTaskGroup, topLevel, updateTask, saveTaskAllowance,
+  findTasks, listNames, LIST_NAME_MAX, moveToList, renameList,
 } from "../../state/tasks";
 import type { Task } from "../../state/tasks";
 import { stats } from "../../state/stats";
@@ -76,7 +77,7 @@ export function estimateTaskFinish(all: Task[], pick: string | null, config: Set
   return { focusMinutes, breakMinutes, totalMinutes: focusMinutes + breakMinutes };
 }
 
-type Picker = "emoji" | "color" | "eta" | "actions";
+type Picker = "emoji" | "color" | "eta" | "actions" | "list";
 
 function TaskPopover({ anchor, label, onClose, children }: {
   anchor: RefObject<HTMLButtonElement | null>; label: string; onClose: () => void | false; children: ReactNode;
@@ -213,7 +214,50 @@ function EstimateHistory({ task, all, completed = false }: { task: Task; all: Ta
   </div>;
 }
 
-function TaskRow({ task, all, isCurrent, collapsed, onCollapse, onCreate, onToggle, onDelete, onNavigate, onDrag, dragTarget }: {
+/** Pick one of the existing lists, name a new one, or take the task out of its list. */
+function ListPicker({ task, all, onPick }: { task: Task; all: Task[]; onPick: (name: string) => void }) {
+  const [draft, setDraft] = useState("");
+  return <>
+    <span className="tasks-popover-label">List</span>
+    {listNames(all).map(name => <button key={name} className="tasks-menu-item tasks-list-name" aria-pressed={task.list === name} onClick={() => onPick(name)}><span>{name}</span>{task.list === name && <Icon.check />}</button>)}
+    <form className="tasks-custom-eta" onSubmit={e => { e.preventDefault(); if (draft.trim()) onPick(draft); }}>
+      <input className="input" aria-label="New list name" placeholder="New list" maxLength={LIST_NAME_MAX} value={draft} onChange={e => setDraft(e.target.value)} />
+      <button className="btn small" type="submit" disabled={!draft.trim()}>Add</button>
+    </form>
+    {task.list && <button className="tasks-menu-item" onClick={() => onPick("")}>Take out of {task.list}</button>}
+  </>;
+}
+
+/** The list a person was looking at, kept while the page is open so closing the panel does not lose it. */
+let lastList: string | undefined;
+
+/** All, then one button per list. The list being viewed can be renamed, or removed without losing its tasks. */
+function ListFilter({ all, names, list, onList }: { all: Task[]; names: string[]; list: string | undefined; onList: (list: string | undefined) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const editRef = useRef<HTMLButtonElement>(null);
+  const open = (name?: string) => topLevel(all).filter(t => !t.done && t.title.trim() && (name === undefined || t.list === name)).length;
+  const finish = (name: string) => { onList(renameList(list!, name)); setEditing(false); };
+  return <div className="tasks-lists">
+    <div className="tasks-lists-row" role="group" aria-label="Show list">
+      <button aria-pressed={list === undefined} onClick={() => onList(undefined)}>All <span>{open()}</span></button>
+      {names.map(name => <button key={name} aria-pressed={list === name} title={name} onClick={() => onList(name)}><b>{name}</b> <span>{open(name)}</span></button>)}
+    </div>
+    {list !== undefined && <button ref={editRef} className="task-more" aria-label={`Edit list ${list}`} aria-haspopup="dialog" aria-expanded={editing} onClick={() => { setDraft(list); setEditing(o => !o); }}><Icon.more /></button>}
+    {editing && list !== undefined && <TaskPopover anchor={editRef} label={`Edit list ${list}`} onClose={() => setEditing(false)}>
+      <span className="tasks-popover-label">List name</span>
+      <form className="tasks-custom-eta" onSubmit={e => { e.preventDefault(); if (draft.trim()) { finish(draft); editRef.current?.focus(); } }}>
+        <input className="input" aria-label="List name" maxLength={LIST_NAME_MAX} value={draft} onChange={e => setDraft(e.target.value)} />
+        <button className="btn small" type="submit" disabled={!draft.trim()}>Rename</button>
+      </form>
+      <button className="tasks-menu-item" onClick={() => finish("")}>Remove list, keep its tasks</button>
+    </TaskPopover>}
+  </div>;
+}
+
+function TaskRow({ task, all, shown, showList, onMoved, isCurrent, collapsed, onCollapse, onCreate, onToggle, onDelete, onNavigate, onDrag, dragTarget }: {
+  /** The rows on screen. Moving up or down steps over a neighbour the person can see. */
+  shown: ReadonlySet<string>; showList: boolean; onMoved: (list: string | undefined) => void;
   task: Task; all: Task[]; isCurrent: boolean; collapsed: boolean; onCollapse: () => void;
   onCreate: (id?: string) => void; onToggle: (id: string) => void; onDelete: (id: string) => void;
   onNavigate: (id: string, direction: -1 | 1) => void;
@@ -225,7 +269,7 @@ function TaskRow({ task, all, isCurrent, collapsed, onCollapse, onCreate, onTogg
   const emojiRef = useRef<HTMLButtonElement>(null), colorRef = useRef<HTMLButtonElement>(null);
   const etaRef = useRef<HTMLButtonElement>(null), actionsRef = useRef<HTMLButtonElement>(null);
   const kids = childrenOf(all, task.id);
-  const siblings = openFirst(all.filter((t) => t.parentId === task.parentId && t.done === task.done));
+  const siblings = openFirst(all.filter((t) => t.parentId === task.parentId && t.done === task.done && shown.has(t.id)));
   const index = siblings.findIndex((t) => t.id === task.id);
   const explicitPick = useStore(focusPick);
   const picked = explicitPick === task.id || isCurrent;
@@ -256,6 +300,7 @@ function TaskRow({ task, all, isCurrent, collapsed, onCollapse, onCreate, onTogg
       <input className="task-title" data-task-title={task.id} type="text" aria-label={`Task title: ${title}`} placeholder="Type your priority" maxLength={500} value={task.title} onChange={(e) => updateTask(task.id, { title: e.target.value })} />
       <button className={isCurrent ? "task-now" : "task-focus"} disabled={task.done} aria-pressed={isCurrent} aria-label={isCurrent ? `Now: ${title}` : `Focus on ${title}`} onClick={pick}>{isCurrent ? "Now" : "◎"}</button>
       <button ref={colorRef} className="task-color" aria-label={`Choose colour for ${title}`} aria-expanded={picker === "color"} aria-haspopup="dialog" onClick={() => openPicker("color")}><span style={{ background: safeTaskColor(task.color) }} /></button>
+      {showList && task.list && <span className="task-list-tag" title={`List: ${task.list}`}><span className="sr-only">List: </span>{task.list}</span>}
       {kids.length ? <span className="task-eta" aria-label={`${etaOf(all, task)} minutes remaining across subtasks`}>{etaOf(all, task)}m</span> :
         <button ref={etaRef} className={`task-eta${task.etaMin ? "" : " is-unset"}`} aria-label={task.etaMin ? `Estimate for ${title}: ${task.etaMin}m` : `+ ETA: estimate for ${title}`} aria-expanded={picker === "eta"} aria-haspopup="dialog" onClick={() => openPicker("eta")}>{task.etaMin ? `${task.etaMin}m` : "+ ETA"}</button>}
       <button ref={actionsRef} className="task-more" aria-label={`Actions for ${title}`} aria-expanded={picker === "actions"} aria-haspopup="dialog" onClick={() => openPicker("actions")}><Icon.more /></button>
@@ -265,14 +310,16 @@ function TaskRow({ task, all, isCurrent, collapsed, onCollapse, onCreate, onTogg
     {kids.length > 0 && <button className="task-collapse" aria-expanded={!collapsed} aria-controls={`task-children-${task.id}`} onClick={onCollapse}>
       <span aria-hidden="true">{collapsed ? "▸" : "▾"}</span> {kids.filter((t) => t.done).length}/{kids.length} subtasks
     </button>}
-    {picker && <TaskPopover anchor={{ emoji: emojiRef, color: colorRef, eta: etaRef, actions: actionsRef }[picker]} label={`${picker === "actions" ? "Task actions" : `Choose ${picker}`} for ${title}`} onClose={close}>
+    {picker && <TaskPopover anchor={{ emoji: emojiRef, color: colorRef, eta: etaRef, actions: actionsRef, list: actionsRef }[picker]} label={`${picker === "actions" ? "Task actions" : `Choose ${picker}`} for ${title}`} onClose={close}>
       {picker === "emoji" && <><div className="tasks-emojis">{TASK_ICONS.map((icon) => <button key={icon} aria-label={`Use ${icon.replace(/-/g, " ")} icon`} aria-pressed={glyphFor(task.emoji) === icon} onClick={() => { updateTask(task.id, { emoji: icon }); close(); emojiRef.current?.focus(); }}><Glyph name={icon} size={18} /></button>)}</div><button className="tasks-menu-item" onClick={() => { updateTask(task.id, { emoji: undefined }); close(); emojiRef.current?.focus(); }}>Remove icon</button></>}
       {picker === "color" && <><span className="tasks-popover-label">Colour tag</span><div className="tasks-colors">{TASK_COLORS.map((color, i) => <button key={color} style={{ background: color }} aria-label={`Use ${COLOR_NAMES[i]} colour tag`} aria-pressed={task.color === color} onClick={() => { updateTask(task.id, { color }); close(); colorRef.current?.focus(); }}>{task.color === color && <Icon.check />}</button>)}</div><button className="tasks-menu-item" onClick={() => { updateTask(task.id, { color: undefined }); close(); colorRef.current?.focus(); }}>Remove colour</button></>}
       {picker === "eta" && <EtaPicker task={task} all={all} busy={allowanceBusy} onClose={() => { close(); etaRef.current?.focus(); }} />}
+      {picker === "list" && <ListPicker task={task} all={all} onPick={name => { const list = moveToList(task.id, name); act(() => onMoved(list)); }} />}
       {picker === "actions" && <div className="tasks-actions">
         <button className="tasks-menu-item" disabled={task.done} onClick={() => act(pick)}>{picked ? "Clear focus selection" : "Focus on this"}</button>
         <button className="tasks-menu-item" onClick={() => act(() => onCreate(addSubtask(task.id)))}><Icon.plus />Add subtask</button>
         <button className="tasks-menu-item" onClick={() => act(() => duplicateTask(task.id))}><Icon.copy />Duplicate</button>
+        {!task.parentId && <button className="tasks-menu-item" onClick={() => setPicker("list")}><Icon.tasks />{task.list ? "Change list" : "Move to a list"}</button>}
         <button className="tasks-menu-item" disabled={index === 0} onClick={() => act(() => move(-1))}><Icon.up />Move up</button>
         <button className="tasks-menu-item" disabled={index === siblings.length - 1} onClick={() => act(() => move(1))}><Icon.down />Move down</button>
         <button className="tasks-menu-item task-delete" onClick={() => act(() => onDelete(task.id))}><Icon.trash />Delete</button>
@@ -389,8 +436,27 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
     document.addEventListener("keydown", escape, true);
     dragCleanup.current = cleanup;
   };
-  const tops = openFirst(topLevel(all));
-  const visible = tops.flatMap((parent) => [parent, ...(collapsed.has(parent.id) ? [] : openFirst(childrenOf(all, parent.id)))]);
+  const names = listNames(all);
+  const [picked, setPicked] = useState(lastList);
+  const list = picked !== undefined && names.includes(picked) ? picked : undefined;
+  // The row being typed in stays put even when its new title no longer matches the search. Another list lets go of it.
+  const [editingRow, setEditingRow] = useState<string | null>(null);
+  const showOnly = (next: string | undefined) => { lastList = next; setPicked(next); setEditingRow(null); };
+  const [query, setQuery] = useState<string | null>(null);
+  const searching = !!query?.trim();
+  const searchRef = useRef<HTMLInputElement>(null), searchToggle = useRef<HTMLButtonElement>(null);
+  const shown = useMemo(() => {
+    const ids = findTasks(all, query ?? "", list);
+    const held = all.find(t => t.id === editingRow);
+    if (held && query?.trim()) { ids.add(held.id); if (held.parentId) ids.add(held.parentId); }
+    return ids;
+  }, [all, query, list, editingRow]);
+  const closed = (id: string) => !searching && collapsed.has(id);
+  const kidsOf = (id: string) => openFirst(childrenOf(all, id).filter(t => shown.has(t.id)));
+  const tops = openFirst(topLevel(all).filter(t => shown.has(t.id)));
+  const visible = tops.flatMap((parent) => [parent, ...(closed(parent.id) ? [] : kidsOf(parent.id))]);
+  const holdRow = (e: SyntheticEvent) => setEditingRow((e.target as HTMLElement).dataset.taskTitle ?? null);
+  const endSearch = () => { setQuery(null); searchToggle.current?.focus(); };
   useLayoutEffect(() => {
     const focusId = focusTarget.current;
     if (!focusId) return;
@@ -398,6 +464,8 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
     input?.focus();
     focusTarget.current = null;
   }, [focusRequest]);
+  const created = (id?: string) => { setQuery(null); focusRow(id); };
+  const add = () => created(insertTaskAfter(undefined, list ? { list } : {}));
   const focusRow = (id?: string) => {
     if (!id) return;
     const task = tasks.get().find((t) => t.id === id);
@@ -420,25 +488,36 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
     toggleTaskGroup(id);
     if (before && !currentTask(tasks.get())) setBurst((n) => n + 1);
   };
-  const named = all.filter((t) => t.title.trim());
+  // The count follows the list being viewed. A search never changes it.
+  const inList = list === undefined ? null : findTasks(all, "", list);
+  const named = all.filter((t) => t.title.trim() && (!inList || inList.has(t.id)));
   const done = named.filter((t) => t.done).length;
+  const rowProps = { all, shown, showList: list === undefined, onDrag: drag, onCreate: created, onToggle: toggle, onDelete: remove,
+    onMoved: (next: string | undefined) => { if (list !== undefined && next !== list) addRef.current?.focus(); },
+    onNavigate: (id: string, dir: -1 | 1) => { const i = visible.findIndex((t) => t.id === id); focusRow(visible[i + dir]?.id); } };
   return <aside ref={panelRef} className="panel tasks-panel" aria-label="Tasks" onKeyDown={(e) => {
     if (e.key !== "Escape" && (e.target as HTMLElement).closest("input:not([type=checkbox]):not([type=range]), textarea, [contenteditable], [role=dialog]")) e.stopPropagation();
   }}>
     <div className="panel-head">
       <span className="badge"><Icon.tasks /></span><h2>Tasks</h2>
       {named.length > 0 && <span className="tasks-count" aria-label={`${done} of ${named.length} tasks completed`} aria-live="polite">{done}/{named.length}</span>}
+      {(all.length > 0 || query !== null) && <button ref={searchToggle} className="iconbtn tasks-search-toggle" aria-label="Search tasks" title="Search tasks" aria-expanded={query !== null} onClick={() => query === null ? setQuery("") : endSearch()}><Icon.search /></button>}
       <button className="iconbtn tasks-close" onClick={onClose} aria-label="Close tasks · Escape"><Icon.close /></button>
     </div>
-    <div className="panel-body tasks-body">
-      {tops.length ? <ul className="tasks-list">{tops.map((task) => <li className="task-group" key={task.id}>
-        <ul className="tasks-list"><TaskRow onDrag={drag} dragTarget={dragTarget === task.id} task={task} all={all} isCurrent={active?.id === task.id} collapsed={collapsed.has(task.id)} onCollapse={() => setCollapsed((prev) => { const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; })} onCreate={focusRow} onToggle={toggle} onDelete={remove} onNavigate={(id, dir) => { const i = visible.findIndex((t) => t.id === id); focusRow(visible[i + dir]?.id); }} /></ul>
-        <ul id={`task-children-${task.id}`} className="tasks-list tasks-children" hidden={collapsed.has(task.id)}>{openFirst(childrenOf(all, task.id)).map((child) => <TaskRow onDrag={drag} dragTarget={dragTarget === child.id} key={child.id} task={child} all={all} isCurrent={active?.id === child.id} collapsed={false} onCollapse={() => {}} onCreate={focusRow} onToggle={toggle} onDelete={remove} onNavigate={(id, dir) => { const i = visible.findIndex((t) => t.id === id); focusRow(visible[i + dir]?.id); }} />)}</ul>
-      </li>)}</ul> : <div className="tasks-empty"><button className="task-placeholder" onClick={() => focusRow(insertTaskAfter())}><span className="task-placeholder-check" aria-hidden="true" /><span>Type your priority</span><Icon.plus /></button><p className="tasks-empty-hint">One clear next thing beats a long list.</p></div>}
+    {query !== null && <div className="tasks-search"><input ref={searchRef} className="input" type="search" autoFocus aria-label="Search tasks" placeholder={list ? `Search ${list}` : "Search tasks"} value={query} onChange={e => { setEditingRow(null); setQuery(e.target.value); }}
+      onKeyDown={e => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (query) setQuery(""); else endSearch(); } }} />
+      <span className="sr-only" role="status">{searching ? `${visible.length} ${visible.length === 1 ? "task" : "tasks"} found` : ""}</span></div>}
+    {names.length > 0 && <ListFilter all={all} names={names} list={list} onList={showOnly} />}
+    <div className="panel-body tasks-body" onFocus={holdRow} onInput={holdRow}>
+      {searching && !tops.length ? <p className="tasks-none">No tasks match “{query!.trim()}”{list ? ` in ${list}` : ""}.</p> : tops.length ? <ul className="tasks-list">{tops.map((task) => <li className="task-group" key={task.id}>
+        <ul className="tasks-list"><TaskRow {...rowProps} dragTarget={dragTarget === task.id} task={task} isCurrent={active?.id === task.id} collapsed={closed(task.id)} onCollapse={() => setCollapsed((prev) => { const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; })} /></ul>
+        <ul id={`task-children-${task.id}`} className="tasks-list tasks-children" hidden={closed(task.id)}>{kidsOf(task.id).map((child) => <TaskRow {...rowProps} dragTarget={dragTarget === child.id} key={child.id} task={child} isCurrent={active?.id === child.id} collapsed={false} onCollapse={() => {}} />)}</ul>
+      </li>)}</ul> : <div className="tasks-empty"><button className="task-placeholder" onClick={add}><span className="task-placeholder-check" aria-hidden="true" /><span>Type your priority</span><Icon.plus /></button><p className="tasks-empty-hint">One clear next thing beats a long list.</p></div>}
     </div>
     <footer className="tasks-footer">
-      <div className="tasks-footer-actions"><button ref={addRef} className="tasks-add" hidden={!tops.length} onClick={() => focusRow(insertTaskAfter())}><Icon.plus />Add task</button>{done > 0 && <button className="tasks-clear" onClick={() => { showDeleteUndo("Completed tasks cleared.", clearDone()); addRef.current?.focus(); }}>Clear completed</button>}</div>
-      <TaskSummary all={all} />
+      <div className="tasks-footer-actions"><button ref={addRef} className="tasks-add" hidden={!tops.length && !searching} onClick={add}><Icon.plus />Add task</button>{done > 0 && !searching && <button className="tasks-clear" title={list && `Clears completed tasks in ${list} only`} onClick={() => { showDeleteUndo("Completed tasks cleared.", clearDone(list)); addRef.current?.focus(); }}>Clear completed</button>}</div>
+      {/* The finish estimate is for everything still open, so it steps aside while only part of that shows. */}
+      {list === undefined && !searching && <TaskSummary all={all} />}
     </footer>
     <Confetti burst={burst} />
   </aside>;
