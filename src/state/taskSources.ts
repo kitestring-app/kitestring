@@ -16,10 +16,11 @@ export function importTasks(app: TaskSource["app"], found: readonly Found[]) {
   for (const { id, title } of notImported(app, found, tasks.get())) addTask({ title, source: { app, id } });
 }
 
-type Finished = { task: string; source: TaskSource };
+/** `key` stays the same on every try, so Todoist can tell a repeat from a second tick of a repeating task. */
+type Finished = { task: string; source: TaskSource; key: string };
 /** Ticks the other app has not heard of yet. Kept apart from the list, and saved on this device only, so clearing finished tasks or quitting does not lose one. */
 export const finishedElsewhere = createStore<Finished[]>("taskSourcesDone", [], value => Array.isArray(value)
-  ? value.filter((row): row is Finished => typeof row?.task === "string" && isTaskSource(row.source)) : []);
+  ? value.filter((row): row is Finished => typeof row?.task === "string" && typeof row.key === "string" && isTaskSource(row.source)) : []);
 
 const SETTLE = 10_000; // Time to take back a wrong tick before the other app hears of it.
 const RETRY = 5 * 60_000;
@@ -35,8 +36,10 @@ export async function connectTaskSources() {
   const later = (ms: number) => { timer ??= setTimeout(() => { timer = undefined; void send(); }, ms); };
   const heard = (task: string) => finishedElsewhere.set(all => all.filter(row => row.task !== task));
   const notice = () => {
+    const open = new Set(tasks.get().filter(t => !t.done).map(t => t.id));
+    if (finishedElsewhere.get().some(row => open.has(row.task))) finishedElsewhere.set(all => all.filter(row => !open.has(row.task))); // Unticked again.
     const waiting = new Set(finishedElsewhere.get().map(row => row.task));
-    const fresh = tasks.get().flatMap(t => t.done && t.source && !t.source.sent && !waiting.has(t.id) ? [{ task: t.id, source: t.source }] : []);
+    const fresh = tasks.get().flatMap(t => t.done && t.source && !t.source.sent && !waiting.has(t.id) ? [{ task: t.id, source: t.source, key: crypto.randomUUID() }] : []);
     if (!fresh.length) return;
     finishedElsewhere.set(all => [...all, ...fresh]);
     if (!sending) { clearTimeout(timer); timer = undefined; later(SETTLE); }
@@ -44,10 +47,10 @@ export async function connectTaskSources() {
   async function send() {
     sending = true;
     let failed = false;
-    for (const { task, source } of finishedElsewhere.get()) {
-      const now = tasks.get().find(t => t.id === task);
-      if (now && (!now.done || now.source?.sent)) { heard(task); continue; }
-      const result = await bridge!.connectionAction!(source.app === "todoist" ? "todoist-done" : "reminders-done", source.id).catch(() => null);
+    for (const { task, source, key } of finishedElsewhere.get()) {
+      if (!finishedElsewhere.get().some(row => row.key === key)) continue; // Unticked while the others were on their way.
+      if (tasks.get().find(t => t.id === task)?.source?.sent) { heard(task); continue; }
+      const result = await (source.app === "todoist" ? bridge!.connectionAction!("todoist-done", `${key} ${source.id}`) : bridge!.connectionAction!("reminders-done", source.id)).catch(() => null);
       if (!result?.state) { failed = true; continue; }
       if (result.state === "sent") tasks.set(all => all.map(t => t.id === task && t.source ? { ...t, source: { ...t.source, sent: true as const } } : t));
       heard(task);

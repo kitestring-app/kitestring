@@ -4,6 +4,7 @@ vi.mock("../audio/startChime", () => ({ playStartChime: vi.fn(), shouldStartChim
 vi.mock("../audio/companion", () => ({ armCompanionWithSpeech: vi.fn(), cancelCompanionSpeech: vi.fn(), companionAvailable: vi.fn().mockResolvedValue(false), companionKnownUp: vi.fn(() => false), disarmCompanion: vi.fn() }));
 
 const act = vi.fn();
+const sentIds = () => act.mock.calls.map(([name, value]) => { expect(name).toBe("todoist-done"); return value.split(" ")[1]; });
 beforeEach(() => {
   vi.stubGlobal("BroadcastChannel", undefined); vi.stubGlobal("navigator", {});
   vi.resetModules(); vi.useFakeTimers(); act.mockReset().mockResolvedValue({ ok: true, state: "sent" });
@@ -36,7 +37,7 @@ it("ticks a finished task off there after ten seconds, once", async () => {
   await vi.advanceTimersByTimeAsync(9_000);
   expect(act).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(2_000);
-  expect(act.mock.calls).toEqual([["todoist-done", "1"]]);
+  expect(sentIds()).toEqual(["1"]);
   s.updateTask(s.id("Call"), { title: "Call home" });
   await vi.advanceTimersByTimeAsync(60_000);
   expect(act).toHaveBeenCalledTimes(1);
@@ -49,8 +50,9 @@ it("forgives a wrong tick, but still sends one that was cleared away", async () 
   await vi.advanceTimersByTimeAsync(3_000);
   s.toggleTask(s.id("Essay"));
   s.clearDone();
+  s.deleteTask(s.id("Essay")); // Open again when it went.
   await vi.advanceTimersByTimeAsync(11_000);
-  expect(act.mock.calls).toEqual([["todoist-done", "2"]]);
+  expect(sentIds()).toEqual(["2"]);
 });
 
 it("tries again later when the other app cannot be reached", async () => {
@@ -60,6 +62,7 @@ it("tries again later when the other app cannot be reached", async () => {
   await vi.advanceTimersByTimeAsync(11_000);
   await vi.advanceTimersByTimeAsync(5 * 60_000);
   expect(act).toHaveBeenCalledTimes(2);
+  expect(act.mock.calls[1], "the same key, so Todoist does not skip a turn").toEqual(act.mock.calls[0]);
   expect(s.tasks.get()[0].source).toEqual({ app: "todoist", id: "1", sent: true });
 });
 
@@ -81,6 +84,6 @@ it("remembers an unsent tick after the task is cleared and the app restarts", as
   await t.timerHydrationReady; t.startTicker();
   await sources.connectTaskSources();
   await vi.advanceTimersByTimeAsync(11_000);
-  expect(act.mock.calls).toEqual([["todoist-done", "1"]]);
+  expect(sentIds()).toEqual(["1"]);
   expect(sources.finishedElsewhere.get()).toEqual([]);
 });
