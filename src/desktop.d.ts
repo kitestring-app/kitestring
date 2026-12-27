@@ -131,8 +131,8 @@ declare global {
       onFloatTimer?: (callback: (open: boolean) => void) => () => void;
       windowEvent?: (action: "minimise" | "floating" | "restore" | "full") => void;
       showMain?: () => void;
-      /** Top-of-screen island only: asks the main process to fit the window to the pill. */
-      resizeIsland?: (width: number, height: number) => void;
+      /** Top-of-screen island only: asks the main process to fit the window to the pill. `rest` is the size it has with nothing opened by hover. */
+      resizeIsland?: (width: number, height: number, rest?: { width: number; height: number }) => void;
       /** Top-of-screen island only: which way the parked pill opens, so its player stays on screen. */
       onIslandSide?: (callback: (side: { up: boolean; align: "left" | "center" | "right" }) => void) => () => void;
       /** Top-of-screen island only: reports a drag of the pill in screen points, so the main process moves the window. */

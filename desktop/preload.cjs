@@ -36,7 +36,8 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   showMain: () => ipcRenderer.send('desktop:show-main'),
   onIslandSide: (callback) => subscribe('desktop:island-side', callback),
   dragIsland: (phase, x, y) => { if (['start', 'move', 'end'].includes(phase) && Number.isFinite(x) && Number.isFinite(y)) ipcRenderer.send('desktop:island-drag', { phase, x, y }); },
-  resizeIsland: (width, height) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height) }); },
+  resizeIsland: (width, height, rest) => { if (Number.isFinite(width) && Number.isFinite(height)) ipcRenderer.send('desktop:island-size', { width: Math.ceil(width), height: Math.ceil(height),
+    ...(Number.isFinite(rest?.width) && Number.isFinite(rest?.height) ? { rest: { width: Math.ceil(rest.width), height: Math.ceil(rest.height) } } : {}) }); },
   timerControl: (action) => { if (validTimerCommand(action) || action === 'endSession') return ipcRenderer.invoke('desktop:timer-control', action); return Promise.resolve({ ok: false, reason: 'invalid-command' }); },
 } : {
   platform: process.platform,

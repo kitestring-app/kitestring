@@ -37,7 +37,7 @@ function applicationMenu({ command, showWindow, closeWindow, toggleTimer, floati
     ] },
     { label: 'Window', role: 'windowMenu', submenu: [
       { role: 'minimize', accelerator: 'Command+M' }, { role: 'zoom' },
-      { label: 'Close', accelerator: 'Command+W', click: closeWindow }, { type: 'separator' },
+      { label: 'Close', accelerator: 'Command+W', click: (_item, focused) => closeWindow(focused) }, { type: 'separator' },
       { role: 'front' }, { label: 'Show Kitestring', click: showWindow },
     ] },
     { role: 'help', submenu: [

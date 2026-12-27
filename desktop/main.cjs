@@ -1,5 +1,5 @@
 const { createTimerCommands, validTimerCommand } = require('./timer-commands.cjs');
-const { app, globalShortcut, BrowserWindow, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray, Notification, powerSaveBlocker, powerMonitor, safeStorage, nativeTheme } = require('electron');
+const { app, dialog, globalShortcut, BrowserWindow, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray, Notification, powerSaveBlocker, powerMonitor, safeStorage, nativeTheme } = require('electron');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { createCloud, registerCloud } = require('./cloud.cjs');
@@ -23,6 +23,8 @@ const { createAttentionLog } = require('./attention-log.cjs');
 const { attachFullscreen } = require('./fullscreen.cjs');
 const { createShowWorkspaces } = require('./show-workspaces.cjs');
 const { createControl, validCommand: validControlCommand, validSession, validControlResult, validCliResult } = require('./control.cjs');
+const { createWindowState, MIN_SIZE } = require('./window-state.cjs');
+const { createCrashGuard, createUpdateWatch } = require('./recovery.cjs');
 const { createWindowEvents, registerWindowEvents } = require('./window-events.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: {
@@ -39,6 +41,10 @@ let tray;
 let trayVisibilityVersion = 0;
 let quitting = false;
 let startHidden = app.commandLine.hasSwitch('background');
+let windowState;
+let updateWatch;
+const crashGuard = createCrashGuard({ now: () => performance.now() });
+let floatedForAttention = false;
 let attention = initialAttention();
 let releaseTimer;
 let bounceId = null;
@@ -133,8 +139,11 @@ function changeAttention(type, kind) {
       const requestedAttention = attention;
       // Panels must not wait for the ordinary dashboard to leave its own Space.
       banners?.start(kind, display.id, { allDisplays: true });
+      // Someone working in Kitestring already has the reminder in front of them, full screen or not: move nothing.
       moveMainToDisplay(window, display, () => {
         if (window !== requestedWindow || attention !== requestedAttention || window.isDestroyed()) return;
+        if (window.isFullScreen()) return;
+        floatedForAttention = true;
         window.setAlwaysOnTop(true, 'floating');
         window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
         // Bring the reminder in front without taking the keyboard: typing keeps going to the app in use.
@@ -142,8 +151,9 @@ function changeAttention(type, kind) {
         if (!window.isVisible()) window.showInactive();
         window.moveTop();
         bounceId = app.dock?.bounce('critical') ?? null;
-      });
-    } else {
+      }, { stay: window.isFocused() || (!window.isFullScreen() && onDisplay(window, display)) });
+    } else if (floatedForAttention) {
+      floatedForAttention = false;
       window.setAlwaysOnTop(false);
       window.setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true });
     }
@@ -155,8 +165,17 @@ function scheduleRelease(now) {
   releaseTimer = setTimeout(() => changeAttention('timeout'), Math.max(1, Math.ceil(attention.releaseAt - now)));
   releaseTimer.unref?.();
 }
+const onDisplay = (target, display) => screen.getDisplayMatching(target.getBounds())?.id === display.id;
+/** The app on disk was replaced while this copy ran. Start the new one, but never in the middle of a block or a song. */
+function restartIntoUpdate() {
+  if (quitting || smokeTest || timerMenuState.running || timerMenuState.hasProgress || timerMenuState.ringing || islandAudio?.playing || !updateWatch?.replaced()) return false;
+  app.relaunch({ args: process.argv.slice(1).filter(arg => arg !== '--background') });
+  app.quit();
+  return true;
+}
 function showWindow() {
-  if (!window || window.isDestroyed()) return;
+  if (restartIntoUpdate()) return;
+  if (!window || window.isDestroyed()) { if (floatingControls && !quitting) createWindow(); return; }
   fullscreen?.cancelHide();
   showWorkspaces.join(window);
   if (window.isMinimized()) window.restore();
@@ -167,10 +186,11 @@ function showWindow() {
   app.focus({ steal: true });
 }
 
-function createWindow() {
+/** `reveal`: how the window appears once ready. 'front' takes the keyboard, 'behind' shows without it, 'hidden' waits. */
+function createWindow(reveal = 'front') {
   if (quitting || (window && !window.isDestroyed())) return;
   window = new BrowserWindow({
-    title: 'Kitestring', width: 1280, height: 820, minWidth: 720, minHeight: 540,
+    title: 'Kitestring', ...windowState.bounds(), ...MIN_SIZE,
     show: false, backgroundColor: '#14121c',
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : {}),
     webPreferences: {
@@ -181,13 +201,17 @@ function createWindow() {
   });
   const createdWindow = window;
   fullscreen = attachFullscreen(createdWindow);
+  windowState.track(createdWindow);
   window.on('close', (event) => {
     if (smokeTest) console.log('Smoke window close event; quitting:', quitting);
+    windowState.save();
     if (!quitting) { event.preventDefault(); fullscreen.hideSafely(() => { if (!createdWindow.isDestroyed()) createdWindow.hide(); }); }
   });
   window.on('hide', () => changeAttention('hide'));
   // The top-of-screen pill steps aside while this window is the one in front: it already shows the same pill.
   window.on('focus', () => island?.setCovered(true));
+  // Working in the window settles it, even when it already had the focus and so sends no focus event.
+  window.webContents.on('before-mouse-event', (_event, mouse) => { if (mouse?.type === 'mouseDown') island?.setCovered(true, { sure: true }); });
   for (const name of ['blur', 'hide', 'minimize', 'closed']) window.on(name, () => island?.setCovered(false));
   window.on('closed', () => { if (window !== createdWindow) return; if (smokeTest) console.log('Smoke window closed'); changeAttention('release'); window = null; });
   if (smokeTest) window.webContents.on('destroyed', () => console.log('Smoke web contents destroyed'));
@@ -198,8 +222,12 @@ function createWindow() {
     setControlSession(null);
     floating?.close(); parking?.close();
     changeAttention('release');
+    // Come back the way it was: a crash behind other work must not throw a window in front of it.
+    const next = !createdWindow.isVisible() ? 'hidden' : createdWindow.isFocused() ? 'front' : 'behind';
+    windowState.save();
     createdWindow.destroy();
-    if (!quitting) createWindow();
+    if (quitting) return;
+    if (crashGuard.retry()) createWindow(next); else askAfterCrashes();
   });
   window.webContents.on('did-start-navigation', (event, url, inPlace, isMainFrame) => {
     // A navigation away from the app is cancelled below and the page stays, so its session stays too.
@@ -218,14 +246,25 @@ function createWindow() {
   });
   window.once('ready-to-show', () => {
     if (window !== createdWindow) return;
-    if (!smokeTest && !startHidden) showWindow();
+    if (!smokeTest && !startHidden) {
+      if (reveal === 'front') showWindow();
+      else if (reveal === 'behind') createdWindow.showInactive();
+    }
     startHidden = false;
   });
   void window.loadURL(`${APP_ORIGIN}/`).catch(() => {
     if (window !== createdWindow || createdWindow.isDestroyed()) return;
     console.error('Unable to load the packaged web app');
+    if (!smokeTest) dialog.showErrorBox('Kitestring could not open', 'Some of its files are missing or damaged. Install Kitestring again. Your tasks and history are kept.');
     app.quit();
   });
+}
+function askAfterCrashes() {
+  dialog.showMessageBox({ type: 'error', message: 'Kitestring keeps closing', buttons: ['Try Again', 'Quit'], defaultId: 0, cancelId: 0,
+    detail: 'Its window stopped working several times in a row. Your tasks and history are saved on this Mac.' }).then(({ response }) => {
+    crashGuard.reset();
+    if (response === 1) app.quit(); else createWindow();
+  }).catch(() => createWindow());
 }
 function createTray() {
   const image = nativeImage.createFromPath(path.join(__dirname, 'build', 'trayTemplate.png'));
@@ -276,7 +315,11 @@ function menuCommand(command, origin) {
 }
 function rebuildApplicationMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(applicationMenu({
-    command: menuCommand, showWindow, closeWindow: () => { if (window && !window.isDestroyed()) window.close(); },
+    command: menuCommand, showWindow, closeWindow: focused => {
+      // Cmd+W belongs to the window in use. The floating timer has no close menu of its own.
+      if (focused && floating?.owns(focused)) floatingControls.change({ floatingTimer: false });
+      else if (window && !window.isDestroyed()) window.close();
+    },
     toggleTimer: origin => menuCommand('toggle', origin), timerState: timerMenuState, globalStopRegistered, floatingControls, park: () => parking?.open(),
     openGitHub: () => { void shell.openExternal('https://github.com/kitestring-app/kitestring').catch(() => console.error('Unable to open GitHub')); },
   })));
@@ -326,17 +369,27 @@ function rebuildTrayMenu() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', showWindow);
+  // `kitestring open` starts the app with --background; asked twice, it still should not bring a window forward.
+  app.on('second-instance', (_event, argv) => {
+    if (argv?.includes('--background')) return;
+    // Opened again while a quiet start is still loading: the person wants to see it after all.
+    startHidden = false;
+    showWindow();
+  });
   app.on('before-quit', (event) => {
-    quitting = true; changeAttention('release');
+    quitting = true; changeAttention('release'); windowState?.save();
     floating?.close(); island?.dispose(); parking?.dispose(); native?.releasePower();
     quitGuard.beforeQuit(event);
   });
   app.on('will-quit', () => { clearTimeout(soundWindowTimer); if (globalStopRegistered) globalShortcut.unregister('Command+.'); parking?.dispose(); hotkeys?.dispose(); native?.dispose(); void control?.close(); });
-  app.on('activate', () => { if (startHidden) return; if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; if (window && !window.isDestroyed()) showWindow(); else if (floatingControls && !quitting) createWindow(); });
+  app.on('activate', () => { if (startHidden) return; if (window && !window.isDestroyed()) window.webContents.send('desktop:lifecycle', 'activate'); if (parking?.snapshot().capture) return; showWindow(); });
   app.on('window-all-closed', () => { /* The tray or Dock keeps the app reachable. */ });
   app.whenReady().then(async () => {
     app.setName('Kitestring');
+    // Started by macOS at login: be there in the menu bar and Dock without a window in the way.
+    if (app.getLoginItemSettings().wasOpenedAtLogin === true) startHidden = true;
+    windowState = createWindowState({ file: path.join(app.getPath('userData'), 'window.json'), screen, isTransitioning: () => fullscreen?.isTransitioning() === true });
+    if (app.isPackaged) updateWatch = createUpdateWatch({ file: path.join(process.resourcesPath, 'app.asar'), fs: require('original-fs') });
     const dns = createDns({ app, userData: app.getPath('userData') });
     await dns.apply();
     registerDns(ipcMain, trustedSender, dns);
@@ -371,7 +424,7 @@ if (!app.requestSingleInstanceLock()) {
         showWindow();
         app.focus({ steal: true });
         window.moveTop();
-      });
+      }, { stay: onDisplay(window, display) });
     }, onAction: async action => {
       if (attention.releaseAt === null) return true; // A preview never controls the timer.
       if (!attentionSegment) return false; // Native alarms may beat renderer settlement.
@@ -397,7 +450,7 @@ if (!app.requestSingleInstanceLock()) {
         floatingControls?.opened(open);
         if (window && !window.isDestroyed()) window.webContents.send('desktop:floating-state', open);
       } });
-    island = createIsland({ BrowserWindow, screen, smokeTest, stateFile: path.join(app.getPath('userData'), 'island.json') });
+    island = createIsland({ BrowserWindow, screen, smokeTest, isHidden: () => app.isHidden?.() === true, stateFile: path.join(app.getPath('userData'), 'island.json') });
     island.setCovered(!!window && !window.isDestroyed() && window.isFocused());
     // Belt and braces for the pill: whatever window events were missed, leaving the app always uncovers it.
     app.on('did-resign-active', () => island?.setCovered(false));
@@ -471,7 +524,7 @@ if (!app.requestSingleInstanceLock()) {
       if (typeof enabled !== 'boolean' || !(trustedSender(event) || (enabled === false && floating.trusted(event)))) return false;
       return floatingControls.change({ floatingTimer: enabled });
     });
-    ipcMain.on('desktop:show-main', (event) => { if (remotes.trusted(event)) { showWindow(); app.focus({ steal: true }); window.moveTop(); } });
+    ipcMain.on('desktop:show-main', (event) => { if (remotes.trusted(event)) { showWindow(); app.focus({ steal: true }); window.moveTop(); island.setCovered(true, { sure: true }); } });
     ipcMain.handle('desktop:timer-control', (event, action) => {
       if (!remotes.trusted(event) || !(validTimerCommand(action) || action === 'endSession')) return { ok: false, reason: 'invalid-command' };
       return menuCommand(action);
