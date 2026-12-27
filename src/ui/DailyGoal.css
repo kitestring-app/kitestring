@@ -1,0 +1,5 @@
+.daily-goal { display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 0; color: var(--on-bg-dim, var(--on-bg)); font-size: 14px; font-variant-numeric: tabular-nums; }
+.daily-goal svg { width: 24px; height: 24px; flex: none; transform: rotate(-90deg); fill: none; stroke: currentColor; stroke-width: 3; }
+.daily-goal circle { opacity: .28; }
+.daily-goal .daily-goal-done { opacity: 1; }
+.daily-goal .daily-goal-done[stroke-dasharray^="0 "] { display: none; }
