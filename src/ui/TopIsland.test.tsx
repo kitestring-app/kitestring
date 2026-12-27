@@ -5,6 +5,7 @@ const hooks = vi.hoisted(() => ({ audio: { volume: 0.7, muted: false, playing: t
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
   useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(), useEffect: () => {}, useLayoutEffect: () => {}, useRef: (current: unknown) => ({ current }), useState: () => [hooks.audio, vi.fn()] }));
 vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: {} }));
+vi.mock("../audio/customAlert", () => ({ customAlertSamples: () => null }));
 vi.mock("../lib/store", () => ({ useStore: (_s: unknown, select?: (v: unknown) => unknown) => select ? select({ timer: { mode: "pomodoro" }, extras: { reduceMotion: false } }) : undefined }));
 vi.mock("../state/tasks", () => ({ tasks: {}, currentTask: () => ({ title: "Write the report" }) }));
 vi.mock("../state/settings", () => ({ settings: {} }));

@@ -14,6 +14,9 @@ function queueAlarm<T>(request: () => Promise<T>): Promise<T> {
   return result;
 }
 
+/** The local companion only has the bundled files, so your own sound rings as Signature there. */
+const bundled = (sound: AlertSound): AlertSound => sound === "custom" ? "signature" : sound;
+
 const isLocal = () => typeof location !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 
 /** True once we've confirmed the companion answers on this origin. Cached; re-checked after failures. */
@@ -41,7 +44,7 @@ export async function armCompanionWithSpeech(at: number, kind: AlertKind, volume
   const version = ++alarmVersion;
   if (!(await companionAvailable()) || version !== alarmVersion) return false;
   try {
-    const r = await queueAlarm(() => version === alarmVersion ? fetch("/api/alarm", { method: "POST", headers: HEADERS, body: JSON.stringify({ at, kind, volume, speak, alertSound, ...custom }) }) : Promise.resolve(null));
+    const r = await queueAlarm(() => version === alarmVersion ? fetch("/api/alarm", { method: "POST", headers: HEADERS, body: JSON.stringify({ at, kind, volume, speak, alertSound: bundled(alertSound), ...custom }) }) : Promise.resolve(null));
     if (!r) return false;
     if (!r.ok) throw new Error(String(r.status));
     return true;
@@ -73,6 +76,6 @@ export async function disarmCompanion(): Promise<void> {
 export async function testCompanion(kind: AlertKind, volume: number, alertSound: AlertSound = "signature", text?: string): Promise<boolean> {
   if (typeof window !== "undefined" && window.desktop?.armAlarm) return false;
   if (!(await companionAvailable())) return false;
-  const r = await fetch("/api/test", { method: "POST", headers: HEADERS, body: JSON.stringify({ kind, volume, alertSound, ...(text ? { text } : {}) }) }).catch(() => null);
+  const r = await fetch("/api/test", { method: "POST", headers: HEADERS, body: JSON.stringify({ kind, volume, alertSound: bundled(alertSound), ...(text ? { text } : {}) }) }).catch(() => null);
   return !!r?.ok;
 }

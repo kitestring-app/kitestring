@@ -1,4 +1,5 @@
 import { connectFloatingSettings } from "./ui/floatingDesktop";
+import { connectCustomAlert } from "./audio/customAlert";
 import { connectGlobalHotkeys } from "./state/globalHotkeys";
 import { connectControl, connectPixelSync } from "./state/control";
 import { StrictMode } from "react";
@@ -27,6 +28,7 @@ const topIsland = mini && new URLSearchParams(location.search).get("island") ===
 if (mini) startTicker({ follower: true });
 else {
   void connectFloatingSettings();
+  void connectCustomAlert();
   void connectGlobalHotkeys();
   void connectControl();
   void connectPixelSync();

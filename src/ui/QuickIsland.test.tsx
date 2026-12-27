@@ -8,6 +8,7 @@ vi.mock("./islandGrowth", () => ({ useSteadyIsland: () => {} }));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useRef: (current: unknown) => ({ current }) }));
 vi.mock("../state/timer", () => ({ useTimerView: () => view, timerActions: actions }));
 vi.mock("../audio/floatingControls", () => ({ audioRemote: { get: () => store.audio }, audioCommand: command }));
+vi.mock("../audio/customAlert", () => ({ customAlertSamples: () => null }));
 vi.mock("../lib/store", () => ({ useStore: (s: { get?: () => unknown }, select?: (v: unknown) => unknown) => s && "get" in s && !select ? s.get!() : select!({ dash: store.dash, timer: { mode: view.mode }, sounds: { master: 0.7 }, muted: false }) }));
 const task = vi.hoisted(() => ({ title: "" }));
 vi.mock("../state/tasks", () => ({ tasks: {}, currentTask: () => task.title ? { title: task.title } : undefined }));

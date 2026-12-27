@@ -13,6 +13,8 @@ import { useEffect, useState } from "react";
 import { companionAvailable, testCompanion } from "../../audio/companion";
 import { CHESS_PRESET_ID, matchPreset, PRESETS } from "../../state/presets";
 import { TallyPreview } from "../FocusView";
+import { CustomSoundRow, soundChoices, SOUND_LABEL } from "./CustomSoundRow";
+import { customAlert } from "../../audio/customAlert";
 import { IdleNudgeCard } from "./IdleNudgeCard";
 import { PixelSyncCard } from "./PixelSyncCard";
 import "./TimerTab.css";
@@ -35,7 +37,7 @@ function CompanionStatus({ volume, alertSound }: { volume: number; alertSound: A
     <p className="help" style={{ marginTop: 6 }}>
       {up ? (
         <>
-          macOS alerts are on: notifications and sound fire even if Chrome is closed.{" "}
+          macOS alerts are on: notifications and sound fire even if Chrome is closed.{alertSound === "custom" && " Your own sound rings as Signature here."}{" "}
           <button className="btn small" onClick={() => void testCompanion("break-over", volume, alertSound, customAlertText(t, "break-over") || undefined).then((ok) => setMsg(ok ? "Sent a test alert." : "Test failed."))}>Test macOS alert</button>{" "}
           {msg}
         </>
@@ -97,6 +99,7 @@ export function TimerTab() {
   const v = useTimerView();
   const nativeAlarms = typeof window !== "undefined" && !!window.desktop?.armAlarm;
   const t = useStore(settings, (s) => s.timer);
+  const ownSound = useStore(customAlert);
   const support = useStore(presetState);
   const review = useStore(parkingReview);
   const [presetMessage, setPresetMessage] = useState("");
@@ -282,12 +285,13 @@ export function TimerTab() {
           <div className="row" key={field} style={{ marginBottom: 10 }}>
             <label className="row"><span>{label}</span>
               <select className="input" aria-label={label} value={t[field]} onChange={e => set({ [field]: e.target.value as AlertSound })}>
-                {(["signature", "bell", "chime", "digital", "wood", "none"] as const).map(sound => <option key={sound} value={sound}>{sound[0].toUpperCase() + sound.slice(1)}</option>)}
+                {soundChoices(ownSound !== null || t[field] === "custom").map(sound => <option key={sound} value={sound}>{SOUND_LABEL[sound]}</option>)}
               </select>
             </label>
             <button className="btn small" aria-label={`Preview ${label.toLowerCase()}`} disabled={t[field] === "none"} onClick={() => previewChime(t[field], t.alertVolume, kind)}>Preview</button>
           </div>
         ))}
+        <CustomSoundRow />
         {t.focusDoneSound === "none" && t.breakOverSound === "none" && <p className="help" role="status">
           No sound will play when a segment ends.
           {window.desktop && <> macOS notifications follow System Settings &gt; Notifications &gt; Kitestring.</>}

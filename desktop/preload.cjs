@@ -100,6 +100,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
   onFloatTimer: (callback) => subscribe('desktop:floating-state', callback),
   windowEvent: (action) => { if (['minimise', 'floating', 'restore', 'full'].includes(action)) ipcRenderer.send('desktop:window-event', action); },
   armAlarm: (alarm) => ipcRenderer.invoke('desktop:arm-alarm', alarm),
+  setCustomAlert: (wav) => wav === null || (wav instanceof Uint8Array && wav.length <= 1024 * 1024) ? ipcRenderer.invoke('desktop:custom-alert', wav) : Promise.resolve(false),
   disarmAlarm: () => ipcRenderer.send('desktop:disarm-alarm'),
   speak: (input) => ipcRenderer.invoke('desktop:speak', input),
   cancelSpeech: () => ipcRenderer.send('desktop:cancel-speech'),

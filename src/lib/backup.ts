@@ -42,6 +42,7 @@ export const STORE_CLASS = {
   devicePreferences: { class: "device", section: "device" },
   floatingGlass: { class: "device", section: "device" },
   topIsland: { class: "device", section: "device" },
+  customAlert: { class: "internal", section: null },
   globalHotkeys: { class: "device", section: "device" },
   idleNudge: { class: "device", section: "device" },
   windowEvents: { class: "device", section: "device" },

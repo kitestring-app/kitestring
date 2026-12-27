@@ -12,7 +12,7 @@ it.each([false, true])("marks desktop=%s before React can paint", desktop => {
     "react/jsx-runtime": { jsx: vi.fn(), jsxs: vi.fn() },
     "./state/settings": { settings: { ready: pending }, localPreferencesReady: pending, calmFoundationReady: pending },
     "./state/timer": { startTicker: vi.fn() },
-    "./ui/floatingDesktop": { connectFloatingSettings: vi.fn() },
+    "./audio/customAlert": { connectCustomAlert() {} }, "./ui/floatingDesktop": { connectFloatingSettings: vi.fn() },
     "./state/globalHotkeys": { connectGlobalHotkeys: vi.fn() },
     "./state/idleNudgeRunner": { startIdleNudge: vi.fn() },
     "./state/stats": { stats: { ready: pending } },

@@ -5,6 +5,7 @@ const { execFile } = require('node:child_process');
 const { createCloud, registerCloud } = require('./cloud.cjs');
 const CLOUD_ORIGIN = 'https://kitestring.custom-pomodoro.workers.dev';
 const LEGACY_CLOUD_ORIGIN = 'https://custom-pomodoro.custom-pomodoro.workers.dev';
+const { createCustomAlert } = require('./custom-alert.cjs');
 const { createNativeServices } = require('./native-services.cjs');
 const { createParking } = require('./parking.cjs');
 const { createGlobalHotkeys, registerGlobalHotkeys } = require('./global-hotkeys.cjs');
@@ -456,10 +457,11 @@ if (!app.requestSingleInstanceLock()) {
       if (attention === requestedAttention) changeAttention('release');
       return true;
     } });
+    const customAlert = createCustomAlert({ file: path.join(app.getPath('userData'), 'custom-alert.wav') });
     native = createNativeServices({ Notification, powerSaveBlocker, execFile,
       stateFile: path.join(app.getPath('userData'), 'pending-alarm.json'),
       alertsDir: app.isPackaged ? path.join(process.resourcesPath, 'web', 'alerts') : path.join(__dirname, '..', 'public', 'alerts'),
-      attention: (kind) => changeAttention('attention', kind), showWindow,
+      attention: (kind) => changeAttention('attention', kind), showWindow, customAlert: customAlert.file,
       onRing: (alarm) => {
         if ((alarm.alertSound !== 'none' && alarm.volume > 0) || alarm.speak) updateTimerState({ ...timerMenuState, ringing: true, sounding: true });
       },
@@ -547,6 +549,7 @@ if (!app.requestSingleInstanceLock()) {
     const cloud = createCloud({ origin: CLOUD_ORIGIN, fallbackOrigin: LEGACY_CLOUD_ORIGIN, userData: app.getPath('userData'), safeStorage });
     registerCloud(ipcMain, trustedSender, cloud, () => shell.openExternal(CLOUD_ORIGIN + '/account/reset/').then(() => true).catch(() => false));
     ipcMain.handle('desktop:arm-alarm', (event, alarm) => trustedSender(event) ? native.arm(alarm) : false);
+    ipcMain.handle('desktop:custom-alert', (event, wav) => trustedSender(event) ? customAlert.set(wav) : false);
     ipcMain.on('desktop:disarm-alarm', (event) => { if (trustedSender(event)) { native.disarm(); updateTimerState({ ...timerMenuState, sounding: false }); } });
     ipcMain.on('desktop:cancel-speech', (event) => { if (trustedSender(event)) native.cancelSpeech(); });
     ipcMain.handle('desktop:speak', (event, input) => trustedSender(event) ? native.speak(input) : false);

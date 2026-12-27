@@ -30,7 +30,7 @@ function announcement(input) {
   if (input.text !== undefined) return validAlertText(input.text) ? input.text : null;
   return input.kind === 'focus-done' ? 'Focus session done. Time for a break.' : 'Break is over. Time to focus.';
 }
-function createNativeServices({ Notification, powerSaveBlocker, execFile, stateFile, alertsDir, attention, showWindow, onRing = () => {}, onStopSound = () => {},
+function createNativeServices({ Notification, powerSaveBlocker, execFile, stateFile, alertsDir, attention, showWindow, customAlert = () => null, onRing = () => {}, onStopSound = () => {},
   now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, writeJSON: write = writeJSON }) {
   let pending = null, timer = null, power = null, sound = null, speech = null, activeAnnouncement = null, version = 0;
   let suspended = false;
@@ -91,9 +91,12 @@ function createNativeServices({ Notification, powerSaveBlocker, execFile, stateF
     const afterSound = () => { if (token !== version) return; sound = null; if (a.speak) speak(a); };
     if (a.notify !== false) notify(a.kind, false, a.text, { title: a.title, body: a.body });
     if (a.attention !== false) attention(a.kind);
-    const file = alertFile(a.alertSound, a.kind);
+    // Your own sound falls back to Signature when its file is gone, so an alarm is never silent by accident.
+    const own = a.alertSound === 'custom' ? customAlert() : null;
+    const bundled = own ? null : alertFile(a.alertSound === 'custom' ? 'signature' : a.alertSound, a.kind);
+    const file = own ?? (bundled && path.join(alertsDir, bundled));
     if (file && a.volume > 0) {
-      try { sound = execFile('/usr/bin/afplay', ['-v', String(a.volume), path.join(alertsDir, file)], afterSound); }
+      try { sound = execFile('/usr/bin/afplay', ['-v', String(a.volume), file], afterSound); }
       catch { afterSound(); }
     } else afterSound();
   }
@@ -121,7 +124,7 @@ function createNativeServices({ Notification, powerSaveBlocker, execFile, stateF
   }
   function valid(input) {
     return input && typeof input === 'object' && Number.isFinite(input.at) && input.at >= now() - 60000 && input.at <= now() + 48 * 3600000 &&
-      kinds.includes(input.kind) && validAlertSound(input.alertSound) && Number.isFinite(input.volume) && typeof input.speak === 'boolean' &&
+      kinds.includes(input.kind) && (input.alertSound === 'custom' || validAlertSound(input.alertSound)) && Number.isFinite(input.volume) && typeof input.speak === 'boolean' &&
       (input.genericSpeech === undefined || typeof input.genericSpeech === 'boolean') &&
       validAlertText(input.text) && validAlertText(input.title) && validAlertText(input.body) && validSpokenLine(input.spoken) &&
       (input.notify === undefined || typeof input.notify === 'boolean') && (input.attention === undefined || typeof input.attention === 'boolean') &&

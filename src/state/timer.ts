@@ -9,6 +9,7 @@ import type { SessionContext } from "./recoveryPolicy";
 import { cleanThought } from "../lib/parked";
 import { useEffect, useState } from "react";
 import { canWriteClockStore, clearStoredProfile, registerClockAction, requestClockAction, CLOCK_OWNED_KEYS, executeClockAction, registerClockOwner, registerClockForwarder, refreshClockStores, createStore, flushReadyStores, registerPersistenceGroup, registerPersistenceOwner, uid, storeReady, storeSource, useStore } from "../lib/store";
+import { alertSpeechDelay, customAlert } from "../audio/customAlert";
 import { playTimerTick, cancelAllChimes, cancelChime, cancelEnd, releaseChime, scheduleChime, scheduleEnd, watchAudioClock } from "../audio/core";
 import { endWarningAt, endWarningLine } from "./endWarning";
 import type { AlertKind } from "../audio/alertSynth";
@@ -274,6 +275,7 @@ registerReviewOwner(() => canWriteClockStore("parkingReview"), choice => {
   void sharedTimerRequest({ kind: "review-control", expected: recoveryCommand(), reviewId: parkingReview.get().review?.id ?? null, choice }).catch(reportRequestError);
 });
 let armedKey = "";
+let customAlertRevision = 0;
 let speechTimer: (() => void) | null = null;
 let pageAnnouncement: SpeechSynthesisUtterance | null = null;
 const ticks = createTickScheduler((style, volume, delay, duration) => playTimerTick(style, volume, delay, duration));
@@ -308,7 +310,7 @@ function announce(kind: AlertKind, announcement?: DesktopAnnouncement) {
   cancelSpeech();
   const line = timerAnnouncement(T().display, announcement).line;
   if (!T().speak || (!line && companionKnownUp()) || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const delay = (kind === "focus-done" ? T().focusDoneSound : T().breakOverSound) === "none" ? 0 : kind === "focus-done" ? 6500 : 5500;
+  const delay = alertSpeechDelay(kind === "focus-done" ? T().focusDoneSound : T().breakOverSound, kind);
   speechTimer = boundaryAlert.defer(() => {
     speechTimer = null;
     const line = timerAnnouncement(T().display, announcement).line;
@@ -437,7 +439,7 @@ function syncAudio() {
   // The page owns timed auto-run speech; Hidden uses the companion's generic reminder.
   const companionSpeak = speak && (!autoRunEnabled() || T().display === "hidden");
   reminderStatus.set("");
-  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().mode}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText, window.desktop?.armAlarm ? currentTask(tasks.get())?.title ?? "" : ""])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
+  const key = `${s.segId}:${s.startedAt}:${total}:${T().display}:${alertSound}:${alertSound === "custom" ? customAlertRevision : ""}:${alertVolume}:${speak}:${T().autoRun}:${T().countdownRepeat}:${T().mode}:${T().notify}:${T().bringToFront}:${JSON.stringify([T().focusDoneText, T().breakOverText, window.desktop?.armAlarm ? currentTask(tasks.get())?.title ?? "" : ""])}:${T().longEvery}:${JSON.stringify(T().lengths)}`;
   if (key === armedKey) return;
   armedKey = key;
   const leftMs = E.remaining(s, total, Date.now());
@@ -956,6 +958,8 @@ export function startTicker({ follower = false }: { follower?: boolean } = {}) {
     syncAudio();
   });
   settings.subscribe(syncAudio);
+  // A page chime is armed with samples in memory, so arm it again when the file loads or changes.
+  customAlert.subscribe(() => { customAlertRevision++; syncAudio(); });
   localPreferences.subscribe(syncTicks);
   boundaryAlert.subscribe(syncTicks);
   // The Mac alarm carries the task name for its spoken reminder, so a task change re-arms it.

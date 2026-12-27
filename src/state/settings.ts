@@ -31,7 +31,8 @@ export interface Settings {
     display: "remaining" | "elapsed" | "hidden";
     showNumbers: boolean;
     progressBar: boolean;
-    alertSound: "signature" | "bell" | "chime" | "digital" | "wood" | "none";
+    /** "custom" is the person's own file (audio/customAlert.ts); a device without it plays Signature. */
+    alertSound: "signature" | "bell" | "chime" | "digital" | "wood" | "none" | "custom";
     startChime: boolean;
     startChimeSound: "bubble" | "music-box" | "bell";
     /** Minutes before a focus block ends to give a soft heads-up (start chime sound, plus a spoken line when speech is on). 0 is off. */
@@ -223,7 +224,7 @@ export function sanitizeSettings(stored: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const t = s.timer;
   const rawTimer = (stored as { timer?: Partial<Settings["timer"]> } | null)?.timer;
-  const sounds = ["signature", "bell", "chime", "digital", "wood", "none"] as const;
+  const sounds = ["signature", "bell", "chime", "digital", "wood", "none", "custom"] as const;
   const oldSound = oneOf(t.alertSound, sounds, d.timer.alertSound);
   const hasAppearance = !!(stored as { appearance?: unknown } | null)?.appearance;
   const timer: Settings["timer"] = {
@@ -243,7 +244,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     longEvery: clamp(t.longEvery, 1, 12, d.timer.longEvery),
     display: oneOf(t.display, ["remaining", "elapsed", "hidden"] as const, "remaining"),
     style: oneOf(t.style, ["default", "flip", "bar", "gauge", "dots", "pie", "clock", "tape"] as const, d.timer.style),
-    alertSound: oneOf(t.alertSound, ["signature", "bell", "chime", "digital", "wood", "none"] as const, d.timer.alertSound),
+    alertSound: oldSound,
     focusDoneSound: oneOf(rawTimer?.focusDoneSound ?? oldSound, sounds, oldSound),
     breakOverSound: oneOf(rawTimer?.breakOverSound ?? oldSound, sounds, oldSound),
     startChime: typeof t.startChime === "boolean" ? t.startChime : true,

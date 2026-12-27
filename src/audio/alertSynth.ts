@@ -6,10 +6,11 @@ export type AlertKind = "focus-done" | "break-over";
 export const ALERT_KINDS: AlertKind[] = ["focus-done", "break-over"];
 import type { Settings } from "../state/settings";
 export type AlertSound = Settings["timer"]["alertSound"];
+/** The bundled packs. "custom" is not one: its samples live in customAlert.ts. */
 export const ALERT_SOUNDS = ["signature", "bell", "chime", "digital", "wood", "none"] as const satisfies readonly AlertSound[];
 export const ALERT_SAMPLE_RATE = 44100;
 
-const VOICES: Record<Exclude<AlertSound, "none" | "signature">, { notes: number[]; type: "sine" | "triangle" | "square"; gap: number; decay: number }> = {
+const VOICES: Record<Exclude<AlertSound, "none" | "signature" | "custom">, { notes: number[]; type: "sine" | "triangle" | "square"; gap: number; decay: number }> = {
   bell: { notes: [523.25, 659.25, 783.99], type: "sine", gap: 0.18, decay: 2.4 },
   chime: { notes: [880, 1174.66, 1567.98, 1174.66], type: "triangle", gap: 0.14, decay: 1.8 },
   digital: { notes: [1046.5, 0, 1046.5, 0, 1046.5], type: "square", gap: 0.12, decay: 0.12 },
@@ -18,7 +19,7 @@ const VOICES: Record<Exclude<AlertSound, "none" | "signature">, { notes: number[
 
 /** Each pack settles downward after focus and rises more brightly after a break. */
 export function renderSelectedAlert(sound: AlertSound, kind: AlertKind, sr = ALERT_SAMPLE_RATE): Float32Array {
-  if (sound === "signature") return renderAlert(kind, sr);
+  if (sound === "signature" || sound === "custom") return renderAlert(kind, sr);
   if (sound === "none") return new Float32Array(1);
   const voice = VOICES[sound];
   const out = new Float32Array(Math.ceil(((voice.notes.length - 1) * voice.gap + voice.decay + 0.05) * sr));
