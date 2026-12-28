@@ -475,10 +475,9 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     }
     const ready = now() >= worth.due, alike = desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit;
     const other = !alike || desk.phase === 'idle' || (desk.phase === 'running' && desk.left === worth.credit * 60); // Reset, or started afresh.
-    // The last block that ran out there may be one of another length, also if it has been reset since.
-    const earned = earnedSince(desk, worth);
-    const theirs = !alike && desk.id === null && desk.kind === 'focus' && (desk.phase === 'done' || earned >= desk.minutes) ? desk.minutes : 0;
-    if (ready && earned - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
+    // The last block that ran out there may be one of another length. Once the desk is reset, its sum cannot tell which one ran.
+    const theirs = !alike && desk.id === null && desk.kind === 'focus' && desk.phase === 'done' ? desk.minutes : 0;
+    if (ready && earnedSince(desk, worth) - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
     else if (other) own.worth = { seg: worth.seg, credit: worth.credit, base: null };
     else if (!ready) own.worth = { ...worth, ...tally(desk) }; // Minutes from elsewhere.
   }

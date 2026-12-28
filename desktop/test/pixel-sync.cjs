@@ -1235,28 +1235,15 @@ test('a shared block that a restored desk has counted is not counted again', asy
   k.start(); await settle(); skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); await settle();
   assert.equal(minutesOf(desk), 25);
 });
-test('another block that ran out there after an update is not taken for the one here', async t => {
+test('a shared block that ran out there counts once when the desk is then set to a shorter length', async t => {
   const w = await world(t), { desk, k } = w;
-  desk.tapStart(25); await until(() => k.session.state === 'running', 'joined'); await settle();
-  w.later(5 * MIN); k.pause(); await settle(); await settle();
-  k.sync.stop(); k.sync = null;
-  const m = readMem(desk); writeMem(desk, { ...m, worth: m.worth && { seg: m.worth.seg, credit: m.worth.credit } });
-  w.start(); await until(() => w.sync.status() === 'connected', 'back'); await settle();
+  desk.tapStart(50); await until(() => k.session.state === 'running', 'joined'); await settle();
   k.sync.enable(false); await settle();
-  desk.tapReset(50); desk.tapStart(50); skew += 50 * MIN + 100; pageEnds(desk); desk.tapReset(50);
+  skew += 5 * MIN; k.pause();
+  skew += 45 * MIN + 100; pageEnds(desk); desk.tapReset(25);
   k.sync.enable(true); await until(() => k.sync.status() === 'connected', 'on'); await settle();
   k.start(); await settle(); skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); await settle();
-  assert.equal(minutesOf(desk), 75);
-});
-test('another block that ran out there and was reset is not taken for the one here', async t => {
-  const w = await world(t), { desk, k } = w;
-  desk.tapStart(25); await until(() => k.session.state === 'running', 'joined'); await settle();
-  w.later(5 * MIN); k.pause(); await settle(); await settle();
-  k.sync.enable(false); await settle();
-  desk.tapReset(50); desk.tapStart(50); skew += 50 * MIN + 100; pageEnds(desk); desk.tapReset(50);
-  k.sync.enable(true); await until(() => k.sync.status() === 'connected', 'on'); await settle();
-  k.start(); await settle(); skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); await settle();
-  assert.equal(minutesOf(desk), 75);
+  assert.equal(minutesOf(desk), 50);
 });
 test('a pause made before an update survives a launch without the desk', async t => {
   const w = await world(t), { desk, k } = w;
