@@ -32,6 +32,7 @@ const LATE_JOIN = 55_000; // The desk accepts a start up to 60 s old.
 const DRIFT = 4000; // Most the desk's end may move when its clock sample forbids the exact start.
 const NEAR = 2000; // A mirrored block is sent again once the two sides differ by more than this.
 const MAX_MINUTES = 600; // Longest block the desk can mirror.
+const KEPT_ENDED = 16; // Mirrored blocks the desk remembers after they ended.
 const PAGE_FINISH = 2500; // Time the desk page gets to finish a block itself.
 const MAX_STATE = 5 * 1024 * 1024;
 
@@ -64,9 +65,16 @@ function readSession(s) {
 /** How the desk shows a block of its own, and the first moment it can have run out there. */
 const sight = (desk, now) => ({ end: desk.end, left: desk.left, due: desk.end || now + desk.left * 1000 });
 /** The desk's sum, and the counted mirrored blocks it leaves out of it. */
-const tally = desk => ({ base: desk.earned, rows: desk.ended.filter(row => row.counted).map(({ id, credit }) => ({ id, credit })) });
-/** The minutes the desk has counted of its own blocks since `was`. It forgets old mirrored blocks, whose minutes then look like its own. */
-const earnedSince = (desk, was) => desk.earned - was.base - was.rows.reduce((sum, row) => sum + (desk.ended.some(b => b.id === row.id) ? 0 : row.credit), 0);
+const tally = desk => ({ base: desk.earned, rows: desk.ended.filter(row => row.counted).map(({ id, end, credit }) => ({ id, end, credit })) });
+/**
+ * The minutes the desk has counted of its own blocks since `was`. A full list forgets its oldest mirrored block, whose
+ * minutes then look like the desk's own. A block missing for another reason, as on a restored desk, took its minutes along.
+ */
+function earnedSince(desk, was) {
+  const newest = Math.max(...desk.ended.map(row => row.end));
+  const forgotten = desk.ended.length < KEPT_ENDED ? [] : was.rows.filter(row => row.end < newest && !desk.ended.some(b => b.id === row.id));
+  return desk.earned - was.base - forgotten.reduce((sum, row) => sum + row.credit, 0);
+}
 /** Whether the desk still shows the block it showed as `was`. Without proof it is another one: the desk's blocks have no ID. */
 function stillShows(desk, was) {
   if (desk.id !== null || desk.kind !== 'focus' || desk.minutes !== was.credit) return false;
@@ -343,7 +351,7 @@ function recall(file, fs) {
       // Kitestring 1.1.0 saved no `base` at all. It stays undefined until the desk has been seen: see weigh.
       worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit, base: 'base' in worth ? null : undefined,
         ...(Number.isSafeInteger(worth.base) && [worth.end, worth.left, worth.due].every(whole) ? { base: worth.base, end: worth.end, left: worth.left, due: worth.due,
-          rows: Array.isArray(worth.rows) ? worth.rows.filter(row => row && text(row.id) && whole(row.credit)).slice(0, 64) : [] } : {}) } : null };
+          rows: Array.isArray(worth.rows) ? worth.rows.filter(row => row && text(row.id) && whole(row.end) && whole(row.credit)).slice(0, 64) : [] } : {}) } : null };
   } catch { return none; }
 }
 
@@ -363,7 +371,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   const kept = recall(memory, fs); // { seg, phase, link, seen, worth } as last known.
   let written = JSON.stringify(kept);
   function save() {
-    if (run) Object.assign(kept, { link: run.link, seen: run.seen, worth: run.worth });
+    if (run) Object.assign(kept, { link: run.link, seen: run.seen ?? run.was, worth: run.worth }); // `was`: the desk has not been met yet.
     const text = JSON.stringify(kept);
     if (!memory || text === written) return;
     written = text;
@@ -467,9 +475,10 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     }
     const ready = now() >= worth.due, alike = desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit;
     const other = !alike || desk.phase === 'idle' || (desk.phase === 'running' && desk.left === worth.credit * 60); // Reset, or started afresh.
-    // The last block that ran out there may be one of another length.
-    const theirs = !alike && desk.id === null && desk.kind === 'focus' && desk.phase === 'done' ? desk.minutes : 0;
-    if (ready && earnedSince(desk, worth) - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
+    // The last block that ran out there may be one of another length, also if it has been reset since.
+    const earned = earnedSince(desk, worth);
+    const theirs = !alike && desk.id === null && desk.kind === 'focus' && (desk.phase === 'done' || earned >= desk.minutes) ? desk.minutes : 0;
+    if (ready && earned - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
     else if (other) own.worth = { seg: worth.seg, credit: worth.credit, base: null };
     else if (!ready) own.worth = { ...worth, ...tally(desk) }; // Minutes from elsewhere.
   }
@@ -582,7 +591,7 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     enable(on) {
       if (on === !!run) return;
       if (!on) { stop(); Object.assign(kept, { link: null, seen: null }); return save(); } // Switched off: next time only a block that is still the same is joined.
-      run = { abort: new AbortController(), link: kept.link, seen: null, was: kept.link && kept.seen, worth: kept.worth, first: true, away, desk: null, follows: false, refused: new Set(), refusedAt: 0n, revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
+      run = { abort: new AbortController(), link: kept.link, seen: null, was: kept.link ? kept.seen : null, worth: kept.worth, first: true, away, desk: null, follows: false, refused: new Set(), refusedAt: 0n, revision: 0n, online: false, busy: false, again: false, failures: 0, stuck: null, timer: null };
       setStatus('waiting');
       void follow(run);
     },
