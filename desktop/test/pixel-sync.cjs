@@ -1166,6 +1166,58 @@ test('minutes that reach the desk from elsewhere are not taken for the block her
   skew = k.session.endsAt - Date.now() + 50; k.finish();
   await until(() => minutesOf(desk) === 55, 'counted');
 });
+test('a mirrored block the desk forgets is not taken for minutes of the block here', async t => {
+  // The desk keeps its last 16 mirrored blocks. Its Kindle can add one that ran out there, and the oldest is dropped.
+  for (const relaunched of [false, true]) await t.test(`relaunched ${relaunched}`, async t => {
+    const w = await world(t), { desk, k } = w;
+    desk.state.followed = Array.from({ length: 16 }, (_, i) => ({ id: `old${i}`, end: clock() - (20 - i) * MIN, credit: 25, counted: true }));
+    desk.state.history.mirrored = 16 * 25;
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    await settle();
+    await w.close();
+    w.later(5 * MIN);
+    k.pause();
+    desk.tapReset(50); // Given up there, so it is not counted there.
+    desk.state.followed = [...desk.state.followed.slice(1), { id: 'late', end: clock(), credit: 25, counted: false }];
+    desk.revision++;
+    skew += 30 * MIN;
+    if (relaunched) w.relaunch();
+    await w.open();
+    k.start();
+    await settle();
+    skew = k.session.endsAt - Date.now() + 50; k.finish();
+    await settle(); await settle();
+    assert.equal(minutesOf(desk) - 16 * 25, 25);
+  });
+});
+test('a pause made before an update reaches the block both sides had', async t => {
+  for (const moved of [false, true]) await t.test(`the desk moved on: ${moved}`, async t => {
+    const w = await world(t), { desk, k } = w, file = path.join(path.dirname(desk.file), 'memory.json');
+    desk.tapStart(25);
+    await until(() => k.session.state === 'running', 'joined');
+    await settle();
+    await w.close();
+    w.later(5 * MIN);
+    k.pause();
+    w.sync.stop(); k.sync = null;
+    // KiteString 1.1.0 saved only the block and its minutes.
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...saved, worth: { seg: saved.worth.seg, credit: saved.worth.credit } }));
+    if (moved) { desk.tapReset(25); skew += MIN; desk.tapStart(25); }
+    const { end } = desk.state;
+    w.start();
+    await w.open();
+    assert.deepEqual([k.session.state, desk.state.end, desk.state.left], moved ? ['paused', end, 1500] : ['paused', 0, 1200]);
+    if (moved) return;
+    k.start();
+    await until(() => desk.state.end, 'resumed there');
+    skew = k.session.endsAt - Date.now() + 3000; k.finish(); // No desk page is awake to end it.
+    await until(() => minutesOf(desk) === 25, 'counted');
+    await settle();
+    assert.equal(minutesOf(desk), 25);
+  });
+});
 // Each takes about four seconds. KS_SEEDS=from-to runs others, such as 1-120.
 const [fromSeed, toSeed] = (process.env.KS_SEEDS ?? '1-4').split('-').map(Number);
 test('random taps, restarts, relaunches, sleeps and clock holds lose and double no minutes', async t => {

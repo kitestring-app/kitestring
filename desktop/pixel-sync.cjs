@@ -63,6 +63,10 @@ function readSession(s) {
 }
 /** How the desk shows a block of its own, and the first moment it can have run out there. */
 const sight = (desk, now) => ({ end: desk.end, left: desk.left, due: desk.end || now + desk.left * 1000 });
+/** The desk's sum, and the counted mirrored blocks it leaves out of it. */
+const tally = desk => ({ base: desk.earned, rows: desk.ended.filter(row => row.counted).map(({ id, credit }) => ({ id, credit })) });
+/** The minutes the desk has counted of its own blocks since `was`. It forgets old mirrored blocks, whose minutes then look like its own. */
+const earnedSince = (desk, was) => desk.earned - was.base - was.rows.reduce((sum, row) => sum + (desk.ended.some(b => b.id === row.id) ? 0 : row.credit), 0);
 /** Whether the desk still shows the block it showed as `was`. Without proof it is another one: the desk's blocks have no ID. */
 function stillShows(desk, was) {
   if (desk.id !== null || desk.kind !== 'focus' || desk.minutes !== was.credit) return false;
@@ -336,8 +340,10 @@ function recall(file, fs) {
     if (!text(seg) || !text(phase)) return none;
     return { seg, phase, seen: text(seen) ? seen : null,
       link: link && text(link.seg) && ['running', 'paused'].includes(link.phase) && (link.mirror === true || (whole(link.minutes) && Number.isFinite(link.end))) ? link : null,
-      worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit, base: null,
-        ...(Number.isSafeInteger(worth.base) && [worth.end, worth.left, worth.due].every(whole) ? { base: worth.base, end: worth.end, left: worth.left, due: worth.due } : {}) } : null };
+      // Kitestring 1.1.0 saved no `base` at all. It stays undefined until the desk has been seen: see weigh.
+      worth: worth && text(worth.seg) && whole(worth.credit) && worth.credit <= MAX_MINUTES ? { seg: worth.seg, credit: worth.credit, base: 'base' in worth ? null : undefined,
+        ...(Number.isSafeInteger(worth.base) && [worth.end, worth.left, worth.due].every(whole) ? { base: worth.base, end: worth.end, left: worth.left, due: worth.due,
+          rows: Array.isArray(worth.rows) ? worth.rows.filter(row => row && text(row.id) && whole(row.credit)).slice(0, 64) : [] } : {}) } : null };
   } catch { return none; }
 }
 
@@ -431,16 +437,19 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
    * A mirrored block has its ID there. A block of the desk's own has none, and by the time the two sides meet again the
    * desk may show something else. It was counted there if the desk's sum has grown by its minutes since it was last
    * seen, and it can have run out by now. `base` is that sum, or null once the desk can no longer count it.
+   * `rows` are the counted mirrored blocks it held then.
    */
   function weigh(own, k) {
     const { desk, link } = own, first = own.first;
     own.first = false;
     if (!desk.follows) return;
+    // Saved by 1.1.0: weighed afresh if the desk is as it was left, else the desk can no longer count it.
+    if (own.worth && own.worth.base === undefined) own.worth = link && !link.mirror && own.was === deskKey(desk) ? null : { ...own.worth, base: null };
     if (k.kind === 'focus') {
       if (desk.id === k.seg) { own.worth = { seg: k.seg, credit: desk.credit, base: null }; return; }
       if (link && !link.mirror && link.seg === k.seg) {
         if (desk.phase === 'done' && desk.minutes === link.minutes) { own.worth = { seg: k.seg, credit: 0, base: null }; return; } // The desk has counted it.
-        if (own.worth?.seg !== k.seg) own.worth = { seg: k.seg, credit: link.minutes, base: desk.earned, ...sight(desk, now()) };
+        if (own.worth?.seg !== k.seg) own.worth = { seg: k.seg, credit: link.minutes, ...tally(desk), ...sight(desk, now()) };
       }
     }
     const { worth } = own;
@@ -453,16 +462,16 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     if (dealt || stillShows(desk, worth)) {
       // Back after the sync was off, with the same block on both sides.
       if (first && !link) own.link = { seg: worth.seg, phase: worth.end ? 'running' : 'paused', minutes: worth.credit, end: worth.end, owned: true };
-      own.worth = { ...worth, base: desk.earned, ...sight(desk, now()) };
+      own.worth = { ...worth, ...tally(desk), ...sight(desk, now()) };
       return;
     }
     const ready = now() >= worth.due, alike = desk.id === null && desk.kind === 'focus' && desk.minutes === worth.credit;
     const other = !alike || desk.phase === 'idle' || (desk.phase === 'running' && desk.left === worth.credit * 60); // Reset, or started afresh.
     // The last block that ran out there may be one of another length.
     const theirs = !alike && desk.id === null && desk.kind === 'focus' && desk.phase === 'done' ? desk.minutes : 0;
-    if (ready && desk.earned - worth.base - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
+    if (ready && earnedSince(desk, worth) - theirs >= worth.credit) own.worth = { seg: worth.seg, credit: 0, base: null };
     else if (other) own.worth = { seg: worth.seg, credit: worth.credit, base: null };
-    else if (!ready) own.worth = { ...worth, base: desk.earned }; // Minutes from elsewhere.
+    else if (!ready) own.worth = { ...worth, ...tally(desk) }; // Minutes from elsewhere.
   }
   /** Runs passes until both sides agree. One at a time; a change during a pass asks for another. */
   async function step(own) {
