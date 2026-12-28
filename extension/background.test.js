@@ -24,7 +24,17 @@ async function boot({ sites = ["youtube.com"] } = {}) {
     permissions: { contains: async ({ origins }) => origins.every(o => granted.has(o)), onAdded: event(), onRemoved: event() },
     declarativeNetRequest: { updateSessionRules: async ({ addRules }) => { rules = addRules; } },
     tabs: {
-      query: async () => openTabs, update: async (id, { url }) => { moved.push([id, url]); },
+      query: async () => structuredClone(openTabs),
+      get: async id => {
+        const tab = openTabs.find(tab => tab.id === id);
+        if (!tab) throw new Error("Tab closed");
+        return structuredClone(tab);
+      },
+      update: async (id, { url }) => {
+        moved.push([id, url]);
+        const tab = openTabs.find(tab => tab.id === id);
+        if (tab) tab.url = url;
+      },
       onRemoved: event(), onActivated: event(), onUpdated: event(),
     },
     alarms: { create: async (name, info) => { alarms.set(name, info); }, clear: async name => alarms.delete(name), get: async name => alarms.get(name), onAlarm: event(), all: alarms },
@@ -36,7 +46,7 @@ async function boot({ sites = ["youtube.com"] } = {}) {
   await import("./background.js");
 }
 
-const status = () => new Promise(resolve => chrome.runtime.onMessage.fire({ type: "status" }, { id: "me" }, resolve));
+const status = () => new Promise(resolve => chrome.runtime.onMessage.fire({ type: "status" }, { id: "me", url: chrome.runtime.getURL("popup.html") }, resolve));
 const page = (tabId, message) => chrome.runtime.onMessage.fire({ type: "page", ...message }, { id: "me", tab: { id: tabId } }, () => {});
 const later = () => { vi.setSystemTime(Date.now() + 5000); };
 const focus = { status: "running", segment: "focus", remaining: 600 };
@@ -87,6 +97,7 @@ it("covers tabs already on a blocked site once per block", async () => {
 it("covers a page that Back brings out of memory", async () => {
   await boot(); app = focus;
   await status();
+  openTabs = [{ id: 9, url: "https://youtube.com/" }];
   await Promise.all(chrome.tabs.onUpdated.fire(9, { status: "loading", url: "https://youtube.com/" }));
   expect(moved).toEqual([[9, "chrome-extension://me/blocked.html#https://youtube.com/"]]);
 });
@@ -112,4 +123,77 @@ it("ignores messages from other extensions", async () => {
   await boot();
   chrome.runtime.onMessage.fire({ type: "page", until: "1600000" }, { id: "other", tab: { id: 1 } }, () => {});
   expect((await status()).active).toBe(false);
+});
+
+it("rechecks a selected site visited 200 ms after a paused poll, without covering it twice", async () => {
+  await boot(); app = { ...focus, status: "paused" };
+  await status();
+  vi.setSystemTime(Date.now() + 200);
+  app = focus;
+  const url = "https://m.youtube.com/watch";
+  openTabs = [{ id: 7, url }];
+  await Promise.all(chrome.tabs.onUpdated.fire(7, { status: "loading", url }, openTabs[0]));
+  expect(rules[0]?.condition.requestDomains).toEqual(["youtube.com"]);
+  expect(moved).toEqual([[7, `chrome-extension://me/blocked.html#${url}`]]);
+});
+
+it("rechecks a reload even if the address did not change, retaining the throttle for unrelated loads", async () => {
+  await boot(); await status(); app = focus;
+  await Promise.all(chrome.tabs.onUpdated.fire(6, { status: "loading" }, { id: 6 }));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  openTabs = [{ id: 7, url: "https://youtube.com" }];
+  await Promise.all(chrome.tabs.onUpdated.fire(7, { status: "loading" }, openTabs[0]));
+  expect(rules).toHaveLength(1);
+});
+
+it.each([
+  { id: 9, url: "https://other.example/" },
+  { id: 9, url: "https://youtube.com/", pendingUrl: "https://other.example/" },
+  { id: 9 }, // no longer visible to the extension
+])("leaves a tab alone if it moved on during refresh: %j", async tab => {
+  await boot(); app = focus;
+  await status(); later();
+  openTabs = [{ id: 9, url: "https://youtube.com/" }];
+  const pending = Promise.all(chrome.tabs.onUpdated.fire(9, { status: "loading", url: openTabs[0].url }));
+  openTabs[0] = tab;
+  await pending;
+  expect(moved).toEqual([]);
+});
+
+it("drops an open-ended web timer on tab discard without relying on pagehide", async () => {
+  await boot();
+  page(8, { until: "open" });
+  expect((await status()).active).toBe(true);
+  await Promise.all(chrome.tabs.onUpdated.fire(8, { discarded: true }));
+  expect((await status()).active).toBe(false);
+  expect(rules).toEqual([]);
+});
+
+it("never follows a redirect or sends credentials on a local timer request", async () => {
+  await boot();
+  await status();
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:4748/api/timer", expect.objectContaining({
+    redirect: "error", credentials: "omit",
+  }));
+});
+
+it("does not poll a local service after the last site is removed, even on a stale alarm", async () => {
+  await boot(); app = focus;
+  await status(); later(); fetch.mockClear();
+  await chrome.storage.local.set({ sites: [] });
+  chrome.alarms.onAlarm.fire({ name: "poll" });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(rules).toEqual([]);
+  expect(chrome.alarms.all.size).toBe(0);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("a public blocked-page link cannot trigger local polling with an empty list", async () => {
+  await boot({ sites: [] });
+  const result = await new Promise(resolve => chrome.runtime.onMessage.fire(
+    { type: "status" }, { id: "me", url: chrome.runtime.getURL("blocked.html#https://example.com") }, resolve));
+  expect(result.blocking).toEqual([]);
+  expect(fetch).not.toHaveBeenCalled();
+  await status();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

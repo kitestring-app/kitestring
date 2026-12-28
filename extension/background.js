@@ -23,7 +23,12 @@ function inTurn(work) {
   return result;
 }
 
-const cover = (tabId, address) => chrome.tabs.update(tabId, { url: `${BLOCKED_PAGE}#${address}` }).catch(() => undefined);
+async function cover(tabId, address) {
+  // The timer request or a batch of open tabs may take seconds. Never act on an old URL.
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab?.url !== address || (tab.pendingUrl && tab.pendingUrl !== address)) return;
+  await chrome.tabs.update(tabId, { url: `${BLOCKED_PAGE}#${address}` }).catch(() => undefined);
+}
 
 async function apply() {
   const [session, sites] = await Promise.all([readSession(), readSites()]);
@@ -42,7 +47,7 @@ async function apply() {
     }
   }
 
-  if (typeof until === "number") await chrome.alarms.create("end", { when: until });
+  if (sites.length && typeof until === "number") await chrome.alarms.create("end", { when: until });
   else await chrome.alarms.clear("end");
   // With no sites chosen there is nothing to ask Kitestring about.
   if (!sites.length) await chrome.alarms.clear("poll");
@@ -53,7 +58,9 @@ async function apply() {
 async function askApp() {
   for (let attempt = 0; attempt < 2; attempt++) {
     let answer;
-    try { answer = await fetch(APP, { cache: "no-store", signal: AbortSignal.timeout(3000) }); } catch { return { app: null, appSeen: false }; }
+    try {
+      answer = await fetch(APP, { cache: "no-store", redirect: "error", credentials: "omit", signal: AbortSignal.timeout(3000) });
+    } catch { return { app: null, appSeen: false }; }
     if (answer.ok) return { app: untilFromApp(await answer.json().catch(() => null), Date.now()), appSeen: true };
   }
   return { app: null, appSeen: true }; // It is there, but still starting up.
@@ -61,15 +68,18 @@ async function askApp() {
 
 let lastPoll = 0;
 /** Ask the Mac app, then bring the rule in line. */
-const refresh = () => inTurn(async () => {
-  if (Date.now() - lastPoll >= POLL_GAP) {
+const refresh = ({ address, popup = false, onlyIfUsed = false } = {}) => inTurn(async () => {
+  const sites = await readSites();
+  if (!sites.length && onlyIfUsed) return;
+  // A selected site may be the first visit after Resume. Don't reuse the previous paused answer.
+  if ((sites.length || popup) && (Date.now() - lastPoll >= POLL_GAP || matchSite(address, sites))) {
     await chrome.storage.session.set(await askApp());
     lastPoll = Date.now();
   }
   return apply();
 });
 
-const refreshIfUsed = async () => { if ((await readSites()).length) await refresh(); };
+const refreshIfUsed = () => refresh({ onlyIfUsed: true });
 
 /** `until` is undefined when the tab no longer shows Kitestring. */
 const setTab = (tabId, until) => inTurn(async () => {
@@ -85,20 +95,21 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === "page" && sender.tab?.id !== undefined) {
     void setTab(sender.tab.id, message.gone ? undefined : untilFromPage(message.until));
   } else if (message?.type === "status") {
-    refresh().then(respond, () => respond(null));
+    refresh({ popup: sender.url === chrome.runtime.getURL("popup.html") }).then(respond, () => respond(null));
     return true;
   }
 });
 
 chrome.tabs.onRemoved.addListener(tabId => void setTab(tabId, undefined));
 chrome.tabs.onActivated.addListener(() => void refreshIfUsed());
-chrome.tabs.onUpdated.addListener(async (tabId, change) => {
+chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+  // Discarded documents can disappear without a pagehide event, including a running stopwatch.
+  if (change.discarded) return setTab(tabId, undefined);
   if (change.status !== "loading") return;
-  await refreshIfUsed();
+  const status = await refresh({ onlyIfUsed: true, address: change.url ?? tab?.url });
   // Back and Forward can bring a page out of memory without a request for the rule to catch.
   // Chrome shows the address only for sites the person allowed.
-  const { blocking } = await readSession();
-  if (change.url && matchSite(change.url, blocking)) await cover(tabId, change.url);
+  if (status && change.url && matchSite(change.url, status.blocking)) await cover(tabId, change.url);
 });
 chrome.alarms.onAlarm.addListener(() => void refresh());
 chrome.permissions.onAdded.addListener(() => void refresh());
