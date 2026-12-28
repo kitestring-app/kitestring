@@ -192,6 +192,7 @@ async function fakeDesk(t, patch = {}) {
     const send = (code, value) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
     const revision = () => ({ revision: String(it.revision) });
     if (it.silent) return;
+    if (req.url === '/status' && it.statusFails) return send(503, { error: 'busy' });
     if (req.url === '/status' && it.features) return send(200, { ...revision(), features: it.features });
     if (req.url === '/state') {
       it.reads++;
@@ -698,6 +699,57 @@ test('a desk with other features only is worked like an older one', async t => {
   k.start('focus', 25);
   await until(() => desk.state.end > 0, 'started');
   assert.equal(desk.state.follow, undefined);
+});
+test('a desk that has Kitestring switched off says so, and follows any length once it is switched on', async t => {
+  const { desk, k, sync, statuses } = await pair(t, { features: [] });
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'limited', 'said so');
+  k.start('focus', 37); await settle();
+  assert.equal(desk.state.end, 0);
+  await until(() => desk.waiters.size > 0, 'waiting for changes');
+  desk.features = ['follow']; // No change of the desk, and no restart of either app.
+  for (const wake of desk.waiters) wake();
+  await until(() => desk.state.follow, 'shown');
+  assert.deepEqual([sync.status(), desk.state.end], ['connected', k.session.endsAt]);
+  desk.features = [];
+  await until(() => desk.waiters.size > 0, 'waiting for changes');
+  for (const wake of desk.waiters) wake();
+  await until(() => sync.status() === 'limited', 'switched off again');
+  assert.equal(k.session.state, 'running'); // The block here is left alone.
+  assert.ok(!statuses.includes('off'));
+});
+test('nothing passes in either direction while the desk lists timer-off', async t => {
+  const { desk, k, sync, statuses } = await pair(t, { features: ['timer-off'] });
+  const untouched = desk.revision;
+  sync.session(k.session); sync.enable(true);
+  await until(() => sync.status() === 'limited', 'said so');
+  k.start('focus', 25); await settle();
+  assert.equal(desk.revision, untouched);
+  desk.features = ['follow'];
+  await until(() => desk.state.follow, 'shown once it is on');
+  assert.equal(sync.status(), 'connected');
+  // Switched off while the wait for changes is still open: the next edit is held back all the same.
+  await until(() => desk.waiters.size > 0, 'waiting for changes');
+  desk.features = ['timer-off'];
+  const before = desk.revision;
+  k.pause();
+  await until(() => sync.status() === 'limited', 'said so again');
+  await settle();
+  assert.equal(desk.revision, before);
+  desk.tapStart(50, false); await settle();
+  assert.deepEqual([k.session.state, k.session.totalMs], ['paused', 25 * MIN]);
+  assert.ok(!statuses.includes('waiting') || statuses.indexOf('waiting') < statuses.indexOf('limited'));
+});
+test('a desk that cannot answer for its status is not taken for an old one', async t => {
+  const { desk, k, sync } = await pair(t, { features: ['timer-off'] });
+  desk.statusFails = true;
+  const untouched = desk.revision;
+  sync.session(k.session); sync.enable(true);
+  k.start('focus', 25); await settle(); await wait(300);
+  assert.deepEqual([desk.revision, sync.status()], [untouched, 'waiting']);
+  desk.statusFails = false;
+  await until(() => sync.status() === 'limited', 'answered');
+  assert.equal(desk.revision, untouched);
 });
 test('writes that keep losing the race are not given up', async t => {
   const { desk, k, sync } = await pair(t, FOLLOWS);

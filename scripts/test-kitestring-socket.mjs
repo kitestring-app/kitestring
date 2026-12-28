@@ -46,11 +46,13 @@ test('kindle shows and switches the sync', async t => {
   assert.equal((await run(socket, 'kindle', 'status')).out, 'off\n');
   kindle = { on: true, status: 'waiting' };
   assert.equal((await run(socket, 'kindle', 'on')).out, 'on: Quillperch is not open\n');
+  kindle = { on: true, status: 'limited' };
+  assert.match((await run(socket, 'kindle', 'status')).out, /KiteString is off in Quillperch/);
   kindle = { on: true, status: 'connected' };
   assert.deepEqual(JSON.parse((await run(socket, 'kindle', 'status', '--json')).out), { ok: true, on: true, status: 'connected' });
   kindle = { on: false, status: 'off' };
   assert.equal((await run(socket, 'kindle', 'off')).code, 0);
-  assert.deepEqual(commands, [{ command: 'kindle' }, { command: 'kindle', on: true }, { command: 'kindle' }, { command: 'kindle', on: false }]);
+  assert.deepEqual(commands, [{ command: 'kindle' }, { command: 'kindle', on: true }, { command: 'kindle' }, { command: 'kindle' }, { command: 'kindle', on: false }]);
   kindle = { on: true, status: 'odd' };
   assert.equal((await run(socket, 'kindle', 'status')).code, 3); // The socket itself drops such an answer.
 });

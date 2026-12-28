@@ -6,6 +6,7 @@ import { Toggle } from "./SettingsDrawer";
 const STATUS_TEXT: Record<PixelSyncStatus, string> = {
   off: "Off",
   waiting: "Quillperch is not open",
+  limited: "KiteString is switched off in Quillperch, so blocks may not sync. Turn it on in Quillperch’s Connections.",
   connected: "Connected",
 };
 

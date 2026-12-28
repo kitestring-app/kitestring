@@ -453,6 +453,12 @@ A desk whose status lists the feature `follow`:
 - While the desk refuses to count a block, such as with its clock on hold, the block is
   kept and offered again at each change of the desk.
 
+Quillperch has its own switch for this, KiteString in its Connections (`pixel connect add kitestring`), off by default.
+While it is off the desk lists `timer-off`, nothing passes in either direction, and the card and `kitestring kindle status`
+say so. Quillperch 0.28 lists nothing at all instead, and works like an older desk until it is switched on. The desk is
+asked again before each edit and each time the wait for its changes ends, at most every 25 seconds, so neither app needs
+a restart.
+
 An older desk:
 
 - It can show focus blocks of 25 and 50 minutes and breaks of 5. It joins when the time
