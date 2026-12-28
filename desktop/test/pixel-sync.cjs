@@ -1235,6 +1235,23 @@ test('a shared block that a restored desk has counted is not counted again', asy
   k.start(); await settle(); skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); await settle();
   assert.equal(minutesOf(desk), 25);
 });
+test('a mirrored block that a restore removed is not taken for a dropped one once the list is full', async t => {
+  const w = await world(t), { desk, k } = w;
+  const row = (id, ago) => ({ id, end: clock() - ago * MIN, credit: 25, counted: true });
+  desk.state.followed = Array.from({ length: 15 }, (_, i) => row(`old${i}`, 40 - i)); desk.state.history.mirrored = 15 * 25;
+  desk.tapStart(25); await until(() => k.session.state === 'running', 'joined'); await settle();
+  w.later(2 * MIN); k.pause(); await settle(); await settle();
+  const backup = structuredClone(desk.state);
+  desk.state.followed.push(row('prior', 1)); desk.state.history.mirrored += 25; desk.revision++; for (const x of [...desk.waiters]) x();
+  await settle(); await settle();
+  k.sync.enable(false); await settle();
+  desk.state = backup; desk.revision++;
+  desk.tapStart(25); skew += 23 * MIN + 100; pageEnds(desk); desk.tapReset(50);
+  desk.state.followed.push({ ...row('late', 0), counted: false }); desk.revision++;
+  k.sync.enable(true); await until(() => k.sync.status() === 'connected', 'on'); await settle();
+  k.start(); await settle(); skew = k.session.endsAt - Date.now() + 50; k.finish(); await settle(); await settle();
+  assert.equal(minutesOf(desk), 16 * 25);
+});
 test('a shared block that ran out there counts once when the desk is then set to a shorter length', async t => {
   const w = await world(t), { desk, k } = w;
   desk.tapStart(50); await until(() => k.session.state === 'running', 'joined'); await settle();

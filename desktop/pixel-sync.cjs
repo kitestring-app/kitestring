@@ -68,11 +68,12 @@ const sight = (desk, now) => ({ end: desk.end, left: desk.left, due: desk.end ||
 const tally = desk => ({ base: desk.earned, rows: desk.ended.filter(row => row.counted).map(({ id, end, credit }) => ({ id, end, credit })) });
 /**
  * The minutes the desk has counted of its own blocks since `was`. A full list forgets its oldest mirrored block, whose
- * minutes then look like the desk's own. A block missing for another reason, as on a restored desk, took its minutes along.
+ * minutes then look like the desk's own. A block missing while an older one is still there was not forgotten: a restored
+ * desk never had it, nor its minutes.
  */
 function earnedSince(desk, was) {
-  const newest = Math.max(...desk.ended.map(row => row.end));
-  const forgotten = desk.ended.length < KEPT_ENDED ? [] : was.rows.filter(row => row.end < newest && !desk.ended.some(b => b.id === row.id));
+  const oldest = Math.min(...desk.ended.map(row => row.end));
+  const forgotten = desk.ended.length < KEPT_ENDED ? [] : was.rows.filter(row => row.end <= oldest && !desk.ended.some(b => b.id === row.id));
   return desk.earned - was.base - forgotten.reduce((sum, row) => sum + row.credit, 0);
 }
 /** Whether the desk still shows the block it showed as `was`. Without proof it is another one: the desk's blocks have no ID. */
