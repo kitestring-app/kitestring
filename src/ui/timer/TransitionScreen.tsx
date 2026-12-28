@@ -34,6 +34,7 @@ function TransitionPrompt({ notice }: { notice: TransitionNotice }) {
 
   useEffect(() => {
     const el = dialog.current!;
+    const previous = document.activeElement as HTMLElement | null;
     el.showModal(); // The browser makes everything outside the dialog inert, including other open panels.
     // The reminder can appear while the person is typing in another app. Focus the heading, not a button,
     // and wait for a quiet keyboard so a keystroke in flight never answers it.
@@ -56,12 +57,15 @@ function TransitionPrompt({ notice }: { notice: TransitionNotice }) {
       e.preventDefault();
       const buttons = [...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
       const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      buttons[(index + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
+      const next = index < 0 ? (e.shiftKey ? -1 : 0) : (index + (e.shiftKey ? -1 : 1)) % buttons.length;
+      buttons.at(next)?.focus();
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
       el.close();
+      // React can detach the dialog before close() gets to restore keyboard focus.
+      if (document.activeElement === document.body && previous?.isConnected) previous.focus();
     };
   }, [breakTime, notice.segId]);
 

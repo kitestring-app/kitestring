@@ -39,6 +39,28 @@ function mount(native = false) {
   cleanup = hooks.effects[0]();
   return tree.find(el => el.props["aria-label"] === "Hold for 10 seconds to end session")!;
 }
+it("wraps Tab at the dialog edges and restores focus on dismissal", () => {
+  const dialog = render().find(el => el.type === "dialog")!;
+  const focusable = () => ({ focus: vi.fn(), isConnected: true });
+  const opener = focusable(), hold = focusable(), cancel = focusable();
+  const doc = { body: {}, activeElement: opener as object, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  const el = { showModal: vi.fn(), close: vi.fn(), ownerDocument: doc, querySelectorAll: () => [hold, cancel] };
+  hooks.refs[0].current = el;
+  hooks.refs[1].current = hold;
+  cleanup = hooks.effects[0]();
+  for (const [from, to, shiftKey] of [[hold, cancel, true], [cancel, hold, false]] as const) {
+    doc.activeElement = from;
+    to.focus.mockClear();
+    const event = { ...key("Tab"), currentTarget: el, shiftKey };
+    dialog.props.onKeyDown?.(event);
+    expect.soft(event.preventDefault).toHaveBeenCalledOnce();
+    expect.soft(to.focus).toHaveBeenCalledOnce();
+  }
+  doc.activeElement = doc.body;
+  cleanup(); cleanup = () => {};
+  expect(opener.focus).toHaveBeenCalledOnce();
+});
+
 it.each([false, true])("keyboard hold cancels early, restarts at zero, then exposes a required reason without another delay (native=%s)", async native => {
   const original = timer.get();
   let button = mount(native);

@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import worker, { reserveLogin, SESSION_MS, MAX_SYNC_BYTES, BODY_DEADLINE_MS, sessionFor, type Env, type D1Stmt, type D1Result } from './index';
+import worker, { reserveLogin, sessionFor, type Env, type D1Stmt, type D1Result } from './index';
 import { heavyStats } from './fixtures/heavy-stats.mjs';
 import { hashPassword, verifyPassword, constantEqual, ITERATIONS } from './password.mjs';
+
+// Check the public limits independently of the Worker's private constants.
+const MAX_SYNC_BYTES = 2 * 1024 * 1024;
+const BODY_DEADLINE_MS = 10_000;
+const SESSION_MS = 60 * 86400_000;
+
+it('exposes only handlers and functions from the workerd entry point', async () => {
+  const entry = await import('./index');
+  expect(entry.default.fetch).toBeTypeOf('function');
+  for (const [name, value] of Object.entries(entry)) {
+    if (name !== 'default') expect(value, name).toBeTypeOf('function');
+  }
+});
 
 const email = 'test@example.invalid';
 let db: DatabaseSync, env: Env, secret: string;

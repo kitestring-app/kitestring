@@ -39,7 +39,7 @@ const ALLOWED_ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:$
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".wav": "audio/wav", ".ogg": "audio/ogg",
-  ".mp3": "audio/mpeg", ".webp": "image/webp", ".json": "application/json", ".md": "text/markdown; charset=utf-8",
+  ".mp3": "audio/mpeg", ".webp": "image/webp", ".json": "application/json", ".webmanifest": "application/manifest+json", ".md": "text/markdown; charset=utf-8",
 };
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -223,4 +223,5 @@ server.listen(PORT, HOST, () => log(`companion on http://${HOST}:${PORT} serving
 
 // listen() accepts requests on the next event-loop turn. Set the built policy synchronously
 // during startup, before any request callback can run.
-SECURITY["Content-Security-Policy"] = csp;
+// WebKit also upgrades loopback script and style URLs, but this server only speaks HTTP.
+SECURITY["Content-Security-Policy"] = csp.split(";").filter(rule => rule.trim() !== "upgrade-insecure-requests").join(";");
