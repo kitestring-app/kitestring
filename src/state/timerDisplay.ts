@@ -4,10 +4,11 @@ import { fmt } from "./timerEngine";
 /** Shared reading for the dashboard, Ambient, both floating renderers, title and tray. */
 export function timerDisplay(choice: Settings["timer"]["display"], elapsed: number, remaining: number, total: number | null) {
   const countUp = choice === "elapsed" || total === null;
+  const minutes = countUp ? Math.floor(elapsed / 60_000) : Math.ceil(remaining / 60_000);
   return {
     display: choice === "hidden" ? "" : countUp ? fmt(elapsed, false, true) : fmt(remaining),
     hiddenTime: choice === "hidden",
-    timeDescription: countUp ? `${Math.floor(elapsed / 60_000)} minutes elapsed` : `${Math.ceil(remaining / 60_000)} minutes left`,
+    timeDescription: `${minutes} ${minutes === 1 ? "minute" : "minutes"} ${countUp ? "elapsed" : "left"}`,
   };
 }
 

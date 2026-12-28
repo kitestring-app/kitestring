@@ -78,6 +78,22 @@ it("opens a modal with heading focus and sr-only controls, and removes its captu
   expect(window.removeEventListener).toHaveBeenCalledWith("keydown", key, true);
 });
 
+it("reverse Tab from the heading reaches Later and dismissal restores the previous focus", () => {
+  const opener = { focus: vi.fn(), isConnected: true };
+  const buttons = [{ focus: vi.fn() }, { focus: vi.fn() }];
+  hooks.dialog.querySelectorAll.mockReturnValue(buttons);
+  vi.stubGlobal("document", { activeElement: opener });
+  open();
+  now += 1500;
+  vi.stubGlobal("document", { activeElement: hooks.heading });
+  press("Tab", false, true);
+  const body = {};
+  vi.stubGlobal("document", { activeElement: body, body });
+  cleanup!(); cleanup = undefined;
+  expect.soft(buttons[1].focus).toHaveBeenCalledOnce();
+  expect(opener.focus).toHaveBeenCalledOnce();
+});
+
 it("Tab and Shift+Tab reach and wrap the accessible controls without answering", () => {
   const buttons = [{ focus: vi.fn() }, { focus: vi.fn() }];
   hooks.dialog.querySelectorAll.mockReturnValue(buttons);

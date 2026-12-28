@@ -123,9 +123,10 @@ export function FocusView({ captureOpen, onPark, onCaptureClose, onChooseTask = 
           onClick={() => settingsUpdate("timer", { display: t.display === "remaining" ? "elapsed" : t.display === "elapsed" ? "hidden" : "remaining" })} />
       </div>
       {/* screen readers: one calm update per minute instead of every second */}
-      <span className="sr-only" role="timer" aria-live={v.hiddenTime ? "off" : "polite"}>
+      <span className="sr-only" role="timer" aria-live={v.hiddenTime ? "off" : "polite"} aria-atomic={true}>
+        {v.state.boundary && `${label(v.state.boundary.ended)} finished. `}
         {label(v.state.segment)}: {v.timeDescription}
-        {v.running ? "" : ", paused"}
+        {v.running ? ", running" : ", paused"}
       </span>
       {!v.hiddenTime && t.progressBar && v.total !== null && (
         <div className="progress-line" aria-hidden="true">

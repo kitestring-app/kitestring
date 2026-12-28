@@ -53,3 +53,15 @@ test('the built CSP applies to static files, API responses and errors', async ()
 test('missing CSP prevents companion startup', async () => {
   await assert.rejects(harness('/*\n  X-Frame-Options: DENY\n'), /missing its Content-Security-Policy/);
 });
+
+test('the HTTP companion keeps the built policy without upgrading loopback assets to HTTPS', async () => {
+  const request = await harness("/*\n  Content-Security-Policy: default-src 'none'; upgrade-insecure-requests; script-src 'self'\n");
+  assert.equal((await request('/')).headers['Content-Security-Policy'], "default-src 'none'; script-src 'self'");
+});
+
+test('the built policy permits the same-origin app manifest', async () => {
+  const request = await harness(readFileSync(new URL('../public/_headers', import.meta.url), 'utf8'));
+  const policy = (await request('/')).headers['Content-Security-Policy'];
+  assert.match(policy, /(?:^|;\s*)manifest-src 'self'(?:;|$)/);
+  assert.equal((await request('/manifest.webmanifest')).headers['Content-Type'], 'application/manifest+json');
+});
