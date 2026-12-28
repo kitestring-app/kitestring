@@ -502,3 +502,21 @@ it('N4: Worker preserves both optional boundaries independently on legacy writes
   await put({ ...base, action: 'Write' }, at + 3);
   expect(get()).not.toHaveProperty('portion');
 });
+
+it('refuses an upload made from a copy that has since changed, and names it, while older apps keep the newest-stamp rule', async () => {
+  const { token } = await (await login({ 'X-Client': 'desktop' })).json() as { token: string };
+  const headers = { Authorization: 'Bearer ' + token }, at = Date.now() - 1000;
+  const put = async (...entries: object[]) => { const r = await worker.fetch(req('/api/sync', 'PUT', { entries }, headers), env); return { status: r.status, ...await r.json() as { saved?: number; refused?: string[] } }; };
+  const notes = () => JSON.parse(String(db.prepare("SELECT value FROM kv WHERE key = 'notes'").get()?.value));
+  expect(await put({ key: 'notes', value: 'first', updatedAt: at, basedOn: 0 })).toMatchObject({ status: 200, saved: 1, refused: [] });
+  // Newer, but the writer saw no copy, or an older one. The other entry in the request is still saved.
+  expect(await put({ key: 'notes', value: 'blind', updatedAt: at + 5, basedOn: 0 }, { key: 'parked', value: [], updatedAt: at, basedOn: 0 })).toMatchObject({ status: 200, saved: 1, refused: ['notes'] });
+  expect(await put({ key: 'notes', value: 'older', updatedAt: at + 5, basedOn: at - 1 })).toMatchObject({ refused: ['notes'] });
+  expect(notes()).toBe('first');
+  expect(await put({ key: 'notes', value: 'second', updatedAt: at + 5, basedOn: at })).toMatchObject({ saved: 1, refused: [] });
+  expect(notes()).toBe('second');
+  expect(await put({ key: 'notes', value: 'app 1.1', updatedAt: at + 6 })).toMatchObject({ status: 200, saved: 1, refused: [] });
+  expect(await put({ key: 'notes', value: 'app 1.1, stale', updatedAt: at })).toMatchObject({ status: 200, saved: 0, refused: ['notes'] });
+  expect(notes()).toBe('app 1.1');
+  for (const basedOn of [-1, 1.5, '1', null]) expect((await put({ key: 'notes', value: 'bad', updatedAt: at + 9, basedOn })).status, String(basedOn)).toBe(400);
+});

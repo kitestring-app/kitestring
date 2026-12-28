@@ -101,7 +101,9 @@ async function entries() {
   return (await cloudRequest<{ entries: { key: string; value: unknown; updatedAt: number }[] }>("GET", "/api/sync")).entries.filter(e => isKey(e.key));
 }
 const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
-type Upload = { key: Key; value: unknown; updatedAt: number };
+/** `basedOn` is the stamp of the account copy this upload was combined with, 0 when there was none. */
+type Upload = { key: Key; value: unknown; updatedAt: number; basedOn?: number };
+const MAX_ROUNDS = 5;
 /** One request when everything fits. Otherwise as few as possible, so one large value cannot block the others. */
 export function uploadBatches<T>(entries: T[], limit = MAX_REQUEST_BYTES): T[][] {
   const batches: T[][] = [];
@@ -131,15 +133,24 @@ async function confirmUploads(current: number) {
 }
 async function reconcile(choice?: "keep" | "replace") {
   const current = epoch;
+  // Each refusal means another device saved between this device's read and its upload. Read again and combine.
+  for (let round = 1; await syncRound(current, choice); round++) {
+    if (current !== epoch) return;
+    if (round === MAX_ROUNDS) throw new CloudError(409, "Another device is syncing right now. Changes stay on this device and sync in a minute.");
+    if (choice === "replace") choice = undefined; // Already replaced. Edits made since then are this device's own.
+  }
+}
+/** Resolves to true when the server refused an upload because the account had changed since it was read. */
+async function syncRound(current: number, choice?: "keep" | "replace"): Promise<boolean> {
   const remote = new Map((await entries()).map(e => [e.key as Key, e]));
-  if (current !== epoch) return;
+  if (current !== epoch) return false;
   await flushAll();
   // Another tab may have saved edits, uploaded, or combined copies since this tab last looked.
   const savedMeta = (await dbGet<typeof meta>(META)) ?? {};
   for (const key of SYNC_KEYS) if (savedMeta[key] !== undefined) meta[key] = Math.max(meta[key] ?? 0, savedMeta[key]);
   const agreed: Partial<Record<Key, Agreed>> = { ...(choice ? {} : await dbGet<Partial<Record<Key, Agreed>>>(BASE)) };
   let agreedChanged = !!choice;
-  if (current !== epoch) return;
+  if (current !== epoch) return false;
   const warnings: Partial<Record<Key, string>> = {};
   for (const key of SYNC_KEYS) {
     const r = remote.get(key);
@@ -215,6 +226,7 @@ async function reconcile(choice?: "keep" | "replace") {
     }
   }
   const saved: Upload[] = [];
+  const pushedBefore = new Map<Key, number | undefined>();
   for (const key of dirty) {
     if (warnings[key]) continue;
     // Stamps saved while this device's clock was ahead would be refused until that time came around.
@@ -227,17 +239,30 @@ async function reconcile(choice?: "keep" | "replace") {
       warnings[key] = `${LABELS[key]} ${key === "stats" || key === "focusPick" || key === "intent" ? "is" : "are"} too large to sync. Everything is still saved on this device. Export a settings file to move it.`;
       continue;
     }
-    saved.push({ key, value, updatedAt });
-    if (isMergedKey(key)) { agreed[key] = { ...agreed[key], pushed: updatedAt }; agreedChanged = true; }
+    // The other keys follow the newest change, so an older copy underneath does not matter.
+    saved.push({ key, value, updatedAt, ...(isMergedKey(key) ? { basedOn: remote.get(key)?.updatedAt ?? 0 } : {}) });
+    if (isMergedKey(key)) { pushedBefore.set(key, agreed[key]?.pushed); agreed[key] = { ...agreed[key], pushed: updatedAt }; agreedChanged = true; }
   }
   // Saved before uploading: if the reply is lost, the next sync still recognises this device's own copy.
   await dbSetMany([[META, meta], ...(agreedChanged ? [[BASE, agreed] as [string, unknown]] : [])]);
+  const refused: Key[] = [];
   for (const batch of uploadBatches(saved)) {
-    await cloudRequest("PUT", "/api/sync", { entries: batch, ...(batch.some(entry => entry.key === "tasks") ? { taskAllowanceVersion: 1 } : {}) });
-    for (const entry of batch) if (meta[entry.key] === entry.updatedAt) dirty.delete(entry.key);
+    const reply = await cloudRequest<{ refused?: string[] }>("PUT", "/api/sync", { entries: batch, ...(batch.some(entry => entry.key === "tasks") ? { taskAllowanceVersion: 1 } : {}) });
+    for (const entry of batch) {
+      // An older server never refuses, and sends no list.
+      if (isMergedKey(entry.key) && reply.refused?.includes(entry.key)) refused.push(entry.key);
+      else if (meta[entry.key] === entry.updatedAt) dirty.delete(entry.key);
+    }
   }
-  if (saved.some(entry => isMergedKey(entry.key))) await confirmUploads(current);
+  if (refused.length) {
+    // These never reached the account, so their stamps must not identify a copy there as this device's own.
+    for (const key of refused) agreed[key] = { ...agreed[key], pushed: pushedBefore.get(key) };
+    await dbSet(BASE, agreed);
+  }
+  if (saved.some(entry => isMergedKey(entry.key) && !refused.includes(entry.key))) await confirmUploads(current);
+  if (refused.length) return true;
   if (current === epoch && status.email) set({ state: "ok", email: status.email, at: Date.now(), warnings });
+  return false;
 }
 export function syncNow(): Promise<void> {
   return serial(async () => {

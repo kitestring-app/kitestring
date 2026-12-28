@@ -211,22 +211,26 @@ async function syncPut(req: Request, env: Env): Promise<Response> {
   let body;
   try { body = JSON.parse(raw); } catch { return json({ ok: false, error: "Bad JSON." }, 400); }
   if (!body || !Array.isArray(body.entries) || body.entries.length > SYNC_KEYS.size) return json({ ok: false, error: "Invalid entries." }, 400);
-  const entries: { key: string; value: string; updatedAt: number }[] = [];
+  const entries: { key: string; value: string; updatedAt: number; basedOn: number | null }[] = [];
   for (const e of body.entries) {
-    if (!SYNC_KEYS.has(e?.key) || !Number.isSafeInteger(e.updatedAt) || e.updatedAt < 0 || e.updatedAt > Date.now() + 60_000 || e.value === undefined) return json({ ok: false, error: "Invalid entry." }, 400);
+    if (!SYNC_KEYS.has(e?.key) || !Number.isSafeInteger(e.updatedAt) || e.updatedAt < 0 || e.updatedAt > Date.now() + 60_000 || e.value === undefined
+      || e.basedOn !== undefined && (!Number.isSafeInteger(e.basedOn) || e.basedOn < 0)) return json({ ok: false, error: "Invalid entry." }, 400);
     if (e.key === "intent" && !isIntentDocument(e.value)) return json({ ok: false, error: "Invalid next action." }, 400);
     if (e.key === "tasks" && !validTaskAllowances(e.value, true)) return json({ ok: false, error: "Invalid transition allowance." }, 400);
     // Observing a parent clears its allowance even on a first legacy insert.
     const value = JSON.stringify(e.key === "tasks" && Array.isArray(e.value)
       ? preserveTaskAllowances(e.value, []) : e.value);
     if (new TextEncoder().encode(value).byteLength > MAX_VALUE_BYTES) return json({ ok: false, error: "Entry is too large to sync." }, 413);
-    entries.push({ key: e.key, value, updatedAt: e.updatedAt });
+    entries.push({ key: e.key, value, updatedAt: e.updatedAt, basedOn: e.basedOn ?? null });
   }
   const session = await sessionFor(req, env, Date.now(), false);
   if (!session) return json({ ok: false, error: "Sign in to sync." }, 401);
   const now = Date.now();
   const live = "SELECT 1 FROM sessions WHERE token_hash = ? AND email = ? AND expires_at > ?";
   const args = [session.token_hash, session.email, now];
+  // `basedOn` is the stamp of the copy this upload was made from, 0 when there was none. If another device
+  // has saved since, the upload would drop that device's edits, so it is refused and the app combines them.
+  // Apps up to 1.1.1 don't send it and keep the newest-stamp rule alone.
   // D1 batch is one transaction. A reset/logout ordered first removes the row:
   // every write is then a no-op, including an upsert of an existing kv value.
   const result = await env.DB.batch([
@@ -261,12 +265,15 @@ async function syncPut(req: Request, env: Env): Promise<Response> {
         THEN json_patch(excluded.value, json_object(
           'sufficientFinish', coalesce(json_extract(excluded.value, '$.sufficientFinish'), json_extract(kv.value, '$.sufficientFinish')),
           'portion', coalesce(json_extract(excluded.value, '$.portion'), json_extract(kv.value, '$.portion'))))
-        ELSE excluded.value END, updated_at = excluded.updated_at WHERE excluded.updated_at > kv.updated_at`)
-      .bind(session.email, e.key, e.value, e.updatedAt, ...args, body.taskAllowanceVersion === 1 ? 1 : 0)),
+        ELSE excluded.value END, updated_at = excluded.updated_at
+        WHERE excluded.updated_at > kv.updated_at AND (? IS NULL OR kv.updated_at = ?)
+      RETURNING key`)
+      .bind(session.email, e.key, e.value, e.updatedAt, ...args, body.taskAllowanceVersion === 1 ? 1 : 0, e.basedOn, e.basedOn)),
     env.DB.prepare("UPDATE sessions SET expires_at = ?, last_seen = ? WHERE token_hash = ? AND email = ? AND expires_at > ?").bind(now + SESSION_MS, now, ...args),
   ]);
   if (!result[0].results.length) return json({ ok: false, error: "Sign in to sync." }, 401);
-  return json({ ok: true, saved: entries.length }, 200, req.headers.has("Authorization") ? {} : { "Set-Cookie": cookie(session.token) });
+  const refused = entries.filter((_, i) => !result[i + 1].results.length).map(e => e.key);
+  return json({ ok: true, saved: entries.length - refused.length, refused }, 200, req.headers.has("Authorization") ? {} : { "Set-Cookie": cookie(session.token) });
 }
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (req.method !== "GET" && req.headers.get("X-Custom-Pomodoro") !== "1") return json({ ok: false }, 403);
