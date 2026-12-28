@@ -88,6 +88,7 @@ export async function dbSetMany(entries: [string, unknown][], deletes: string[] 
       const s = tx.objectStore(STORE);
       for (const [k, v] of entries) s.put(v, k);
       for (const k of deletes) s.delete(k);
+      tx.commit?.(); // Without this, a reload or leaving the page right after an edit throws the write away.
     } catch (e) {
       // A synchronous put/delete failure does not abort previously queued requests.
       try { tx.abort(); } catch { /* Already finished or aborted. */ }
