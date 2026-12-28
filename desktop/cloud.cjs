@@ -52,7 +52,7 @@ function createCloud({ origin, fallbackOrigin, userData, safeStorage, fetch: sen
   }
   function publicReply(reply) {
     const { data, status, retryAfter, date } = reply;
-    return { status, retryAfter, ...(date ? { date } : {}), data: { ok: data.ok === true, ...(typeof data.email === 'string' ? { email: data.email } : {}), ...(Array.isArray(data.entries) ? { entries: data.entries } : {}), ...(typeof data.error === 'string' ? { error: data.error } : {}) } };
+    return { status, retryAfter, ...(date ? { date } : {}), data: { ok: data.ok === true, ...(typeof data.email === 'string' ? { email: data.email } : {}), ...(Array.isArray(data.entries) ? { entries: data.entries } : {}), ...(Array.isArray(data.refused) ? { refused: data.refused } : {}), ...(typeof data.error === 'string' ? { error: data.error } : {}) } };
   }
   return {
     async signIn(email, password) {

@@ -121,6 +121,15 @@ try {
   const auth = { Authorization: 'Bearer ' + token };
   assert.equal((await request('/api/sync', 'PUT', { entries: [{ key: 'notes', value: 'local round trip', updatedAt: Date.now() }] }, auth)).status, 200);
   assert.equal((await (await request('/api/sync', 'GET', undefined, auth)).json()).entries[0].value, 'local round trip');
+  // Eight devices upload at once from the same copy. Real D1 must accept exactly one and name the rest as refused.
+  const upload = async (value, updatedAt, basedOn) => (await request('/api/sync', 'PUT', { entries: [{ key: 'parked', value, updatedAt, basedOn }] }, auth)).json();
+  const seen = Date.now();
+  assert.deepEqual((await upload([], seen, 0)).refused, []);
+  const burst = await Promise.all(Array.from({ length: 8 }, (_, i) => upload(['device ' + i], seen + 1 + i, seen)));
+  assert.equal(burst.filter(r => r.saved === 1 && !r.refused.length).length, 1);
+  assert.equal(burst.filter(r => r.saved === 0 && r.refused[0] === 'parked').length, 7);
+  const parked = (await (await request('/api/sync', 'GET', undefined, auth)).json()).entries.find(e => e.key === 'parked');
+  assert.deepEqual(parked.value, ['device ' + burst.findIndex(r => r.saved === 1)]);
   assert.equal((await request('/api/auth/logout', 'POST', undefined, auth)).status, 200);
   assert.equal((await request('/api/me', 'GET', undefined, auth)).status, 401);
   assert.equal((await request('/account/reset/')).status, 401);

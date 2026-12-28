@@ -124,7 +124,7 @@ for (const status of [401, 403, 429]) for (const json of [true, false]) test(`ne
 test('task estimates and old tasks pass unchanged through the native cloud bridge', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'cloud-estimates-test-'));
   const token = randomBytes(32).toString('hex');
-  const entries = [{ key: 'tasks', updatedAt: 1, value: [
+  const entries = [{ key: 'tasks', updatedAt: 1, basedOn: 0, value: [
     { id: 'new', title: 'Draft', etaMin: 20, transitionAllowanceMin: 10, done: false, createdAt: 1 },
     { id: 'old', title: 'Read', done: false, createdAt: 1 },
   ] }];
@@ -135,10 +135,12 @@ test('task estimates and old tasks pass unchanged through the native cloud bridg
     }, fetch: async (url, init) => {
       if (url.endsWith('/login')) return Response.json({ ok: true, token });
       if (init.method === 'PUT') saved = JSON.parse(init.body);
-      return Response.json(init.method === 'GET' ? saved : { ok: true });
+      return Response.json(init.method === 'GET' ? saved : { ok: true, saved: 0, refused: ['tasks'] });
     } });
     await cloud.signIn('test@example.invalid', randomBytes(20).toString('hex'));
-    assert.equal((await cloud.request('PUT', '/api/sync', { entries, taskAllowanceVersion: 1 })).status, 200);
+    const reply = await cloud.request('PUT', '/api/sync', { entries, taskAllowanceVersion: 1 });
+    // The page needs to know which uploads the account refused, so it can combine and send them again.
+    assert.deepEqual([reply.status, reply.data.refused], [200, ['tasks']]);
     assert.equal(saved.taskAllowanceVersion, 1);
     assert.deepEqual((await cloud.request('GET', '/api/sync')).data.entries, entries);
   } finally { await rm(dir, { recursive: true, force: true }); }

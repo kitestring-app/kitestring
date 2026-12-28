@@ -112,8 +112,8 @@ it("marks deletes, Clear done and undo dirty through normal persistence and push
     await sync.syncNow();
     const entries = puts.flatMap(put => put.entries);
     expect(entries).toEqual(expect.arrayContaining([
-      { key: "parked", value: parked.get(), updatedAt: expect.any(Number) },
-      { key: "stats", value: stats.get(), updatedAt: expect.any(Number) },
+      { key: "parked", value: parked.get(), updatedAt: expect.any(Number), basedOn: expect.any(Number) },
+      { key: "stats", value: stats.get(), updatedAt: expect.any(Number), basedOn: expect.any(Number) },
     ]));
     expect(await dbGet("parked")).toEqual(parked.get());
     expect(await dbGet("stats")).toEqual(stats.get());

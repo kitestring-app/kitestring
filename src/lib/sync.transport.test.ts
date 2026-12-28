@@ -48,7 +48,7 @@ async function setup() {
     if (url === '/api/sync' && init.method === 'PUT') {
       const body = JSON.parse(init.body as string) as { entries: Entry[] };
       puts.push(body);
-      // Like the real server: an older entry is ignored without an error.
+      // Like servers from before `basedOn`: an older entry is ignored without an error. worker/simultaneous.test.ts uses the real one.
       for (const entry of body.entries) if (entry.updatedAt > (account.get(entry.key)?.updatedAt ?? 0)) account.set(entry.key, entry);
     }
     return Response.json({ ok: true });
@@ -60,14 +60,15 @@ async function setup() {
   return { sync, store, db, notes, tasks, fetch, puts, account };
 }
 it('waits for an explicit first-device choice and keep uploads the device data', async () => {
-  const { sync, notes, fetch, puts } = await setup();
+  const { sync, notes, fetch, puts, account } = await setup();
   expect(sync.syncStatus.get().state).toBe('choice');
   expect(fetch.mock.calls.filter(c => c[0] === '/api/sync')).toHaveLength(0);
   await sync.syncNow();
   expect(fetch.mock.calls.filter(c => c[0] === '/api/sync')).toHaveLength(0);
+  const seen = account.get('notes')!.updatedAt;
   await sync.chooseInitialData('keep');
   expect(notes.get()).toBe('local notes');
-  expect(puts).toMatchObject([{ entries: expect.arrayContaining([{ key: 'notes', value: 'local notes', updatedAt: expect.any(Number) }]) }]);
+  expect(puts).toMatchObject([{ entries: expect.arrayContaining([{ key: 'notes', value: 'local notes', updatedAt: expect.any(Number), basedOn: seen }]) }]);
   expect(sync.syncStatus.get().state).toBe('ok');
   await sync.signOut();
   const count = fetch.mock.calls.length;
@@ -257,7 +258,7 @@ it('mixed-version task estimates survive pull, unrelated edits and push without 
   await sync.chooseInitialData('replace'); expect(tasks.get()).toEqual(value);
   tasks.set(value.map(t => ({ ...t, title: t.title + ' edited' })));
   await store.flushAll(); await sync.syncNow();
-  expect(puts).toMatchObject([{ entries: expect.arrayContaining([{ key: 'tasks', value: value.map(t => ({ ...t, title: t.title + ' edited' })), updatedAt: expect.any(Number) }]) }]);
+  expect(puts).toMatchObject([{ entries: expect.arrayContaining([{ key: 'tasks', basedOn: 1, value: value.map(t => ({ ...t, title: t.title + ' edited' })), updatedAt: expect.any(Number) }]) }]);
 });
 
 it('away chunks and future fields survive upload and remote application while presence stays local', async () => {
@@ -539,4 +540,28 @@ for (const how of ["reply lost", "deleted before the read back"]) it(`a first ta
   await sync.syncNow(); await sync.syncNow();
   expect(tasks.get()).toEqual([]);
   expect(account.get("tasks")?.value).toEqual([]);
+});
+
+it("gives up after a few refusals without losing the edit or claiming it synced", async () => {
+  const { sync, store, tasks, account, fetch } = await setup();
+  tasks.set([row("a")]); await store.flushAll();
+  await sync.chooseInitialData("keep");
+  const server = fetch.getMockImplementation()!;
+  let uploads = 0;
+  fetch.mockImplementation(async (url, init) => {
+    if (url !== "/api/sync" || init.method !== "PUT") return server(url, init);
+    elsewhere(account, "tasks", [row("a"), row("phone" + ++uploads)]);
+    return Response.json({ ok: true, saved: 0, refused: ["tasks"] });
+  });
+  tasks.set([row("a"), row("laptop")]); await store.flushAll();
+  await sync.syncNow();
+  expect(uploads).toBe(5);
+  expect(sync.syncStatus.get()).toMatchObject({ state: "error", error: expect.stringContaining("Another device is syncing") });
+  expect(tasks.get()).toContainEqual(row("laptop"));
+  fetch.mockImplementation(server);
+  await sync.syncNow();
+  expect(sync.syncStatus.get().state).toBe("ok");
+  expect(tasks.get()).toEqual(expect.arrayContaining([row("a"), row("laptop"), row("phone5")]));
+  expect(account.get("tasks")!.value).toEqual(tasks.get());
+  await sync.signOut();
 });

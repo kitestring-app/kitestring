@@ -111,7 +111,7 @@ declare global {
     stats?: { minutes: number; blocks: number };
   } | { ok: false; reason: string; message: string };
   type PixelSyncStatus = "off" | "waiting" | "limited" | "connected";
-  interface CloudReply { status: number; retryAfter?: string | null; date?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
+  interface CloudReply { status: number; retryAfter?: string | null; date?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[]; refused?: string[] } }
   interface Window {
     desktop?: {
       platform?: string;
