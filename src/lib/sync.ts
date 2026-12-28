@@ -168,14 +168,21 @@ async function reconcile(choice?: "keep" | "replace") {
     const incoming = !r ? undefined : key === "intent" ? preserveIntentFinish(incomingIntent!, intent.get())
       : key === "tasks" && Array.isArray(r.value) ? preserveTaskAllowances(r.value as Task[], (storeValue("tasks") as Task[] | undefined) ?? []) : r.value;
     const known = agreed[key];
+    // Seeing no row is an agreed empty copy. Without it, concurrent first edits fall back to newest-wins.
+    if (!r && !known && (key === "tasks" || key === "parked" || key === "notes")) {
+      agreed[key] = { base: key === "notes" ? "" : [] };
+      agreedChanged = true;
+    }
     const agree = () => {
       if (!isMergedKey(key) || !r || known?.stamp === r.updatedAt) return;
       agreed[key] = { ...known, stamp: r.updatedAt, base: mergeBase(key, r.value) }; agreedChanged = true;
     };
-    // The account moved on without this device: combine both copies instead of dropping the older one.
-    if (isMergedKey(key) && r && !choice && !storeReadFailed(key) && r.updatedAt !== known?.stamp && r.updatedAt !== known?.pushed && r.updatedAt !== meta[key]) {
+    // Only an agreed or uploaded stamp identifies our copy. Independent edits can share a millisecond.
+    if (isMergedKey(key) && r && !choice && !storeReadFailed(key) && r.updatedAt !== known?.stamp && r.updatedAt !== known?.pushed) {
       const local = storeValue(key) ?? await dbGet(key);
-      const merged = local === undefined || meta[key] === undefined ? undefined : mergeSynced(key, known?.base, local, incoming, meta[key]! > r.updatedAt);
+      // After a first upload that was never confirmed, the empty copy proves nothing: a task missing there may have been deleted since.
+      const base = known?.stamp === undefined && known?.pushed !== undefined ? undefined : known?.base;
+      const merged = local === undefined || meta[key] === undefined ? undefined : mergeSynced(key, base, local, incoming, meta[key]! > r.updatedAt);
       if (merged !== undefined) {
         const before = meta[key], upload = !sameJson(merged, incoming);
         if (!sameJson(merged, local)) await applySyncedValue(key, merged);

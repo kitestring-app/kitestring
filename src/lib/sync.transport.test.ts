@@ -329,6 +329,69 @@ const row = (id: string, extra: object = {}) => ({ id, title: id, done: false, c
 const elsewhere = (account: Map<string, { key: string; value: unknown; updatedAt: number }>, key: string, value: unknown, ahead = 5) =>
   account.set(key, { key, value, updatedAt: (account.get(key)?.updatedAt ?? Date.now()) + ahead });
 
+it("remembers an empty account so both devices' first additions survive", async () => {
+  const { sync, store, tasks, notes, account } = await setup();
+  const parked = store.createStore<unknown[]>("parked", []);
+  await parked.ready;
+  account.clear();
+  await sync.chooseInitialData("replace");
+  expect(account.size).toBe(0);
+  tasks.set([row("offline")]);
+  parked.set([row("offline")]);
+  notes.set("offline");
+  await store.flushAll();
+  for (const key of ["tasks", "parked"]) elsewhere(account, key, [row("online")]);
+  elsewhere(account, "notes", "online");
+  await sync.syncNow();
+  for (const [key, items] of [["tasks", tasks.get()], ["parked", parked.get()]] as const) {
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(expect.arrayContaining([row("offline"), row("online")]));
+    expect(account.get(key)?.value).toEqual(items);
+  }
+  expect(notes.get().split("\n").sort()).toEqual(["offline", "online"]);
+  expect(account.get("notes")?.value).toBe(notes.get());
+  await sync.signOut();
+});
+
+it("does not restore tasks deleted before or after this device first saw them", async () => {
+  const { sync, store, tasks, account } = await setup();
+  account.clear();
+  await sync.chooseInitialData("replace");
+  // This device stays offline while a task is created and removed elsewhere.
+  tasks.set([row("offline")]);
+  await store.flushAll();
+  elsewhere(account, "tasks", [row("unseen")]);
+  elsewhere(account, "tasks", []);
+  await sync.syncNow();
+  expect(tasks.get()).toEqual([row("offline")]);
+  expect(account.get("tasks")?.value).toEqual(tasks.get());
+  // Once the first addition is shared, an unrelated new edit must respect a remote deletion.
+  tasks.set([row("offline"), row("new")]);
+  await store.flushAll();
+  elsewhere(account, "tasks", []);
+  await sync.syncNow();
+  expect(tasks.get()).toEqual([row("new")]);
+  expect(account.get("tasks")?.value).toEqual(tasks.get());
+  await sync.signOut();
+});
+
+it("merges distinct edits even when both devices stamped them in the same millisecond", async () => {
+  const { sync, store, tasks, db, account } = await setup();
+  const left = row("left"), right = row("right");
+  tasks.set([left, right]);
+  await store.flushAll();
+  await sync.chooseInitialData("keep");
+  tasks.set([left, { ...right, title: "Right B" }]);
+  await store.flushAll();
+  const stamp = (await db.dbGet<{ tasks: number }>("sync-meta"))!.tasks;
+  expect(stamp).toBeGreaterThan(account.get("tasks")!.updatedAt);
+  account.set("tasks", { key: "tasks", value: [{ ...left, title: "Left A" }, right], updatedAt: stamp });
+  await sync.syncNow();
+  expect(tasks.get()).toEqual([{ ...left, title: "Left A" }, { ...right, title: "Right B" }]);
+  expect(account.get("tasks")!.value).toEqual(tasks.get());
+  await sync.signOut();
+});
+
 it("combines tasks and sessions added on two devices since the last sync", async () => {
   const { sync, store, tasks, account } = await setup();
   const { stats } = await import("../state/stats"); await stats.ready;
@@ -452,4 +515,28 @@ it("never uploads the empty stand-in for notes this device could not read", asyn
   expect(account.get("notes")!.value).toBe("local notes");
   expect(unread.get()).toBe(notes.get());
   await next.signOut();
+});
+
+type Fetch = (url: string, init: RequestInit) => Promise<unknown>;
+/** Loses the read back after an upload, or runs `after` just before it. */
+const failConfirm = (fetch: { getMockImplementation(): unknown; mockImplementation(next: Fetch): unknown }, after?: () => void) => {
+  const real = fetch.getMockImplementation() as Fetch; let armed = false;
+  fetch.mockImplementation(async (url: string, init: RequestInit) => {
+    if (url === '/api/sync' && init.method === 'PUT') { const r = await real(url, init); armed = true; return r; }
+    if (url === '/api/sync' && init.method === 'GET' && armed) { armed = false; if (after) { after(); return real(url, init); } throw new TypeError('lost'); }
+    return real(url, init);
+  });
+};
+for (const how of ["reply lost", "deleted before the read back"]) it(`a first task deleted elsewhere stays deleted (${how})`, async () => {
+  const { sync, store, tasks, account, fetch } = await setup();
+  account.clear();
+  await sync.chooseInitialData("replace");
+  tasks.set([row("a")]); await store.flushAll();
+  failConfirm(fetch, how === "reply lost" ? undefined : () => elsewhere(account, "tasks", [], 50));
+  await sync.syncNow();
+  if (how === "reply lost") { expect(account.get("tasks")?.value).toEqual([row("a")]); elsewhere(account, "tasks", [], 50); }
+  await new Promise(r => setTimeout(r, 80));
+  await sync.syncNow(); await sync.syncNow();
+  expect(tasks.get()).toEqual([]);
+  expect(account.get("tasks")?.value).toEqual([]);
 });
