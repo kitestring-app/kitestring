@@ -516,3 +516,27 @@ it("never uploads the empty stand-in for notes this device could not read", asyn
   expect(unread.get()).toBe(notes.get());
   await next.signOut();
 });
+
+type Fetch = (url: string, init: RequestInit) => Promise<unknown>;
+/** Loses the read back after an upload, or runs `after` just before it. */
+const failConfirm = (fetch: { getMockImplementation(): unknown; mockImplementation(next: Fetch): unknown }, after?: () => void) => {
+  const real = fetch.getMockImplementation() as Fetch; let armed = false;
+  fetch.mockImplementation(async (url: string, init: RequestInit) => {
+    if (url === '/api/sync' && init.method === 'PUT') { const r = await real(url, init); armed = true; return r; }
+    if (url === '/api/sync' && init.method === 'GET' && armed) { armed = false; if (after) { after(); return real(url, init); } throw new TypeError('lost'); }
+    return real(url, init);
+  });
+};
+for (const how of ["reply lost", "deleted before the read back"]) it(`a first task deleted elsewhere stays deleted (${how})`, async () => {
+  const { sync, store, tasks, account, fetch } = await setup();
+  account.clear();
+  await sync.chooseInitialData("replace");
+  tasks.set([row("a")]); await store.flushAll();
+  failConfirm(fetch, how === "reply lost" ? undefined : () => elsewhere(account, "tasks", [], 50));
+  await sync.syncNow();
+  if (how === "reply lost") { expect(account.get("tasks")?.value).toEqual([row("a")]); elsewhere(account, "tasks", [], 50); }
+  await new Promise(r => setTimeout(r, 80));
+  await sync.syncNow(); await sync.syncNow();
+  expect(tasks.get()).toEqual([]);
+  expect(account.get("tasks")?.value).toEqual([]);
+});

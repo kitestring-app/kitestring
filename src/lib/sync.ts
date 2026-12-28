@@ -180,7 +180,9 @@ async function reconcile(choice?: "keep" | "replace") {
     // Only an agreed or uploaded stamp identifies our copy. Independent edits can share a millisecond.
     if (isMergedKey(key) && r && !choice && !storeReadFailed(key) && r.updatedAt !== known?.stamp && r.updatedAt !== known?.pushed) {
       const local = storeValue(key) ?? await dbGet(key);
-      const merged = local === undefined || meta[key] === undefined ? undefined : mergeSynced(key, known?.base, local, incoming, meta[key]! > r.updatedAt);
+      // After a first upload that was never confirmed, the empty copy proves nothing: a task missing there may have been deleted since.
+      const base = known?.stamp === undefined && known?.pushed !== undefined ? undefined : known?.base;
+      const merged = local === undefined || meta[key] === undefined ? undefined : mergeSynced(key, base, local, incoming, meta[key]! > r.updatedAt);
       if (merged !== undefined) {
         const before = meta[key], upload = !sameJson(merged, incoming);
         if (!sameJson(merged, local)) await applySyncedValue(key, merged);
