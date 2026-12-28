@@ -168,12 +168,17 @@ async function reconcile(choice?: "keep" | "replace") {
     const incoming = !r ? undefined : key === "intent" ? preserveIntentFinish(incomingIntent!, intent.get())
       : key === "tasks" && Array.isArray(r.value) ? preserveTaskAllowances(r.value as Task[], (storeValue("tasks") as Task[] | undefined) ?? []) : r.value;
     const known = agreed[key];
+    // Seeing no row is an agreed empty copy. Without it, concurrent first edits fall back to newest-wins.
+    if (!r && !known && (key === "tasks" || key === "parked" || key === "notes")) {
+      agreed[key] = { base: key === "notes" ? "" : [] };
+      agreedChanged = true;
+    }
     const agree = () => {
       if (!isMergedKey(key) || !r || known?.stamp === r.updatedAt) return;
       agreed[key] = { ...known, stamp: r.updatedAt, base: mergeBase(key, r.value) }; agreedChanged = true;
     };
-    // The account moved on without this device: combine both copies instead of dropping the older one.
-    if (isMergedKey(key) && r && !choice && !storeReadFailed(key) && r.updatedAt !== known?.stamp && r.updatedAt !== known?.pushed && r.updatedAt !== meta[key]) {
+    // Only an agreed or uploaded stamp identifies our copy. Independent edits can share a millisecond.
+    if (isMergedKey(key) && r && !choice && !storeReadFailed(key) && r.updatedAt !== known?.stamp && r.updatedAt !== known?.pushed) {
       const local = storeValue(key) ?? await dbGet(key);
       const merged = local === undefined || meta[key] === undefined ? undefined : mergeSynced(key, known?.base, local, incoming, meta[key]! > r.updatedAt);
       if (merged !== undefined) {
