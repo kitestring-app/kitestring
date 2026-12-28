@@ -121,6 +121,8 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryDelay = 0;
 let inflight: Promise<void> = Promise.resolve();
+/** Everything was erased and this page is about to reload. Its old values must not be saved again. */
+let erased = false;
 const channel: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("custom-pomodoro") : null;
 
 // ---------- persistence status ----------
@@ -145,6 +147,7 @@ export const persistStatus = {
 
 /** Write every dirty store now, in one transaction. Safe to call often; calls are serialized. */
 export function flushAll(): Promise<void> {
+  if (erased) dirty.clear();
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -207,7 +210,7 @@ function scheduleFlush() {
 
 channel?.addEventListener("message", (ev: MessageEvent) => {
   const msg = ev.data as { type?: string; entries?: [string, unknown][] };
-  if (msg?.type === "profile-reset") { if (typeof location !== "undefined") location.reload(); return; }
+  if (msg?.type === "profile-reset") { if (typeof location !== "undefined") { erased = true; location.reload(); } return; }
   if (msg?.type !== "write" || !Array.isArray(msg.entries)) return;
   for (const [k, v] of msg.entries) {
     // A delayed former-owner broadcast must never roll the current owner back.
@@ -467,5 +470,5 @@ export async function clearStoredProfile(): Promise<void> {
   inflight = write.catch(() => undefined);
   await write;
   channel?.postMessage({ type: "profile-reset" });
-  if (typeof location !== "undefined") setTimeout(() => location.reload(), 100);
+  if (typeof location !== "undefined") { erased = true; setTimeout(() => location.reload(), 100); }
 }

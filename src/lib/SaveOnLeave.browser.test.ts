@@ -32,4 +32,19 @@ describe.skipIf(process.env.PHONE_BROWSER !== '1')('an edit made right before th
     expect(await page('return [s.settings.get().dash,k.tasks.get().map(t=>t.title)];')).toEqual(['focus', ['Last edit']]);
     chrome.assertHealthy();
   }, 30000);
+
+  it('does not bring back data that another tab has just erased', async () => {
+    await chrome.send('Page.navigate', { url: chrome.origin });
+    await loaded();
+    await page("k.tasks.set([{id:'old',title:'Erased',done:false,createdAt:1}]);await f.flushReadyStores();");
+    // The other tab empties storage and announces it while this tab still has an unsaved edit.
+    const before = await chrome.evaluate('performance.timeOrigin');
+    await page(`const d=await import('/src/lib/db.ts');await d.dbSetMany([],await d.dbKeys());
+      k.tasks.set([...k.tasks.get(),{id:'new',title:'Unsaved',done:false,createdAt:2}]);
+      new BroadcastChannel('custom-pomodoro').postMessage({type:'profile-reset'});`);
+    await chrome.waitFor(`performance.timeOrigin!==${before}`);
+    await loaded();
+    expect(await page('return k.tasks.get().map(t=>t.title);')).toEqual([]);
+    chrome.assertHealthy();
+  }, 30000);
 });
