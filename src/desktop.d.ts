@@ -110,7 +110,7 @@ declare global {
     tasks?: { id: string; title: string; current: boolean }[];
     stats?: { minutes: number; blocks: number };
   } | { ok: false; reason: string; message: string };
-  type PixelSyncStatus = "off" | "waiting" | "connected";
+  type PixelSyncStatus = "off" | "waiting" | "limited" | "connected";
   interface CloudReply { status: number; retryAfter?: string | null; date?: string | null; data: { ok: boolean; email?: string; error?: string; entries?: { key: string; value: unknown; updatedAt: number }[] } }
   interface Window {
     desktop?: {

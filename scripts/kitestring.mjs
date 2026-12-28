@@ -602,7 +602,9 @@ async function taskDone(ctx) {
   return { json: { taskId }, text: 'task completed' };
 }
 
-const KINDLE_TEXT = { off: 'off', waiting: 'on: Quillperch is not open', connected: 'on: connected' };
+const KINDLE_TEXT = { off: 'off', waiting: 'on: Quillperch is not open',
+  limited: 'on, but KiteString is off in Quillperch: turn it on in its Connections, or run `pixel connect add kitestring`',
+  connected: 'on: connected' };
 async function kindle(ctx, action) {
   const reply = await ask(ctx, { command: 'kindle', ...(action === 'status' ? {} : { on: action === 'on' }) });
   if (!Object.hasOwn(KINDLE_TEXT, reply.kindle?.status)) throw appError('invalid kindle response');

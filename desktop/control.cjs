@@ -70,7 +70,7 @@ const SESSION = {
 };
 const validSession = value => isObj(value) && Object.keys(value).length === Object.keys(SESSION).length &&
   Object.keys(SESSION).every(key => Object.hasOwn(value, key) && SESSION[key](value[key]));
-const validKindle = v => isObj(v) && Object.keys(v).length === 2 && typeof v.on === 'boolean' && ['off', 'waiting', 'connected'].includes(v.status);
+const validKindle = v => isObj(v) && Object.keys(v).length === 2 && typeof v.on === 'boolean' && ['off', 'waiting', 'limited', 'connected'].includes(v.status);
 const RESULTS = {
   taskId: v => text(v, 64), kindle: validKindle,
   // Saved lengths may hold fractions of a minute (an imported backup or sync), so a reply is checked by range, not as a whole number.
