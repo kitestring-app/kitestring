@@ -16,9 +16,10 @@ export interface Env {
 }
 const SYNC_KEYS = new Set(["settings", "tasks", "focusPick", "stats", "notes", "mixer", "radio", "parked", "intent"]);
 const MAX_VALUE_BYTES = 1_900_000; // Below D1's 2 MB row limit.
-export const MAX_SYNC_BYTES = 2 * 1024 * 1024;
-export const BODY_DEADLINE_MS = 10_000;
-export const SESSION_MS = 60 * 86400_000;
+// workerd treats named exports from this entry point as handlers.
+const MAX_SYNC_BYTES = 2 * 1024 * 1024;
+const BODY_DEADLINE_MS = 10_000;
+const SESSION_MS = 60 * 86400_000;
 const WINDOW_MS = 15 * 60_000;
 const cookie = (token: string, age = SESSION_MS / 1000) => `cp_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=${age}`;
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>

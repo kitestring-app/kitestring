@@ -77,6 +77,17 @@ it.each([false, true])("floating timer (native=%s) shows the Hard mode lock, dis
   expect(timer.get()).toBe(original);
   expect(window.desktop!.timerControl).not.toHaveBeenCalled();
 });
+it("gives assistive technology the full timer state at start and completion, respecting Hidden", () => {
+  const reading = () => elements(FocusView({ captureOpen: false, onPark: vi.fn(), onCaptureClose: vi.fn() }))
+    .find(el => el.props.role === "timer")!;
+  expect(Children.toArray(reading().props.children).join("")).toMatch(/Focus: .* left, running/);
+  expect(reading().props).toMatchObject({ "aria-live": "polite", "aria-atomic": true });
+  timer.set({ ...INITIAL_TIMER, segment: "short", boundary: { id: "surface", ended: "focus", at: Date.now(), missed: false, focusMs: 60_000 } });
+  expect(Children.toArray(reading().props.children).join("")).toMatch(/Focus finished. Short break: .* left, paused/);
+  settingsUpdate("timer", { display: "hidden" });
+  expect(reading().props["aria-live"]).toBe("off");
+});
+
 it("main and Ambient controls lock and show an End session path", () => {
   for (const node of [FocusView({ captureOpen: false, onPark: vi.fn(), onCaptureClose: vi.fn() }), AmbientTimer()]) {
     const tree = elements(node), buttons = tree.filter(el => el.type === "button" && /Pause|Reset this|Skip/.test(el.props["aria-label"] ?? ""));

@@ -63,6 +63,7 @@ export function EndSessionDialog({ close, native = false }: { close: () => void;
   };
   useEffect(() => {
     const el = dialog.current!;
+    const previous = el.ownerDocument.activeElement as HTMLElement | null;
     el.showModal(); button.current?.focus();
     const cancel = () => cancelHold();
     el.ownerDocument.defaultView?.addEventListener("blur", cancel);
@@ -74,11 +75,22 @@ export function EndSessionDialog({ close, native = false }: { close: () => void;
       el.ownerDocument.defaultView?.removeEventListener("blur", cancel);
       el.ownerDocument.removeEventListener("visibilitychange", visibility);
       el.close();
+      if (el.ownerDocument.activeElement === el.ownerDocument.body && previous?.isConnected) previous.focus();
     };
   }, []);
   const seconds = Math.ceil((END_HOLD_MS - progress) / 1000);
   const valid = reason.trim().length >= 3;
-  return <dialog ref={dialog} className="end-session panel" role="dialog" aria-modal="true" aria-labelledby="end-session-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={dialog} className="end-session panel" role="dialog" aria-modal="true" aria-labelledby="end-session-title"
+    onKeyDown={event => {
+      if (event.key !== "Tab") return;
+      const el = event.currentTarget;
+      const controls = el.querySelectorAll<HTMLElement>("input:not(:disabled), button:not(:disabled)");
+      const first = controls[0], last = controls[controls.length - 1];
+      if (el.ownerDocument.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }} onCancel={event => { event.preventDefault(); close(); }}>
     <h2 id="end-session-title">End session</h2>
     {ready ? <form onSubmit={async event => {
       event.preventDefault();

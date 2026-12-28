@@ -16,12 +16,13 @@ const shown = () => reflectionCurrent(reflection.get(), timer.get());
 beforeEach(async () => {
   await Promise.all([notes.ready, timer.ready, settings.ready, tasks.ready, focusPick.ready, reflection.ready]);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] }); vi.setSystemTime(at);
+  vi.spyOn(performance, "now").mockImplementation(() => Date.now()); // Both clocks move together: a jump of one alone is time away.
   vi.stubGlobal("window", {});
   notes.set(""); focusPick.set(null); reflection.set(null);
   tasks.set([{ id: "t", title: "Write the report", done: false, createdAt: at }]);
   timer.set({ ...INITIAL_TIMER, segId: "one" });
 });
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const finishBlock = () => { timerActions.start(); vi.setSystemTime(Date.now() + totalMs()!); timerActions.complete(); };
 
 it("offers nothing until it is turned on", () => {
