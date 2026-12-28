@@ -23,8 +23,10 @@ To update, replace the folder and press the reload arrow on `chrome://extensions
 - A tab already on a blocked site is covered when focus starts. Its button brings the
   same address back afterwards, but unsaved text in that page may be lost.
 - Only page visits are blocked. A YouTube video playing inside Kitestring keeps playing.
-- The web app reports a start or pause at once. The Mac app is asked every 30 seconds, and whenever
-  you switch tabs or load a page, so a change can take up to 30 seconds to show.
+- The web app reports changes directly. With sites on the list, the extension checks the Mac
+  timer about every 30 seconds and on tab changes and page loads. Visits to a selected site
+  get a fresh check. Other events within two seconds can share an answer. A page can appear
+  briefly before the check finishes, and background checks may be delayed by the browser.
 - With Hard mode on, a block can't be paused, so the sites stay blocked to the end.
   You can still remove a site from the list.
 - It works in this Chrome profile only. Incognito windows need **Allow in Incognito**
@@ -43,8 +45,16 @@ To update, replace the folder and press the reload arrow on `chrome://extensions
 | `activeTab` | Offer "Block this site" for the tab you open the extension on. |
 | `alarms`, `storage` | End the block on time and keep your list. |
 
-It has no access to browsing history or to sites you have not added. The list stays in
-Chrome's local storage, and nothing is sent anywhere.
+The extension doesn't ask for browsing history. Opening the popup gives it temporary
+access to the current tab's address so it can suggest a site. On the Kitestring web
+addresses in the manifest it watches the focus timer attribute. The popup can check the
+Mac timer even with an empty list. The request stays on this computer and contains
+no site names or browsing addresses.
+
+The site list stays in local extension storage. Timer state and active rules last for
+the browser session. The blocked page keeps the return address in its URL after the
+`#` sign. It can include private paths and query parameters, so avoid sharing that
+address or a screenshot of it. The extension has no analytics.
 
 ## Publishing to the Chrome Web Store
 
