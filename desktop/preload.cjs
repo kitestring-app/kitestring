@@ -122,7 +122,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze(mini ? {
     Promise.resolve().then(() => callback(command)).then(result => ipcRenderer.send('desktop:control-result', id, result)).catch(() => {});
   }),
   setPixelSync: (on) => typeof on === 'boolean' || on === null ? ipcRenderer.invoke('desktop:pixel-sync', on) : Promise.resolve(null),
-  onPixelSyncStatus: (callback) => subscribe('desktop:pixel-sync-status', value => { if (['off', 'waiting', 'connected'].includes(value)) callback(value); }),
+  onPixelSyncStatus: (callback) => subscribe('desktop:pixel-sync-status', value => { if (['off', 'waiting', 'limited', 'connected'].includes(value)) callback(value); }),
   onTimerAction: (callback) => subscribe('desktop:timer-action', callback),
   onFlush: (callback) => subscribe('desktop:flush', (id) => {
     Promise.resolve().then(callback).then(() => ipcRenderer.send('desktop:flushed', id)).catch(() => {});

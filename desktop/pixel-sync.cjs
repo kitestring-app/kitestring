@@ -344,7 +344,8 @@ function recall(file, fs) {
 // ---------- the running bridge ----------
 /**
  * `request(command)` runs a timer command in the page and resolves { ok, reason?, session }.
- * `onStatus` hears 'off', 'waiting' (the desk app is not reachable) or 'connected'.
+ * `onStatus` hears 'off', 'waiting' (the desk app is not reachable), 'connected', or 'limited':
+ * Quillperch has Kitestring switched off, and so takes only the lengths an older desk knows, or nothing at all.
  */
 function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, uid = process.getuid?.(), fs = nodeFs,
   memory = null, retryMs = 2000, timeoutMs = 3000, log = console.error }) {
@@ -378,10 +379,13 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
     own.abort.signal.addEventListener('abort', done);
   });
 
-  /** A desk from before mirroring has no such list, or no status at all. */
-  async function readFeatures(own) {
-    try { const { features } = await call(own, 'GET', '/status'); own.follows = Array.isArray(features) && features.includes('follow'); }
-    catch (error) { if (error.status === undefined) throw error; own.follows = false; }
+  /**
+   * 'follow', or what a desk with Kitestring off in its Connections says: 'shut' (it lists `timer-off`: nothing may pass)
+   * or 'limited' (Quillperch 0.28, which lists nothing). 'old' is a desk from before mirroring: no list, or no status at all.
+   */
+  async function readMode(own) {
+    try { const { features } = await call(own, 'GET', '/status'); return !Array.isArray(features) ? 'old' : features.includes('timer-off') ? 'shut' : features.includes('follow') ? 'follow' : 'limited'; }
+    catch (error) { if (error.status !== 404) throw error; return 'old'; }
   }
   async function readState(own, restored = false) {
     const answer = await call(own, 'GET', '/state');
@@ -480,6 +484,11 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
             if (wait !== null) later(own, wait);
             return;
           }
+          const { revision } = own, from = session, { again } = own;
+          own.shut = await readMode(own) === 'shut'; // Switched off since the last answer: this edit may not go.
+          if (own !== run) return;
+          if (own.shut) throw new DeskError('switched off');
+          if (own.revision !== revision || session !== from || own.again !== again) continue; // Worked out from what has changed meanwhile.
           const tried = { revision: own.revision, session, phase: plan.desk.phase, minutes: plan.desk.minutes };
           try { await sendDesk(own, plan); } catch (error) {
             if (own !== run) return;
@@ -514,18 +523,28 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   async function follow(own) {
     let complained = false;
     while (own === run) {
+      let limited = false;
+      own.shut = false;
       own.poll = new AbortController();
       try {
         if (!trustedSocket()) throw new DeskError('not running');
-        await readFeatures(own);
+        const mode = await readMode(own);
+        own.follows = mode === 'follow';
+        limited = mode === 'limited' || mode === 'shut';
+        if (own !== run) return;
+        if (limited) setStatus('limited');
+        if (mode === 'shut') { own.shut = true; throw new DeskError('switched off'); }
         await readState(own);
         if (own !== run) return;
         own.online = true; complained = false;
-        setStatus('connected');
+        setStatus(limited ? 'limited' : 'connected');
         await step(own);
         while (own === run && own.online) {
           const after = own.revision;
           const next = revisionOf(await call(own, 'GET', `/changes?after=${after}`, undefined, 35_000));
+          if (own !== run) return;
+          // Switching Kitestring on or off in Quillperch does not change the desk, so ask each time the wait ends, and start over.
+          if (await readMode(own) !== mode) break;
           if (own !== run) return;
           if (next === after) continue;
           await readState(own, next < after); // A restored desk may count from a lower number again.
@@ -533,12 +552,13 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
         }
       } catch (error) {
         if (own !== run) return;
-        if (own.online || error.message !== 'not running') { if (!complained) log(`Quillperch sync is waiting: ${error.message}`); complained = true; }
+        if (!own.shut && (own.online || error.message !== 'not running')) { if (!complained) log(`Quillperch sync is waiting: ${error.message}`); complained = true; }
+        limited = own.shut || (limited && error.message === 'unreadable timer'); // A length such as 37 minutes, left from when Kitestring was on there.
       }
       if (own !== run) return;
       own.online = false; own.revision = 0n; own.stuck = null; own.refused.clear();
       clearTimeout(own.timer);
-      setStatus('waiting');
+      setStatus(limited ? 'limited' : 'waiting');
       await sleep(own, retryMs);
     }
   }
@@ -574,6 +594,6 @@ function createPixelSync({ file, request, onStatus = () => {}, now = Date.now, u
   };
 }
 
-const validPixelStatus = value => ['off', 'waiting', 'connected'].includes(value);
+const validPixelStatus = value => ['off', 'waiting', 'limited', 'connected'].includes(value);
 
 module.exports = { readDesk, readSession, deskKey, decide, createPixelSync, validPixelStatus };
