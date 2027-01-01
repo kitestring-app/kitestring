@@ -41,6 +41,9 @@ The Kitestring rename keeps existing storage identifiers and Mac data. Both
 `kitestring-settings-YYYY-MM-DD.json`. Moving to another web hostname creates a
 separate browser profile: export/import or sign in to sync the chosen data.
 
+The live site is deployed from GitHub Actions; see [deploy/README.md](deploy/README.md).
+To deploy a copy to your own account, use the steps below.
+
 Cloudflare configuration contains placeholders only. Copy
 `deploy/wrangler.example.jsonc` to ignored `deploy/wrangler.local.jsonc`, then fill
 the D1 ID, Access team domain and audience for your own account. Keep the existing

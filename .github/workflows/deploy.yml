@@ -1,0 +1,55 @@
+name: Deploy site and sync server
+
+# Puts main live on Cloudflare, or rolls it back, without anyone's own computer.
+# Runs by hand only. Setup and recovery: deploy/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: check changes nothing. deploy puts main live. rollback needs a version id.
+        type: choice
+        options: [check, deploy, rollback]
+        default: check
+      version:
+        description: For rollback only. Each deploy prints the version id it replaced.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: The tests passed on this commit
+        if: inputs.action == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in check browser; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name" --jq '.check_runs[0].conclusion')
+            [ "$result" = success ] || { echo "::error::The $name tests have not passed on $GITHUB_SHA (${result:-not run})."; exit 1; }
+          done
+      - run: npm ci
+      - run: npm run build
+      - name: Check, deploy or roll back
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+        run: node scripts/deploy-site.mjs "$ACTION" "$VERSION"
