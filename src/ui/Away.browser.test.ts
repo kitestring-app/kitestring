@@ -32,6 +32,8 @@ describe.skipIf(process.env.RETURN_BROWSER !== "1")("away records in disposable 
     await chrome.evaluate(`(async () => {
       sessionStorage.setItem('away-native', '${platform}');
       const s = await import('/src/state/settings.ts'), d = await import('/src/lib/db.ts'), t = await import('/src/state/timerEngine.ts');
+      // Save what the previous case left waiting. The reload would otherwise write it over the data planted here.
+      await (await import('/src/lib/store.ts')).flushReadyStores();
       const settings = {...s.settings.get(), dash:'focus', timer:{...s.settings.get().timer, ...s.STRONG_PATCH,
         display:'remaining', hardMode:true, autoRun:'always', countdownRepeat:true, speak:false, notify:false, bringToFront:false, takeover:false,
         focusDoneSound:'none', breakOverSound:'none'}};

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore, IDBTransaction } from "fake-indexeddb";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
@@ -24,6 +24,23 @@ it("keeps memory fallback consistent when a blocked open later succeeds", async 
   expect(db.storageMode()).toBe("memory");
   expect(close).toHaveBeenCalledOnce();
   expect(await db.dbGet("saved")).toBe("in memory");
+});
+
+it("commits a write in the same step that queues it, and still reports a failed one", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const db = await import("./db");
+  await db.dbSet("saved", "first");
+  const steps: string[] = [];
+  const put = vi.spyOn(IDBObjectStore.prototype, "put"), commit = vi.spyOn(IDBTransaction.prototype, "commit");
+  put.mockImplementationOnce(function (this: IDBObjectStore, ...args) { steps.push("put"); void Promise.resolve().then(() => steps.push("later")); put.mockRestore(); return this.put(...args); });
+  commit.mockImplementationOnce(function (this: IDBTransaction) { steps.push("commit"); commit.mockRestore(); this.commit(); });
+  await db.dbSet("saved", "second");
+  expect(steps).toEqual(["put", "commit", "later"]);
+  expect(await db.dbGet("saved")).toBe("second");
+  vi.spyOn(IDBTransaction.prototype, "commit").mockImplementationOnce(function (this: IDBTransaction) { this.abort(); });
+  await expect(db.dbSet("saved", "third")).rejects.toBeTruthy();
+  expect(await db.dbGet("saved")).toBe("second");
+  vi.restoreAllMocks();
 });
 
 /** Swap in connections we can close from outside, as a browser does after a disk error. */
