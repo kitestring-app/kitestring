@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { fillConfig, liveVersion, siteProblems } from './deploy-site.mjs';
+import { fillConfig, liveVersion, publicOutput, siteProblems } from './deploy-site.mjs';
 
 const template = readFileSync('deploy/wrangler.example.jsonc', 'utf8');
 const live = [
@@ -38,4 +38,9 @@ it('reports a broken site, an old build and an open API', async () => {
   expect(await siteProblems('https://x', 'index-a.js', get(200, 401, 'index-a.js'))).toEqual([]);
   expect(await siteProblems('https://x', 'index-a.js', get(200, 401, 'index-b.js'))).toHaveLength(1);
   expect(await siteProblems('https://x', 'index-a.js', get(500, 200))).toHaveLength(2);
+});
+
+it('keeps the settings that Wrangler prints out of the public log', () => {
+  const kept = ['env.DB (custom-pomodoro-sync)      D1 Database', 'Current Version ID: abc', ''];
+  expect(publicOutput([kept[0], 'env.POLICY_AUD ("0123456789...")      Environment Variable', ...kept.slice(1)].join('\n'))).toBe(kept.join('\n'));
 });

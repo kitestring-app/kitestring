@@ -61,6 +61,9 @@ export async function siteProblems(site, script, get = fetch) {
   return problems;
 }
 
+/** Wrangler prints the Worker's plain settings cut short, which GitHub's masking misses. The logs are public, so drop those lines. */
+export const publicOutput = text => text.split('\n').filter(line => !/^\s*env\..*Environment Variable/.test(line)).join('\n');
+
 const mask = value => { if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${value}`); };
 
 async function api(path) {
@@ -78,7 +81,9 @@ async function accountId() {
 }
 
 function wrangler(args, account) {
-  const run = spawnSync('npx', ['--yes', WRANGLER, ...args, '--config', CONFIG], { stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account } });
+  const run = spawnSync('npx', ['--yes', WRANGLER, ...args, '--config', CONFIG], { encoding: 'utf8', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account } });
+  process.stdout.write(publicOutput(`${run.stdout ?? ''}${run.stderr ?? ''}`));
+  if (run.error) throw run.error;
   if (run.status !== 0) throw new Error(`wrangler ${args[0]} failed.`);
 }
 
