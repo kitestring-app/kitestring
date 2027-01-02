@@ -51,7 +51,8 @@ describe.skipIf(process.env.PHONE_BROWSER !== '1')('voluntary leave a next step'
   await click('Leave a next step');await click('Replace for next time');await type('Do not save on close');
   await page("s.settingsUpdate('dash','home');await f.flushReadyStores();");await chrome.waitFor("!document.querySelector('.next-action')");
   expect(await page('return i.intent.get().action;')).toBe('Read the next page');
-  await page("s.settingsUpdate('dash','focus');");await chrome.waitFor("document.querySelector('.next-action')");
+  // Saved before the later tests reload the page or make storage fail. Otherwise they can open on Home, which has no next action.
+  await page("s.settingsUpdate('dash','focus');await f.flushReadyStores();");await chrome.waitFor("document.querySelector('.next-action')");
   await chrome.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});chrome.assertHealthy();
  },30000);
  it('keeps the empty pin centered and the entry out of open panels',async()=>{
