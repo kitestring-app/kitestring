@@ -38,4 +38,4 @@ desktop/native/panel.node
 
 # Private agent work and device deployment configuration
 .agents/
-deploy/wrangler.local.jsonc
+deploy/wrangler*.local.jsonc
